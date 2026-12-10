@@ -650,7 +650,7 @@ pre.code { margin: 0; font-size: 17px; line-height: 1.5; overflow: hidden; }
 .exlist > li::before { content: "E" counter(ex); font-weight: 800; color: var(--chula-pink); font-size: 20px; }
 .exlist.start5 { counter-reset: ex 4; }
 .exlist .pill { margin-right: 6px; }
-.answer { font-size: 17px; color: #1E7B3C; margin-top: 6px; }
+.answer, .card p.answer { font-size: 17px; color: var(--chula-pink); font-weight: 600; margin-top: 8px; }
 
 /* ---------- live demos (assets/js/demos.js): <div class="demo" data-demo="name"> ---------- */
 .demo { display: grid; gap: 12px; font-size: 18px; }
