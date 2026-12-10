@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 1 · Foundations of Machine Learning · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 1"
+      data-pdf="pdf/ch01-foundations.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~7 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 1</div>
+    <h1>Foundations of Machine Learning</h1>
+    <div class="subtitle">Models, losses, evaluation, and generalization</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 1 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 20 min including a 10-minute break after Part 3. Timing: opening 7 · Part 1 20 · Part 2 25 · Part 3 28 · break 10 · Part 4 25 · Part 5 18 · wrap-up and exercises 7. Five live demos: present from the browser, not the PDF.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 1 MIN</div>
+      <p>You want an app that prices any condo in Bangkok. Would you <em>write the pricing rule yourself</em>, or <em>let the computer learn it</em> from listings?</p>
+      <p class="hint">What would you need for each option? What could go wrong with each one?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How can a program learn a rule from examples, and how do we know the rule will work on data it has <b>never seen</b>?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Collect a few answers. "Writing the rule" needs an expert and breaks when the market changes. "Learning it" needs data with prices, and raises the second half of the big question: will it work on new condos?</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>write a <b>linear model</b> in vector form and name its parameters and hyperparameters</span></li>
+      <li><span>derive <b>MSE</b> and <b>cross-entropy</b> from a noise model (maximum likelihood)</span></li>
+      <li><span>explain <b>overfitting</b> with bias and variance, and fix it with L1, L2 or early stopping</span></li>
+      <li><span>set up <b>train / validation / test</b> splits and k-fold cross-validation without leakage</span></li>
+      <li><span>choose between <b>accuracy, precision, recall, F1, ROC and PR</b> curves for a task</span></li>
+      <li><span>draw <b>logistic regression as one neuron</b>, the starting point of Chapter 2</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min. We tick these off at the end.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Supervised models on tables of features: the setting of today</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="wallet"></i></div><h3>Consumer credit</h3><p>Forecasting card delinquency from bank and credit-bureau data; cutting credit lines on those forecasts saved an estimated 6–25% of losses.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="store"></i></div><h3>Thai SME lending</h3><p>Default scores on the Bank of Thailand's Credit Risk Database: a random forest scored best, a scorecard was easiest to explain.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="shield"></i></div><h3>Card fraud</h3><p>The hard parts are extreme imbalance, drift over time and choosing the right metric.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="bolt"></i></div><h3>EGAT electricity load</h3><p>Short-term load forecasting where linear regression + SVR beat deep models.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="globe"></i></div><h3>Sugarcane yield</h3><p>Satellite images and only 75 surveyed plots; a random forest reached R² = 0.79.</p></div>
+      <div class="card red"><div class="icon-lg"><i data-icon="health"></i></div><h3>A warning: sepsis score</h3><p>Used in hundreds of US hospitals; an independent check found AUROC 0.63, missing 67% of cases. Evaluation is not a formality.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Point out that three of these are Thai. The last card motivates Part 4: a model that was never evaluated properly went into hospitals.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Every chapter fills in the same four boxes. Today: the base case.</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>features \(\vx\in\R^d\) → a number (regression) or a class (classification); human labels</div>
+      <div><h4>Model</h4>linear \(\hat y=\vw\T\vx+b\), plus a sigmoid or softmax for classes</div>
+      <div><h4>Loss</h4>\(-\log\) likelihood of a noise model (MSE, cross-entropy) \(+\ \lambda\cdot\) a prior on \(\vw\) (L2, L1)</div>
+      <div><h4>Evaluation</h4>a metric chosen for the goal (RMSE, F1, PR curve), on data the model never saw</div>
+    </div>
+    <p class="muted mt-lg center">Later chapters change one box at a time: CNNs change the <b>model</b>, detection changes the <b>task</b>, LLM fine-tuning changes the <b>loss</b>.</p>
+  </div>
+  <aside class="notes">~2 min. Keep it brief; we complete the card at the end of the lecture.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~20 min) -->
+<section class="slide divider" data-title="Learning from data">
+  <p class="tagline">You don't write the rule: you give examples and answers, and an algorithm finds the rule.</p>
+  <aside class="notes">Part 1 · ~20 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Classical programming vs machine learning</h2>
+  <div class="content">
+    <div class="flow" style="justify-content:flex-start;gap:20px">
+      <div class="node blue">Rules<small>"120,000 ฿ per m², −10% far from a station"</small></div>
+      <div class="node blue">Data<small>a new condo</small></div>
+      <div class="arrow"></div>
+      <div class="node white" style="min-width:190px"><i data-icon="code"></i>Classical program</div>
+      <div class="arrow"></div>
+      <div class="node yellow">Answers<small>its price</small></div>
+    </div>
+    <div class="flow mt-lg fragment" style="justify-content:flex-start;gap:20px">
+      <div class="node blue">Data<small>many condos</small></div>
+      <div class="node hero">Answers<small>their prices</small></div>
+      <div class="arrow"></div>
+      <div class="node green" style="min-width:190px"><i data-icon="gear"></i>Learning algorithm</div>
+      <div class="arrow"></div>
+      <div class="node hero">Rules<small>a model</small></div>
+    </div>
+    <p class="lead mt-lg fragment">Notice the swap: the <span class="em">answers</span> move from the output side to the input side.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Features, targets and a dataset</h2>
+  <div class="content">
+    <div class="cols wide-right">
+      <div>
+        <ul class="clean">
+          <li>One example is a pair \((\vx_i, y_i)\)</li>
+          <li><b>Features</b> \(\vx_i\in\R^d\): what we measure</li>
+          <li><b>Target</b> \(y_i\): what we want to predict</li>
+          <li>A dataset: \(\data=\{(\vx_i,y_i)\}_{i=1}^N\)</li>
+          <li class="fragment">Every example has its answer: <span class="em">supervised learning</span></li>
+        </ul>
+      </div>
+      <div>
+        <table class="dt full">
+          <caption><i data-icon="building"></i> Running example: Bangkok condos (synthetic)</caption>
+          <tr><th>area (m²)</th><th>to station (km)</th><th>age (yr)</th><th>floor</th><th class="pk">price (MB)</th></tr>
+          <tr><td>84.4</td><td>2.75</td><td>24.5</td><td>35</td><td class="pk">8.02</td></tr>
+          <tr><td>48.4</td><td>1.86</td><td>0.1</td><td>8</td><td class="pk">5.29</td></tr>
+          <tr><td>26.0</td><td>2.22</td><td>25.7</td><td>5</td><td class="pk">1.05</td></tr>
+          <tr><td>23.6</td><td>1.68</td><td>1.0</td><td>35</td><td class="pk">3.30</td></tr>
+          <tr><td>101.7</td><td>2.81</td><td>21.9</td><td>2</td><td class="pk">8.90</td></tr>
+        </table>
+        <p class="tiny muted">First rows of <code>code/ch01/ch01_data.py</code>: every number in this chapter can be reproduced.</p>
+      </div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Garbage in, garbage out</div>
+      <div class="block-body">Features must carry information about the target. The owner's birth date won't help predict the price, however clever the algorithm.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. d = 4 features here, the target is price in million baht (MB).</aside>
+</section>
+
+<section class="slide">
+  <h2>The kind of answer decides the task</h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="trend"></i></div><h3>Regression</h3><p>The target is a <b>number</b>: a condo's price.</p></div>
+      <div class="card fragment"><div class="icon-lg"><i data-icon="check"></i></div><h3>Binary</h3><p>One of <b>two</b> classes: is this waste item recyclable?</p></div>
+      <div class="card fragment"><div class="icon-lg"><i data-icon="box"></i></div><h3>Multiclass</h3><p>Exactly <b>one of K</b>: paper, metal, plastic, glass, fabric, electronics or general trash.</p></div>
+      <div class="card fragment"><div class="icon-lg"><i data-icon="tag"></i></div><h3>Multilabel</h3><p><b>Any subset</b> of K labels: a milk carton is paper <em>and</em> plastic.</p></div>
+    </div>
+    <p class="lead mt-lg fragment">Multiclass vs multilabel decides the <span class="em">output layer</span> and the <span class="em">loss</span>: we come back to this twice today.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">An old phone goes into the sorting machine. It is electronics, metal <em>and</em> plastic. Which task is this?</div>
+      <ol class="options" style="max-width:760px">
+        <li><b>A</b>Regression</li>
+        <li><b>B</b>Binary classification</li>
+        <li><b>C</b>Multiclass classification</li>
+        <li class="correct fragment"><b>D</b>Multilabel classification</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Several labels at once, so the labels are not exclusive: multilabel.</aside>
+</section>
+
+<section class="slide">
+  <h2>The linear model</h2>
+  <div class="content">
+    <div class="eq">
+      <div class="eq-label">The simplest rule that uses every feature</div>
+      \[\hat y \;=\; \vw\T\vx + b \;=\; \sum_{j=1}^{d} w_j x_j + b\]
+    </div>
+    <div class="cols c3 mt-lg">
+      <div class="card fragment"><h3>weight \(w_j\)</h3><p>How much feature \(x_j\) moves the prediction. Large \(|w_j|\) = a big effect; the sign gives the direction.</p></div>
+      <div class="card fragment"><h3>bias \(b\)</h3><p>Shifts every prediction up or down: the price when all features are 0.</p></div>
+      <div class="card fragment"><h3>prediction \(\hat y\)</h3><p>"y-hat": the model's guess, to compare with the true target \(y\).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: one prediction</h2>
+  <div class="content">
+    <div class="cols">
+      <div>
+        <p>Two features: area and distance to a station.</p>
+        <p>\(\vw=(0.11,\,-0.60)\), \(\;b=0.5\)</p>
+        <p>A 35 m² condo, 0.5 km from a station:</p>
+      </div>
+      <div class="eq">
+        <div class="fragment">\[\hat y = 0.5 + 0.11\cdot 35 - 0.60\cdot 0.5\]</div>
+        <div class="fragment">\[= 0.5 + 3.85 - 0.30 = \mathbf{4.05}\ \text{MB}\]</div>
+      </div>
+    </div>
+    <div class="block example mt-lg fragment">
+      <div class="block-title">Read the weights</div>
+      <div class="block-body">Each extra m² adds 0.11 MB (110,000 baht). Each extra km from the station removes 0.6 MB.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Ask students to compute before revealing.</aside>
+</section>
+
+<section class="slide">
+  <h2>All N examples at once: the matrix form</h2>
+  <div class="content">
+    <div class="eq">
+      \[\shaped{\vyhat}{N\times 1} \;=\; \shaped{\mX}{N\times d}\;\shaped{\vw}{d\times 1} \;+\; b\,\shaped{\mathbf{1}}{N\times 1}\]
+    </div>
+    <ul class="clean mt-lg">
+      <li class="fragment">Stack the feature vectors as the <b>rows</b> of \(\mX\)</li>
+      <li class="fragment">Row \(i\) of \(\mX\vw\) is exactly \(\vw\T\vx_i\): the same model done \(N\) times in one matrix product</li>
+      <li class="fragment">Always check the <span class="em">shapes</span>: \((N\times d)(d\times 1) = N\times 1\). Shape bugs are the most common bug in deep learning code.</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Parameters vs hyperparameters</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card green"><h3>Parameters \(\vtheta=(\vw, b)\)</h3><p>Set by the <b>learning algorithm</b> from the data.</p></div>
+      <div class="card yellow"><h3>Hyperparameters</h3><p>Set by <b>us</b> before training: polynomial degree, regularisation strength \(\lambda\), learning rate \(\eta\). Chosen on <b>validation data</b>.</p></div>
+    </div>
+    <div class="poll mt-lg fragment">
+      <div class="question" style="font-size:24px">Which one is a hyperparameter?</div>
+      <ol class="options" style="grid-template-columns:repeat(4,1fr)">
+        <li><b>A</b>weight \(w_3\)</li>
+        <li><b>B</b>bias \(b\)</li>
+        <li class="correct fragment"><b>C</b>the degree \(D\)</li>
+        <li><b>D</b>prediction \(\hat y\)</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book extra: k-nearest neighbours (no training step; k is the hyperparameter) is in a Going Further box.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~25 min) -->
+<section class="slide divider" data-title="Losses from likelihood">
+  <p class="tagline">A loss is not a matter of taste: it comes from an assumption about the noise.</p>
+  <aside class="notes">Part 2 · ~25 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Training = minimising a loss</h2>
+  <div class="content">
+    <p class="lead">"Predictions close to targets" has to be <b>one number</b> we can minimise. For regression the default is the mean squared error:</p>
+    <div class="eq">\[\mathcal{L}_{\text{MSE}}(\vw,b)=\frac{1}{N}\sum_{i=1}^{N}\big(y_i-\hat y_i\big)^2\]</div>
+    <div class="think mt fragment">
+      <div class="label"><i data-icon="chat"></i> THINK · 1 MIN</div>
+      <p>Why <em>squared</em>? Why not the absolute value \(|y-\hat y|\), or the fourth power?</p>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Let them guess ("easy to differentiate" is the common answer). The real answer is a noise model; we derive it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Assume Gaussian noise</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <div>
+        <p>True price = linear function + random noise:</p>
+        <div class="eq">\[y = \vw\T\vx + b + \varepsilon,\qquad \varepsilon\sim\mathcal{N}(0,\sigma^2)\]</div>
+        <p class="mt">So for a given \(\vx\), the target follows a bell curve centred on the prediction:</p>
+        <div class="eq">\[p(y\mid\vx;\vw,b)=\frac{1}{\sqrt{2\pi}\,\sigma}\exp\!\Big(-\frac{(y-\hat y)^2}{2\sigma^2}\Big)\]</div>
+      </div>
+      <div class="block info fragment">
+        <div class="block-title">Maximum likelihood</div>
+        <div class="block-body">Pick the parameters under which the data we <b>actually observed</b> is most probable.<br><br>Products of many small probabilities are awkward, so we minimise the <b>negative log</b>-likelihood instead.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Deriving MSE, one step at a time <span class="sub">We know the Gaussian above, and we assume the \(N\) examples are independent.</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[-\log p(\data\mid\vw,b) = -\log \hero{\prod_{i=1}^{N}} p(y_i\mid\vx_i)\]</div><div class="why">independent examples</div>
+      <div class="fragment" data-step="1">\[= -\hero{\sum_{i=1}^{N}\log} p(y_i\mid\vx_i)\]</div><div class="why fragment" data-step="1">log of a product = sum of logs</div>
+      <div class="fragment" data-step="2">\[= -\sum_{i=1}^{N}\Big[\hero{-\frac{(y_i-\hat y_i)^2}{2\sigma^2}-\log\big(\sqrt{2\pi}\,\sigma\big)}\Big]\]</div><div class="why fragment" data-step="2">substitute the Gaussian</div>
+      <div class="fragment" data-step="3">\[= \frac{1}{2\sigma^2}\sum_{i=1}^{N}(y_i-\hat y_i)^2 + \hero{N\log\big(\sqrt{2\pi}\,\sigma\big)}\]</div><div class="why fragment" data-step="3">distribute the minus</div>
+      <div class="fragment" data-step="4">\[= \hero{\frac{N}{2\sigma^2}}\,\mathcal{L}_{\text{MSE}} + \text{const.}\]</div><div class="why fragment" data-step="4">definition of MSE</div>
+    </div>
+    <p class="fragment" data-step="5" style="margin:10px 0 0"><span class="em">So:</span> neither constant depends on \(\vw\) or \(b\), so <b>minimising MSE is maximum likelihood under Gaussian noise.</b></p>
+  </div>
+  <aside class="notes">~5 min. Go slowly; ask for the next line before revealing it.</aside>
+</section>
+
+<section class="slide">
+  <h2>The derivation with numbers</h2>
+  <div class="content">
+    <table class="dt">
+      <tr><th>condo</th><th>target \(y_i\)</th><th>prediction \(\hat y_i\)</th><th>error</th><th>squared</th></tr>
+      <tr><td>1</td><td>4.0</td><td>4.3</td><td>−0.3</td><td>0.09</td></tr>
+      <tr><td>2</td><td>5.5</td><td>5.0</td><td>0.5</td><td>0.25</td></tr>
+      <tr><td>3</td><td>3.2</td><td>3.6</td><td>−0.4</td><td>0.16</td></tr>
+    </table>
+    <div class="cols mt" style="align-items:start">
+      <div class="eq fragment">\[\text{MSE} = \tfrac{0.50}{3} \approx 0.167\]</div>
+      <div class="eq fragment">\[\text{NLL}\,(\sigma=0.5) = \underbrace{\tfrac{0.50}{2\cdot0.25}}_{=\,1.000}+\underbrace{3\log\big(\sqrt{2\pi}\cdot0.5\big)}_{\approx\,0.677}\approx1.677\]</div>
+    </div>
+    <p class="fragment">Check: the first term is \(\frac{N}{2\sigma^2}\cdot\text{MSE}=6\cdot0.167=1.0\) ✓</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>What the equation says</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="block info">
+        <div class="block-title">The squared error is −log of a bell curve</div>
+        <div class="block-body">Under a bell curve, large errors are very unlikely, so the loss charges them a lot: an error of 2 costs <b>four times</b> an error of 1.</div>
+      </div>
+      <div class="block alert fragment">
+        <div class="block-title">Why this design matters: outliers</div>
+        <div class="block-body">A mistyped price or a penthouse among studios is "almost impossible" under a bell curve, so the fit bends towards it. A heavier-tailed noise model gives a loss that forgives large errors more.</div>
+      </div>
+    </div>
+    <p class="lead mt-lg center fragment">The noise model <span class="em">is</span> the design choice.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="pen"></i> DERIVE · 3 MIN</div>
+      <p>Repeat the derivation with <b>Laplace</b> noise: \(\;p(y\mid\vx)=\frac{1}{2s}\exp(-|y-\hat y|/s)\). Which loss do you get?</p>
+      <p class="hint">Then compute it on the three condos from two slides ago.</p>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="3"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">\(-\log p = \frac{N}{s}\cdot\frac1N\sum_i|y_i-\hat y_i| + N\log(2s)\): the <b>mean absolute error</b> (MAE). On the three condos: \((0.3+0.5+0.4)/3 = 0.40\).</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. This is also Exercise E1.</aside>
+</section>
+
+<section class="slide">
+  <h2>Classification: squash the score into a probability</h2>
+  <div class="content">
+    <div class="cols">
+      <div>
+        <p>Is this item recyclable (\(y=1\)) or not (\(y=0\))?</p>
+        <div class="eq">\[p=\sigma(z)=\frac{1}{1+e^{-z}},\qquad z=\vw\T\vx+b\]</div>
+        <ul class="clean small mt">
+          <li>\(z\) is the <b>logit</b>, \(\sigma\) the <b>sigmoid</b></li>
+          <li class="fragment">\(\sigma(0)=0.5\): no evidence either way</li>
+          <li class="fragment">\(\sigma(z)\to1\) as \(z\to\infty\), and \(\sigma(-z)=1-\sigma(z)\)</li>
+          <li class="fragment">This model is <span class="em">logistic regression</span></li>
+        </ul>
+      </div>
+      <div class="center"><svg viewBox="0 0 420 230" width="420" class="chart" aria-label="sigmoid curve">
+<line class="axis" x1="40" y1="190" x2="400" y2="190"/><line class="axis" x1="220" y1="14" x2="220" y2="190"/>
+<line x1="40" y1="20" x2="400" y2="20" stroke="#E3E6EA" stroke-dasharray="4 4"/><line x1="40" y1="105" x2="400" y2="105" stroke="#E3E6EA" stroke-dasharray="4 4"/>
+<polyline points="40.0,189.6 43.0,189.5 46.0,189.5 49.0,189.4 52.0,189.4 55.0,189.3 58.0,189.2 61.0,189.2 64.0,189.1 67.0,189.0 70.0,188.9 73.0,188.7 76.0,188.6 79.0,188.5 82.0,188.3 85.0,188.1 88.0,187.9 91.0,187.7 94.0,187.5 97.0,187.2 100.0,186.9 103.0,186.6 106.0,186.3 109.0,185.9 112.0,185.5 115.0,185.0 118.0,184.5 121.0,184.0 124.0,183.3 127.0,182.7 130.0,181.9 133.0,181.1 136.0,180.3 139.0,179.3 142.0,178.2 145.0,177.1 148.0,175.9 151.0,174.5 154.0,173.0 157.0,171.5 160.0,169.7 163.0,167.9 166.0,165.9 169.0,163.7 172.0,161.4 175.0,159.0 178.0,156.4 181.0,153.6 184.0,150.6 187.0,147.5 190.0,144.3 193.0,140.9 196.0,137.3 199.0,133.6 202.0,129.8 205.0,125.8 208.0,121.8 211.0,117.7 214.0,113.5 217.0,109.2 220.0,105.0 223.0,100.8 226.0,96.5 229.0,92.3 232.0,88.2 235.0,84.2 238.0,80.2 241.0,76.4 244.0,72.7 247.0,69.1 250.0,65.7 253.0,62.5 256.0,59.4 259.0,56.4 262.0,53.6 265.0,51.0 268.0,48.6 271.0,46.3 274.0,44.1 277.0,42.1 280.0,40.3 283.0,38.5 286.0,37.0 289.0,35.5 292.0,34.1 295.0,32.9 298.0,31.8 301.0,30.7 304.0,29.7 307.0,28.9 310.0,28.1 313.0,27.3 316.0,26.7 319.0,26.0 322.0,25.5 325.0,25.0 328.0,24.5 331.0,24.1 334.0,23.7 337.0,23.4 340.0,23.1 343.0,22.8 346.0,22.5 349.0,22.3 352.0,22.1 355.0,21.9 358.0,21.7 361.0,21.5 364.0,21.4 367.0,21.3 370.0,21.1 373.0,21.0 376.0,20.9 379.0,20.8 382.0,20.8 385.0,20.7 388.0,20.6 391.0,20.6 394.0,20.5 397.0,20.5 400.0,20.4" fill="none" stroke="#E0006C" stroke-width="4"/>
+<circle cx="220" cy="105" r="6" fill="#1A2B4C"/>
+<text x="230" y="125">σ(0) = 0.5</text>
+<text x="212" y="25" text-anchor="end">1</text><text x="212" y="190" text-anchor="end">0</text>
+<text x="400" y="214" text-anchor="end">logit z</text>
+<text x="40" y="214">−6</text><text x="386" y="214">6</text>
+</svg></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Cross-entropy is Bernoulli noise</h2>
+  <div class="content">
+    <p style="margin:0 0 8px">A yes/no outcome with probability \(p\): \(\;p(y\mid\vx)=p^{\,y}(1-p)^{1-y}\;\) gives \(p\) when \(y=1\) and \(1-p\) when \(y=0\).</p>
+    <div class="derive">
+      <div>\[-\log p(\data\mid\vw,b) = -\hero{\sum_{i=1}^{N}\log}\, p(y_i\mid\vx_i)\]</div><div class="why">independent, log of a product</div>
+      <div class="fragment" data-step="1">\[= -\sum_{i=1}^{N}\log\Big(\hero{p_i^{\,y_i}(1-p_i)^{1-y_i}}\Big)\]</div><div class="why fragment" data-step="1">substitute the Bernoulli</div>
+      <div class="fragment" data-step="2">\[= -\sum_{i=1}^{N}\Big[\hero{y_i\log p_i+(1-y_i)\log(1-p_i)}\Big]\]</div><div class="why fragment" data-step="2">log of powers</div>
+    </div>
+    <div class="eq mt fragment" data-step="3">
+      <div class="eq-label">Binary cross-entropy (divide by N)</div>
+      \[\mathcal{L}_{\text{BCE}}=-\frac1N\sum_{i=1}^{N}\Big[y_i\log p_i+(1-y_i)\log(1-p_i)\Big]\]
+    </div>
+  </div>
+  <aside class="notes">~4 min. For each example only one term survives.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why −log is a good penalty</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <figure class="fig"><img src="assets/fig/ch01/ch01-neglog.svg" style="width:600px" alt="−log p falls to 0 as p→1 and grows without bound as p→0"><figcaption>True label 1: the loss \(-\log p\) is 0 at \(p=1\) and unbounded as \(p\to0\).</figcaption></figure>
+      <div>
+        <div class="block example">
+          <div class="block-title">By hand: a can with logit z = 1.2</div>
+          <div class="block-body small">
+            \(p=\sigma(1.2)\approx0.769\)
+            <p class="fragment" style="margin:8px 0 0">Recyclable: \(-\log 0.769\approx\mathbf{0.263}\)</p>
+            <p class="fragment" style="margin:8px 0 0">Not recyclable: \(-\log 0.231\approx\mathbf{1.463}\), more than 5× larger: confident <b>and wrong</b></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Many classes: softmax and categorical cross-entropy</h2>
+  <div class="content">
+    <div class="cols">
+      <div class="eq">
+        <div class="eq-label">K logits → K probabilities</div>
+        \[p_k=\operatorname{softmax}(\vz)_k=\frac{e^{z_k}}{\sum_{j=1}^{K}e^{z_j}}\]
+      </div>
+      <div class="eq">
+        <div class="eq-label">One-hot target \(\vy\)</div>
+        \[\mathcal{L}_{\text{CE}}=-\sum_{k=1}^{K}y_k\log p_k=-\log p_{\text{true class}}\]
+      </div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">Three bins: paper, plastic, glass with z = (2.0, 1.0, 0.1)</div>
+      <div class="block-body small">Exponentiate: (7.389, 2.718, 1.105), sum 11.212. Divide: \(\vp\approx(0.659,\,0.242,\,0.099)\).
+        <span class="fragment">If the item is <b>plastic</b>: \(\mathcal{L}=-\log0.242\approx1.417\). If it were paper: only \(0.417\).</span></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The next slide lets you play with exactly this example.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: softmax and cross-entropy</h2>
+  <div class="content top">
+    <div class="demo" data-demo="softmax" data-logits="2,1,0.1" data-labels="paper,plastic,glass" data-true="1"></div>
+    <p class="small muted mt">Try: make the model confidently wrong. Add the same number to every logit: what changes? Lower the temperature T.</p>
+  </div>
+  <aside class="notes">~3 min. Points to draw out: (1) adding a constant to all logits changes nothing (softmax is shift-invariant); (2) CE explodes when p_true → 0; (3) T &lt; 1 sharpens, T &gt; 1 flattens (used again in Ch 10 for LLM sampling); (4) the gradient p − y is the prediction error (Exercise E3).</aside>
+</section>
+
+<section class="slide">
+  <h2>Multiclass vs multilabel: different outputs, different loss</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>Multiclass: one bin per item</h3><p>One <b>softmax</b> over K logits: the probabilities compete and sum to 1. Loss: categorical cross-entropy.</p></div>
+      <div class="card green"><h3>Multilabel: the milk carton</h3><p>Labels aren't exclusive, so a softmax is the wrong tool. Give each label its <b>own sigmoid</b> and its own BCE, and sum over labels.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The template for every loss in this course</h2>
+  <div class="content">
+    <div class="eq">\[\mathcal{L}(\vtheta)=\underbrace{\dataterm{\mathcal{L}_{\text{data}}(\vtheta)}}_{\text{fit the data}}+\sum_i \lambda_i\,\underbrace{\regterm{R_i(\vtheta)}}_{\text{prior or fix}}\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>1. Choose the data term</h3><p>by choosing a noise model: Gaussian → MSE, Laplace → MAE, Bernoulli → BCE, categorical → CE.</p></div>
+      <div class="card fragment"><h3>2. Reshape it</h3><p>without adding a term, e.g. weight the rare hazardous items more so the model can't ignore them (E6).</p></div>
+      <div class="card fragment"><h3>3. Add terms \(\lambda_i R_i\)</h3><p>for <b>prior knowledge</b> (small weights, Part 3) or to <b>fix a problem</b>. As every \(\lambda_i\to0\), we're back to the data term.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. This template recurs in every chapter, up to LLM post-training in Ch 11.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: the loss is not the metric</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">"My model has CE 0.31, so it's 69% accurate."</div>
+        <div class="cline fragment">The <b>loss</b> is what training minimises: it must be differentiable. The <b>metric</b> (accuracy, F1, RMSE) is what the application cares about.</div>
+        <div class="cline fragment">Choose the metric first, then a loss whose minimiser serves it. Always log the two separately.</div>
+      </div>
+    </div>
+    <div class="poll mt-lg fragment">
+      <div class="question" style="font-size:24px">3 classes, all logits equal: \(\vz=(0,0,0)\). What is the cross-entropy?</div>
+      <ol class="options" style="grid-template-columns:repeat(4,1fr)">
+        <li><b>A</b>0</li><li><b>B</b>0.33</li><li class="correct fragment"><b>C</b>log 3 ≈ 1.10</li><li><b>D</b>∞</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Uniform p = 1/3, so CE = −log(1/3) = log 3. Useful sanity check: an untrained K-class model starts near log K.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~28 min) -->
+<section class="slide divider" data-title="Overfitting and generalization">
+  <p class="tagline">A low training loss isn't the goal. A low loss on <b>new</b> data is.</p>
+  <aside class="notes">Part 3 · ~28 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Model complexity: polynomials of degree D</h2>
+  <div class="content">
+    <p style="margin:0 0 10px">Predict price from area alone: \(\hat y = w_0 + w_1x + w_2x^2 + \dots + w_Dx^D\). The degree \(D\) is a hyperparameter.</p>
+    <figure class="fig"><img src="assets/fig/ch01/ch01-overfitting.svg" alt="Degree 1, 2 and 11 fits to 12 condos" style="width:1060px"><figcaption>12 training condos. Degree 11 has 12 parameters for 12 points: training MSE = 0, but on 500 new condos its MSE is above 1000.</figcaption></figure>
+  </div>
+  <aside class="notes">~2 min. A training loss of zero is a warning sign, not a success.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: fit the condos yourself</h2>
+  <div class="content top">
+    <div class="demo" data-demo="poly-fit" data-degree="1"></div>
+  </div>
+  <aside class="notes">~5 min. (1) Move D from 0 to 11 and watch training MSE fall to 0. (2) Show validation data: the degree-11 curve misses it badly. (3) Press "New training sample" several times at D = 1 and at D = 11: the rigid line barely moves (low variance, high bias); the flexible curve changes wildly (high variance). This is the next two slides.</aside>
+</section>
+
+<section class="slide">
+  <h2>Underfitting and overfitting</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <figure class="fig"><img src="assets/fig/ch01/ch01-degree-curve.svg" style="width:680px" alt="Training MSE keeps falling, validation MSE is U-shaped"><figcaption>Training error keeps falling; validation error turns back up. Validation picks degree 2.</figcaption></figure>
+      <div>
+        <div class="card blue fragment"><h3>Underfit (too simple)</h3><p>Poor on training <b>and</b> validation data.</p></div>
+        <div class="card red mt fragment"><h3>Overfit (too flexible)</h3><p>Memorises the noise: excellent on training data, poor on new data.</p></div>
+      </div>
+    </div>
+    <p class="lead center mt fragment">The gap always has the same source: the model has fitted things that <span class="em">won't repeat</span>.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Bias and variance</h2>
+  <div class="content">
+    <div class="cols">
+      <div class="center"><svg viewBox="0 0 520 470" width="540" class="chart" aria-label="Bias and variance dartboards">
+<text x="150" y="22" text-anchor="middle" style="font-weight:700;fill:#202124">low variance</text>
+<text x="360" y="22" text-anchor="middle" style="font-weight:700;fill:#202124">high variance</text>
+<text x="42" y="130" text-anchor="middle" transform="rotate(-90 42 130)" style="font-weight:700;fill:#202124">low bias</text>
+<text x="42" y="340" text-anchor="middle" transform="rotate(-90 42 340)" style="font-weight:700;fill:#202124">high bias</text>
+<circle cx="150" cy="130" r="84" fill="#EBF0F8" stroke="#5F6368" stroke-width="1"/>
+<circle cx="150" cy="130" r="56" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="150" cy="130" r="28" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="150" cy="130" r="5" fill="#E0006C"/>
+<circle cx="150" cy="340" r="84" fill="#EBF0F8" stroke="#5F6368" stroke-width="1"/>
+<circle cx="150" cy="340" r="56" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="150" cy="340" r="28" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="150" cy="340" r="5" fill="#E0006C"/>
+<circle cx="360" cy="130" r="84" fill="#EBF0F8" stroke="#5F6368" stroke-width="1"/>
+<circle cx="360" cy="130" r="56" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="360" cy="130" r="28" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="360" cy="130" r="5" fill="#E0006C"/>
+<circle cx="360" cy="340" r="84" fill="#EBF0F8" stroke="#5F6368" stroke-width="1"/>
+<circle cx="360" cy="340" r="56" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="360" cy="340" r="28" fill="none" stroke="#5F6368" stroke-width="1"/>
+<circle cx="360" cy="340" r="5" fill="#E0006C"/>
+<circle cx="155.0" cy="128.3" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="146.6" cy="123.3" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="151.7" cy="135.9" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="143.3" cy="131.7" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="157.6" cy="135.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="148.3" cy="127.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="153.4" cy="122.4" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="144.1" cy="137.6" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="381.0" cy="123.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="346.0" cy="102.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="367.0" cy="154.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="332.0" cy="137.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="391.5" cy="151.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="353.0" cy="119.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="374.0" cy="98.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="335.5" cy="161.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="186.5" cy="310.3" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="178.1" cy="305.3" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="183.2" cy="317.9" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="174.8" cy="313.7" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="189.1" cy="317.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="179.8" cy="309.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="184.9" cy="304.4" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="175.6" cy="319.6" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="412.5" cy="305.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="377.5" cy="284.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="398.5" cy="336.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="363.5" cy="319.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="423.0" cy="333.0" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="384.5" cy="301.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="405.5" cy="280.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+<circle cx="367.0" cy="343.5" r="7" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/>
+</svg></div>
+      <div>
+        <p class="small">Draw many training sets, fit the same model to each, and predict at one fixed \(\vx\). Each dot is one prediction; the centre is the true value.</p>
+        <ul class="clean small">
+          <li class="fragment"><b>Bias</b>: the cloud's centre is in the wrong place</li>
+          <li class="fragment"><b>Variance</b>: the cloud is wide</li>
+        </ul>
+        <div class="eq fragment small">\[\E\big[(y-\hat f)^2\big] = \underbrace{\big(f-\E[\hat f]\big)^2}_{\text{bias}^2} + \underbrace{\operatorname{Var}[\hat f]}_{\text{variance}} + \underbrace{\sigma^2}_{\text{noise}}\]</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. f is the true function, f-hat the fitted model (random because the training set is random), σ² the noise no model can remove. The derivation is a Going Further box in the book: add and subtract E[f-hat].</aside>
+</section>
+
+<section class="slide">
+  <h2>What the decomposition says</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>Rigid model (degree 1)</h3><p>Nearly the same line whatever data you show it: <b>low variance</b>. But it can't bend: <b>high bias</b>.</p></div>
+      <div class="card red"><h3>Flexible model (degree 11)</h3><p>Can follow anything, including noise; its fits change a lot from sample to sample: <b>low bias, high variance</b>.</p></div>
+    </div>
+    <p class="lead center mt-lg fragment">Complexity trades one for the other. Neither can push the error below the noise \(\sigma^2\).</p>
+  </div>
+  <aside class="notes">~1 min. You saw both with the "New training sample" button.</aside>
+</section>
+
+<section class="slide">
+  <h2>Diagnosing with learning curves</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch01/ch01-learning-curves.svg" alt="Learning curves for degree 1 and degree 9" style="width:900px"></figure>
+    <div class="cols mt" style="gap:24px">
+      <div class="card blue fragment"><h3>Both meet quickly at a high error</h3><p>High bias. More data won't help: make the model more flexible or engineer better features.</p></div>
+      <div class="card red fragment"><h3>Large gap, slowly closing</h3><p>High variance. Get more data, simplify the model, or regularise.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Note (book): for very large models validation error can fall again after the interpolation point ("double descent"); the decomposition still holds, what changes is how variance behaves for huge models trained by gradient descent. We revisit this in Ch 3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Regularisation: keep the flexible model, penalise large weights</h2>
+  <div class="content">
+    <div class="eq">
+      \[\mathcal{L}_{\text{ridge}}=\dataterm{\tfrac1N\textstyle\sum_i(y_i-\vw\T\vx_i-b)^2} + \lambda\,\regterm{\norm{\vw}_2^2},\qquad \norm{\vw}_2^2=\textstyle\sum_j w_j^2\]
+    </div>
+    <div class="eq mt fragment">
+      \[\mathcal{L}_{\text{lasso}}=\dataterm{\tfrac1N\textstyle\sum_i(y_i-\vw\T\vx_i-b)^2} + \lambda\,\regterm{\norm{\vw}_1},\qquad \norm{\vw}_1=\textstyle\sum_j |w_j|\]
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">L2 = <b>ridge</b> regression (Hoerl &amp; Kennard, 1970); L1 = the <b>lasso</b> (Tibshirani, 1996)</li>
+      <li class="fragment">The bias \(b\) isn't penalised: shifting all prices up doesn't make the model more complex</li>
+      <li class="fragment">\(\lambda\to0\): plain least squares. \(\lambda\to\infty\): \(\vw\to\mathbf{0}\), a constant prediction</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Same template as Part 2: data term (navy) + λ · regulariser (pink).</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: why L1 gives exact zeros</h2>
+  <div class="content top">
+    <div class="demo" data-demo="l1l2" data-lambda="1.2"></div>
+  </div>
+  <aside class="notes">~4 min. Each penalised problem = minimise the data term inside a "ball" (larger λ → smaller ball). The solution is where the contours first touch the ball. The L2 ball is round, so both weights usually stay non-zero. The L1 ball has corners on the axes, and the contours tend to hit a corner first: w₂ = 0 exactly once λ ≳ 1. Slide λ from 0 to 3 and watch the right panel's w₂ snap to 0 while the left one only shrinks.</aside>
+</section>
+
+<section class="slide">
+  <h2>The pull towards zero</h2>
+  <div class="content">
+    <p>Look at the gradient of each penalty for a weight that is already small, \(w=0.01\), with \(\lambda=1\):</p>
+    <div class="cols stretch mt">
+      <div class="card fragment"><h3>L2: \(\frac{\mathrm{d}}{\mathrm{d}w}\lambda w^2=2\lambda w=0.02\)</h3><p>A push that <b>fades</b> as \(w\to0\): the weight shrinks but never quite reaches zero.</p></div>
+      <div class="card hero fragment"><h3>L1: \(\frac{\mathrm{d}}{\mathrm{d}w}\lambda|w|=\lambda\operatorname{sign}(w)=1\)</h3><p>A <b>constant</b> push all the way to zero.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>L1 also does feature selection</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch01/ch01-reg-paths.svg" alt="Ridge and lasso coefficient paths" style="width:1000px"><figcaption>Condo data plus four features with <b>nothing</b> to do with price (dotted). At λ = 0.1 ridge has 0 of 8 coefficients exactly zero; the lasso has 4, exactly the irrelevant ones.</figcaption></figure>
+    <p class="center fragment">Mixing both penalties gives the <span class="em">elastic net</span>.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: tame degree 11 with an L2 penalty</h2>
+  <div class="content top">
+    <div class="demo" data-demo="poly-fit" data-degree="11" data-ridge="1" data-lambda="0" data-showval="1"></div>
+  </div>
+  <aside class="notes">~2 min. Start at λ = 0 (wild), then increase λ: the same degree-11 model becomes smooth and its validation MSE drops close to degree 2's. Too large λ underfits. λ is a hyperparameter: choose it on validation data.</aside>
+</section>
+
+<section class="slide">
+  <h2>Regularisation is a prior</h2>
+  <div class="content">
+    <p>Bayes: \(p(\vw\mid\data)\propto p(\data\mid\vw)\,p(\vw)\). The most probable weights (<b>MAP</b>) minimise</p>
+    <div class="eq">\[-\log p(\vw\mid\data)= \underbrace{\tfrac{1}{2\sigma^2}\textstyle\sum_i(y_i-\hat y_i)^2}_{\text{Gaussian noise}} + \underbrace{\tfrac{1}{2\tau^2}\norm{\vw}_2^2}_{\text{prior } w_j\sim\mathcal{N}(0,\tau^2)} + \text{const.}\]</div>
+    <ul class="clean mt">
+      <li class="fragment">Rescaling gives MSE \(+\lambda\norm{\vw}_2^2\) with \(\lambda=\sigma^2/(N\tau^2)\): a tight prior or noisy data → larger \(\lambda\)</li>
+      <li class="fragment">A Laplace prior gives the L1 penalty</li>
+      <li class="fragment"><b>Data term = likelihood, regulariser = prior belief.</b> We reuse this reading in every chapter.</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. Book: Going Further box "regularisation is a prior (the MAP view)".</aside>
+</section>
+
+<section class="slide">
+  <h2>Early stopping, and four places to put a prior</h2>
+  <div class="content">
+    <p><b>Early stopping</b>: when training iteratively, keep the parameters from the epoch with the lowest <em>validation</em> error. The weights start small and only move a limited distance, so it acts much like L2.</p>
+    <div class="cols c4 stretch mt">
+      <div class="card pink fragment"><h3>Loss</h3><p>L2, L1 (today)</p></div>
+      <div class="card blue fragment"><h3>Optimiser</h3><p>early stopping (today, Ch 3)</p></div>
+      <div class="card green fragment"><h3>Data</h3><p>augmentation (Ch 5)</p></div>
+      <div class="card yellow fragment"><h3>Architecture</h3><p>weight sharing (Ch 4)</p></div>
+    </div>
+    <p class="small muted mt fragment">The loss is a <b>soft</b> prior the data can override; the architecture is a <b>hard</b> one it can't. No model wins on every problem (no free lunch): a model wins by assumptions that match <em>your</em> data.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1 <span class="sub">On the condo data: degree 11 gets training MSE 0.00 and validation MSE above 1000; degree 2 gets 0.05 and 0.27.</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>(a)</h3><p>Which model do you deploy, and what does degree 11's gap tell you?</p>
+        <p class="answer fragment" data-step="2">Degree 2. Train 0 vs validation &gt; 1000: it memorised the noise (overfitting).</p></div>
+      <div class="card"><h3>(b)</h3><p>You want a model that ignores useless features completely. L1 or L2?</p>
+        <p class="answer fragment" data-step="2">L1: its corners give exact zeros.</p></div>
+      <div class="card"><h3>(c)</h3><p>Your learning curves meet at a high error. Will collecting more data help?</p>
+        <p class="answer fragment" data-step="2">No: high bias. Make the model more flexible or improve the features.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="3"></span> <span class="small muted">&nbsp;Discuss with your neighbour, then vote.</span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: how to <em>measure</em> a model honestly.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~25 min) -->
+<section class="slide divider" data-title="Evaluating a model">
+  <p class="tagline">Train fits, validation chooses, test reports once.</p>
+  <aside class="notes">Part 4 · ~25 min. Splits and CV may repeat an introductory ML course: move quickly and spend the time on metrics.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three roles for data</h2>
+  <div class="content">
+    <div class="flow">
+      <div class="node blue" style="min-width:250px"><i data-icon="gear"></i>Training set<small>fits the parameters</small></div><div class="arrow"></div>
+      <div class="node green" style="min-width:250px"><i data-icon="sliders"></i>Validation set<small>chooses hyperparameters and the model</small></div><div class="arrow"></div>
+      <div class="node hero" style="min-width:250px"><i data-icon="lock"></i>Test set<small>estimates final performance, <b>once</b></small></div>
+    </div>
+    <div class="think mt-lg fragment">
+      <div class="label"><i data-icon="chat"></i> THINK</div>
+      <p>Why can't the validation set do both jobs?</p>
+    </div>
+    <p class="fragment mt">You tried 20 models and kept the best: part of its advantage is <b>luck</b> on that validation set, so its score is optimistic. The test set made no decisions, so it is unbiased. Once the test set influences a choice, it's just another validation set.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Split the way the data was generated</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:start">
+      <div class="splits">
+        <p class="small" style="margin:0 0 4px"><b>(a) hold-out</b></p>
+        <div class="sbar"><span class="tr" style="flex:60">train 60%</span><span class="va" style="flex:20">validation 20%</span><span class="te" style="flex:20">test 20%</span></div>
+        <p class="small" style="margin:14px 0 4px"><b>(b) 5-fold cross-validation</b> (test set kept aside)</p>
+        <div class="sbar"><span class="va">val</span><span class="tr">train</span><span class="tr">train</span><span class="tr">train</span><span class="tr">train</span><em>score₁</em></div>
+        <div class="sbar"><span class="tr">train</span><span class="va">val</span><span class="tr">train</span><span class="tr">train</span><span class="tr">train</span><em>score₂</em></div>
+        <div class="sbar"><span class="tr">train</span><span class="tr">train</span><span class="va">val</span><span class="tr">train</span><span class="tr">train</span><em>score₃</em></div>
+        <div class="sbar"><span class="tr">train</span><span class="tr">train</span><span class="tr">train</span><span class="va">val</span><span class="tr">train</span><em>score₄</em></div>
+        <div class="sbar"><span class="tr">train</span><span class="tr">train</span><span class="tr">train</span><span class="tr">train</span><span class="va">val</span><em>score₅</em></div>
+        <p class="small" style="margin:14px 0 4px"><b>(c) time series</b>: train on the past, validate on the future →</p>
+        <div class="sbar"><span class="tr" style="flex:20">train</span><span class="va" style="flex:16">val</span><i style="flex:64"></i></div>
+        <div class="sbar"><span class="tr" style="flex:40">train</span><span class="va" style="flex:16">val</span><i style="flex:44"></i></div>
+        <div class="sbar"><span class="tr" style="flex:60">train</span><span class="va" style="flex:16">val</span><i style="flex:24"></i></div>
+      </div>
+      <ul class="clean small">
+        <li><b>Random</b>: independent examples, balanced classes</li>
+        <li class="fragment"><b>Stratified</b>: keep class proportions in every part. With 1% hazardous items, a random 100-item validation set could contain none.</li>
+        <li class="fragment"><b>Time series</b>: a random split lets the model see the future</li>
+        <li class="fragment"><b>Grouped</b>: one patient or building with many rows stays on <em>one side</em>, or the model is tested on people it already knows</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~4 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Cross-validation</h2>
+  <div class="content">
+    <ul class="clean">
+      <li>With little data, one validation set is small and its score is noisy</li>
+      <li class="fragment"><b>k-fold CV</b>: train k times, each time validating on a different fold, and average. Every example is validated exactly once, at the cost of k runs. Common: k = 5 or 10.</li>
+      <li class="fragment"><b>Leave-one-out</b> (k = N): N training runs and a noisy estimate, because the N training sets are almost identical</li>
+      <li class="fragment">After choosing hyperparameters by CV, <b>retrain on all the training data</b>, then evaluate once on the test set</li>
+    </ul>
+    <div class="poll mt fragment">
+      <div class="question" style="font-size:24px">5000 X-rays from 800 patients. How do you split?</div>
+      <ol class="options" style="grid-template-columns:repeat(4,1fr)">
+        <li><b>A</b>Random</li><li><b>B</b>Stratified by label</li><li><b>C</b>By time</li><li class="correct fragment"><b>D</b>Grouped by patient</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Same patient on both sides → the model recognises the person instead of the disease. Book extra: nested CV gives an honest number for "tune by CV, then train"; it doesn't make a better model.</aside>
+</section>
+
+<section class="slide">
+  <h2>The confusion matrix</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:470px 1fr;gap:36px">
+      <table class="dt compare" style="width:100%">
+        <tr><th></th><th>predicted positive</th><th>predicted negative</th></tr>
+        <tr><td class="rowhead">actually positive</td><td class="good">true positive (TP)</td><td class="bad">false negative (FN)</td></tr>
+        <tr><td class="rowhead">actually negative</td><td class="bad">false positive (FP)</td><td class="good">true negative (TN)</td></tr>
+      </table>
+      <div>
+        <p class="small muted" style="margin-top:0">"Positive" = the class we're looking for, e.g. a hazardous battery in the waste stream.</p>
+        <div class="fragment">\[\text{accuracy}=\frac{\text{TP}+\text{TN}}{N}\]</div>
+        <div class="fragment">\[\text{precision}=\frac{\text{TP}}{\text{TP}+\text{FP}}\]<p class="small muted center" style="margin:-6px 0 8px">of the items I flagged, how many were positive?</p></div>
+        <div class="fragment">\[\text{recall}=\frac{\text{TP}}{\text{TP}+\text{FN}}\]<p class="small muted center" style="margin:-6px 0 8px">of the positives, how many did I catch?</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: a battery detector</h2>
+  <div class="content">
+    <p>1000 items, 20 of them batteries. The detector flags 10 items, 8 of them really batteries.</p>
+    <div class="cols c4 mt">
+      <div class="node green">TP = 8</div><div class="node red">FP = 2</div><div class="node red">FN = 12</div><div class="node green">TN = 978</div>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">Accuracy = 986/1000 = <b>98.6%</b>. Impressive? A detector that <em>never</em> flags anything scores <b>98%</b>.</li>
+      <li class="fragment">Precision = 8/10 = <b>0.80</b>, but recall = 8/20 = <b>0.40</b>: it misses most batteries</li>
+      <li class="fragment">\(F_1=\dfrac{2\cdot\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}=\dfrac{2\cdot0.8\cdot0.4}{1.2}\approx\mathbf{0.533}\)</li>
+    </ul>
+    <div class="block info mt fragment">
+      <div class="block-title">Why a harmonic mean?</div>
+      <div class="block-body small">The arithmetic mean of 0.8 and 0.4 is 0.6, which hides the weak recall. The harmonic mean is pulled towards the smaller value, so F1 is high only when <b>both</b> are high.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Thresholds: 0.5 is not special</h2>
+  <div class="content">
+    <p>We flag an item when its probability exceeds a <b>threshold</b>. Six items sorted by score, with true labels:</p>
+    <p class="center" style="font-size:26px;letter-spacing:.02em">0.95 <b class="pink">(+)</b> · 0.85 (−) · 0.80 <b class="pink">(+)</b> · 0.70 <b class="pink">(+)</b> · 0.55 (−) · 0.40 <b class="pink">(+)</b></p>
+    <table class="dt compare" style="margin:8px auto 0">
+      <tr><th>flag the top k</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+      <tr class="fragment"><td class="rowhead">precision</td><td>1.00</td><td>0.50</td><td>0.67</td><td>0.75</td><td>0.60</td><td>0.67</td></tr>
+      <tr class="fragment"><td class="rowhead">recall</td><td>0.25</td><td>0.25</td><td>0.50</td><td>0.75</td><td>0.75</td><td>1.00</td></tr>
+    </table>
+    <ul class="clean mt small">
+      <li class="fragment">Lowering the threshold (larger k) <b>never lowers recall</b>; precision goes up and down</li>
+      <li class="fragment">A medical screen wants high recall; a spam filter wants high precision. Choose the threshold on validation data for <em>your</em> costs.</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Ask students to compute k = 3 before revealing.</aside>
+</section>
+
+<section class="slide">
+  <h2>ROC and PR curves: sweep every threshold</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>ROC curve</h3><p>recall (TPR) vs false positive rate FP/(FP+TN). Summary: <b>ROC-AUC</b>. Random scorer: the diagonal, AUC = 0.5.</p></div>
+      <div class="card pink"><h3>PR curve</h3><p>precision vs recall. Summary: <b>average precision (AP)</b>. Random scorer: precision = the fraction of positives (the <b>prevalence</b>).</p></div>
+    </div>
+    <figure class="fig mt fragment"><img src="assets/fig/ch01/ch01-roc-pr.svg" alt="ROC barely moves, PR collapses at 1% prevalence" style="width:820px"><figcaption>One classifier, two prevalences: ROC-AUC stays 0.86; AP falls from 0.85 to 0.13.</figcaption></figure>
+  </div>
+  <aside class="notes">~3 min. ROC axes are each computed within one class, so the ROC curve doesn't change when positives become rare. Precision mixes the classes, so it does. Davis &amp; Goadrich (2006): one curve dominates in ROC space iff it dominates in PR space, but don't interpolate PR curves linearly.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: move the threshold</h2>
+  <div class="content top">
+    <div class="demo" data-demo="threshold" data-prevalence="0.5" data-t="0.5"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Move t: the pink dot runs along both curves; precision and recall trade off. (2) Switch to 1% positives: accuracy looks great at almost any t, "always negative" scores 99%, ROC-AUC is unchanged, but AP collapses and precision is tiny unless t is high. (3) When positives are rare and false alarms matter (fraud, screening, batteries), read the PR curve.</aside>
+</section>
+
+<section class="slide">
+  <h2>Metrics for regression</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>RMSE = \(\sqrt{\text{MSE}}\)</h3><p>In the target's own units (here, MB).</p></div>
+      <div class="card fragment"><h3>MAE</h3><p>Less sensitive to outliers.</p></div>
+      <div class="card fragment"><h3>\(R^2 = 1-\frac{\sum_i(y_i-\hat y_i)^2}{\sum_i(y_i-\bar y)^2}\)</h3><p>Compared with always predicting the mean: 1 is perfect, 0 is no better than the mean.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2 <span class="sub">A waste-sorting camera checks 1000 items for batteries: TP = 30, FP = 10, FN = 20, TN = 940.</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) Compute accuracy, precision, recall and F1</h3>
+        <p class="answer fragment" data-step="2">accuracy 970/1000 = 0.97 · precision 30/40 = 0.75 · recall 30/50 = 0.60 · F1 = 2·0.75·0.6/1.35 ≈ 0.667</p></div>
+      <div class="card"><h3>(b) A fraud detector sees 1 fraud per 1000 transactions. ROC or PR for your manager? Why?</h3>
+        <p class="answer fragment" data-step="2">PR. With 0.1% positives the ROC curve can look excellent while most flagged transactions are false alarms; the PR baseline is 0.001.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== PART 5 (~18 min) -->
+<section class="slide divider" data-title="From a linear model to a neuron">
+  <p class="tagline">Gradient descent, one neuron, and why depth needs nonlinearity.</p>
+  <aside class="notes">Part 5 · ~18 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Gradient descent, in one slide</h2>
+  <div class="content">
+    <p>Picture the loss as a terrain over the parameters. The gradient points <b>uphill</b>, so take a small step the other way:</p>
+    <div class="cols">
+      <div class="eq"><div class="eq-label">Update rule · η = learning rate</div>\[\vw \;\leftarrow\; \vw-\eta\,\nabla_{\vw}\mathcal{L}(\vw)\]</div>
+      <div class="eq fragment"><div class="eq-label">MSE of a linear model</div>\[\nabla_{\vw}\mathcal{L}_{\text{MSE}}=\frac{2}{N}\,\shaped{\mX\T}{d\times N}\big(\shaped{\mX\vw-\vy}{N\times1}\big)\]</div>
+    </div>
+    <p class="fragment mt">The residuals \(\mX\vw-\vy\) say how wrong each prediction is; multiplying by \(\mX\T\) adds up each feature's share of the blame.</p>
+  </div>
+  <aside class="notes">~3 min. Bias folded into w by a column of ones in X. Ch 2 develops this properly: mini-batches, autograd, choosing η.</aside>
+</section>
+
+<section class="slide">
+  <h2>One step by hand</h2>
+  <div class="content">
+    <p>Data \(x=(1,2,3)\), \(y=(2,4,7)\), model \(\hat y=wx\), start at \(w=0\), \(\eta=0.05\).</p>
+    <div class="eq">
+      <div>\[\mathcal{L}(0)=(4+16+49)/3=23.0\]</div>
+      <div class="fragment">\[\nabla = \tfrac23\textstyle\sum_i(wx_i-y_i)x_i=\tfrac23(-2-8-21)\approx-20.67\]</div>
+      <div class="fragment">\[w\leftarrow0-0.05\cdot(-20.67)\approx1.033,\qquad \mathcal{L}(1.033)\approx6.63\]</div>
+    </div>
+    <p class="fragment">The minimum is \(w^\star=\sum x_iy_i/\sum x_i^2=31/14\approx2.214\); more steps get there.</p>
+  </div>
+  <aside class="notes">~3 min. For linear regression a closed form exists (normal equations); GD costs O(Nd) per step and works for any differentiable loss, including logistic regression and neural networks. The script code/ch01/ch01_gradient_descent.py runs both.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: choose the learning rate</h2>
+  <div class="content top">
+    <div class="demo" data-demo="gd" data-eta="0.05"></div>
+  </div>
+  <aside class="notes">~5 min. (1) η = 0.05: slow, curving path along the long valley. (2) η = 0.25: zig-zag across the valley. (3) η above the "stable if η &lt;" value: diverges. (4) Press "Standardise x": the contours become round, the path heads straight to the minimum, and a much larger η is stable. This is why we scale features (book §1.6) and a preview of Ch 3's optimisers.</aside>
+</section>
+
+<section class="slide">
+  <h2>Logistic regression is one neuron</h2>
+  <div class="content">
+    <svg viewBox="0 0 1000 300" width="1000" class="chart" aria-label="Logistic regression drawn as a neuron">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker>
+            <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#ah)">
+        <line x1="108" y1="40" x2="352" y2="138"/><line x1="108" y1="100" x2="350" y2="145"/><line x1="108" y1="165" x2="350" y2="155"/><line x1="108" y1="262" x2="352" y2="165"/>
+        <line x1="466" y1="150" x2="568" y2="150"/>
+      </g>
+      <g style="font-size:17px;fill:#5F6368;font-style:italic"><text x="220" y="76">b</text><text x="230" y="114">w₁</text><text x="230" y="152">w₂</text><text x="225" y="232">w_d</text></g>
+      <g fill="#AECBFA"><circle cx="80" cy="40" r="28"/><circle cx="80" cy="100" r="28"/><circle cx="80" cy="165" r="28"/><circle cx="80" cy="262" r="28"/></g>
+      <g text-anchor="middle" style="font-size:22px;fill:#202124"><text x="80" y="48">1</text><text x="80" y="108">x₁</text><text x="80" y="173">x₂</text><text x="80" y="216">⋮</text><text x="80" y="270">x_d</text></g>
+      <circle cx="410" cy="150" r="56" fill="#C6F6D5" stroke="#1E7B3C" stroke-width="2"/>
+      <text x="410" y="158" text-anchor="middle" style="font-size:26px;fill:#202124;font-weight:700">z | σ</text>
+      <text x="410" y="238" text-anchor="middle" style="font-size:17px">z = wᵀx + b,  p = σ(z)</text>
+      <circle cx="610" cy="150" r="38" fill="#FFE8A3"/><text x="610" y="158" text-anchor="middle" style="font-size:24px;fill:#202124;font-weight:700">p</text>
+      <g class="fragment">
+        <line x1="650" y1="150" x2="760" y2="150" stroke="#E0006C" stroke-width="3" marker-end="url(#ahp)"/>
+        <rect x="766" y="122" width="200" height="56" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/>
+        <text x="866" y="158" text-anchor="middle" style="font-size:22px;fill:#202124;font-weight:700">loss: CE(p, y)</text>
+        <rect x="800" y="30" width="130" height="46" rx="8" fill="#FFE8A3"/><text x="865" y="60" text-anchor="middle" style="font-size:20px;fill:#202124">label y</text>
+        <line x1="865" y1="78" x2="865" y2="116" stroke="#E0006C" stroke-width="3" marker-end="url(#ahp)"/>
+      </g>
+    </svg>
+    <p class="lead center fragment">A weighted sum, then a nonlinear squash: exactly one artificial <span class="em">neuron</span>.</p>
+  </div>
+  <aside class="notes">~2 min. Inputs blue, the neuron green, output yellow, loss pink: the same colour roles as the book.</aside>
+</section>
+
+<section class="slide">
+  <h2>Check it in code</h2>
+  <div class="content">
+<pre class="code"><span class="n">clf</span> = <span class="f">LogisticRegression</span>(C=<span class="n">1.0</span>).fit(X, y)
+<span class="c"># PITFALL: an L2 penalty is on by default (C=1.0)</span>
+w, b = clf.coef_[<span class="n">0</span>], clf.intercept_[<span class="n">0</span>]       <span class="c"># w: (2,), b: scalar</span>
+z = X @ w + b                              <span class="c"># z: (N,)  the logit</span>
+p_neuron = <span class="n">1</span> / (<span class="n">1</span> + np.<span class="f">exp</span>(-z))             <span class="c"># sigmoid</span>
+p_sklearn = clf.<span class="f">predict_proba</span>(X)[:, <span class="n">1</span>]     <span class="c"># P(y = 1 | x)</span>
+<span class="f">print</span>(np.<span class="f">max</span>(np.<span class="f">abs</span>(p_sklearn - p_neuron)))  <span class="c"># 0.0</span></pre>
+    <div class="code-cap">code/ch01/ch01_logistic_neuron.py (trimmed)</div>
+    <table class="dt compare mt fragment" style="margin-left:auto;margin-right:auto">
+      <tr><th>task</th><th>output layer</th><th>loss</th></tr>
+      <tr><td>regression</td><td>identity (no activation)</td><td>MSE (or MAE)</td></tr>
+      <tr><td>binary</td><td>1 unit + sigmoid</td><td>binary cross-entropy</td></tr>
+      <tr><td>multiclass</td><td>K units + softmax</td><td>categorical cross-entropy</td></tr>
+      <tr><td>multilabel</td><td>K units + one sigmoid each</td><td>sum of K binary cross-entropies</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~2 min. With no hidden layer, identity output = linear regression and sigmoid output = logistic regression.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why stacking linear layers isn't enough</h2>
+  <div class="content">
+    <p>Stack two linear layers: \(\vh=\mW_1\vx+\vb_1\), then \(\hat y=\vw_2\T\vh+b_2\). Substitute:</p>
+    <div class="eq fragment">\[\hat y=\vw_2\T(\mW_1\vx+\vb_1)+b_2=\underbrace{(\vw_2\T\mW_1)}_{\text{one row vector}}\vx+\underbrace{(\vw_2\T\vb_1+b_2)}_{\text{one number}}\]</div>
+    <ul class="clean mt">
+      <li class="fragment">Still a <b>single linear model</b>: composing linear maps gives a linear map</li>
+      <li class="fragment">Depth buys nothing unless we put a <span class="em">nonlinear</span> function between the layers</li>
+      <li class="fragment">A linear model can only weight the features we hand it. A network with a nonlinear hidden layer <b>learns its own features</b>: Chapter 2.</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. Exercise E7 extends this to three layers.</aside>
+</section>
+
+<section class="slide">
+  <h2>Preparing data: fit on train, transform everything</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <ul class="clean small">
+          <li><b>One-hot</b> categories: Sathorn, Bang Na, Ari → one 0/1 column each. Not 1, 2, 3: that invents an order.</li>
+          <li><b>Standardise</b>: \((x-\mu)/s\). k-NN and gradient descent behave better on comparable scales (the demo!).</li>
+        </ul>
+        <div class="block alert mt">
+          <div class="block-title">Pitfall: leakage</div>
+          <div class="block-body small">
+            <div class="xline">Compute μ and s on the whole dataset, then split.</div>
+            <div class="cline">Compute them on <b>training data only</b>; inside CV, refit on each training fold. A <code>Pipeline</code> does this for you.</div>
+          </div>
+        </div>
+      </div>
+<pre class="code" style="font-size:15px">X_train, X_test, y_train, y_test = <span class="f">train_test_split</span>(
+    X, y, test_size=<span class="n">0.2</span>, random_state=<span class="n">0</span>)  <span class="c"># split FIRST</span>
+<span class="c"># the pipeline refits the scaler inside every CV fold</span>
+model = <span class="f">make_pipeline</span>(<span class="f">StandardScaler</span>(), <span class="f">Ridge</span>())
+search = <span class="f">GridSearchCV</span>(model,
+    {<span class="s">"ridge__alpha"</span>: [<span class="n">0.01</span>, <span class="n">0.1</span>, <span class="n">1</span>, <span class="n">10</span>, <span class="n">100</span>]},
+    cv=<span class="f">KFold</span>(<span class="n">5</span>, shuffle=<span class="k">True</span>, random_state=<span class="n">0</span>),
+    scoring=<span class="s">"neg_root_mean_squared_error"</span>)
+search.fit(X_train, y_train)  <span class="c"># CV on train only</span>
+y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
+<span class="c"># CV RMSE 0.728 | test RMSE 0.727</span></pre>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Pre-reading in the book (§1.6). California Housing: target in $100,000, so test RMSE 0.727 ≈ $73,000. CV and test agree: an honest workflow.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: complex models that won only by leakage</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Problem</h3><p>Predicting civil-war onset. Papers reported that random forests and AdaBoost clearly beat old logistic-regression baselines.</p></div>
+      <div class="card fragment"><h3>What happened</h3><p>Kapoor &amp; Narayanan (2023) re-ran 12 papers: errors in 4, <b>exactly</b> the 4 claiming complex models were better. The errors were leakage, e.g. imputing train and test together.</p></div>
+      <div class="card hero fragment"><h3>Result</h3><p>After the fix, complex models were no better than logistic regression. One AUC advantage fell from 0.14 to 0.01. Leakage affected 294 papers in 17 fields.</p></div>
+    </div>
+    <p class="lead center mt-lg fragment">When a result looks too good, check the <span class="em">pipeline</span> before the model.</p>
+  </div>
+  <aside class="notes">~2 min. Book-only section; worth two minutes in class because students will hit leakage in their projects.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~7 min) -->
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:21px">
+      <li class="fragment">The task (regression, binary, multiclass, multilabel) fixes the output layer and the loss</li>
+      <li class="fragment">Loss = data term (−log likelihood of a noise model) + λ · prior or fix. Gaussian → MSE, Bernoulli → BCE, categorical → CE</li>
+      <li class="fragment">The goal is generalisation: too rigid = high bias, too flexible = high variance; learning curves tell you which</li>
+      <li class="fragment">L2 shrinks weights; L1 sets some exactly to zero. Both are priors (MAP)</li>
+      <li class="fragment">Train fits, validation chooses, test reports once. Split stratified, by time or by group</li>
+      <li class="fragment">On imbalanced data accuracy misleads: use precision, recall, F1 and PR curves</li>
+      <li class="fragment">Logistic regression is one neuron; stacked linear layers stay linear, so networks need nonlinearities</li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:16.5px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Fit the scaler or imputer on all the data, then split</td><td>Split first; fit preprocessing on training data (a Pipeline)</td><td>Any <code>.fit(</code> before <code>train_test_split</code></td></tr>
+      <tr><td>Tune on the test set, or report the CV score of the model CV chose</td><td>Tune on validation/CV; report the untouched test set, or nested CV</td><td>Count test-set decisions: should be zero</td></tr>
+      <tr><td>Report accuracy on imbalanced data</td><td>Precision, recall, F1, PR curve; compare with the majority baseline</td><td>Baseline accuracy next to the model's</td></tr>
+      <tr><td>Split time series or grouped data at random</td><td>Train on the past; keep each group on one side</td><td>Validation far above deployment</td></tr>
+      <tr><td>Treat zero training loss as success</td><td>Judge models on validation data</td><td>A large train–validation gap</td></tr>
+      <tr><td>Confuse the loss with the metric</td><td>Pick the metric for the application, a loss that serves it</td><td>Log the metric separately</td></tr>
+      <tr><td>Expect L2 to remove useless features</td><td>Use L1 or elastic net for exact zeros</td><td>Count exactly-zero coefficients</td></tr>
+      <tr><td>Use threshold 0.5 because it's the default</td><td>Choose it on validation data for your costs</td><td>Plot precision and recall vs threshold</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>\(\vx\to y\) with human labels: regression, binary, multiclass, multilabel. The base cases; later tasks reduce to these.</div>
+      <div><h4>Model</h4>linear \(\vw\T\vx+b\) (+ sigmoid / softmax), i.e. <b>one neuron</b>. No assumption about structure; features are hand-made.</div>
+      <div><h4>Loss</h4>MSE / BCE / CE from maximum likelihood \(+\ \lambda\,\norm{\vw}_2^2\) or \(\lambda\norm{\vw}_1\) (prior: small or sparse weights)</div>
+      <div><h4>Evaluation</h4>train fits, validation chooses (λ, degree), test reports once; stratified / time / group splits; F1 and PR curves on imbalanced data</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's Appendix F. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill blue">derive</span> Assume Laplace noise \(p(y\mid\vx)=\frac{1}{2s}e^{-|y-\hat y|/s}\). Derive the negative log-likelihood of \(N\) independent examples and show that maximum likelihood minimises the MAE. Which of MSE and MAE is better when 5% of the prices are typing errors?</div></li>
+      <li><div><span class="pill blue">derive</span> For one example with \(p=\sigma(z)\), show that \(\frac{\mathrm{d}}{\mathrm{d}z}\big[-y\log p-(1-y)\log(1-p)\big]=p-y\). (Use \(\sigma'(z)=\sigma(z)(1-\sigma(z))\).) Why is this a sensible gradient?</div></li>
+      <li><div><span class="pill green">compute</span> Logits \(\vz=(1,\,0,\,-1)\), true class 2. Compute \(\operatorname{softmax}(\vz)\), the cross-entropy, and the vector \(\vp-\vy\). (Check with the softmax demo.)</div></li>
+      <li><div><span class="pill green">compute</span> A model has precision 0.9 and recall 0.1. Compute \(F_1\) and the arithmetic mean. Then show that \(F_1\le\frac{P+R}{2}\) for any \(P,R>0\).</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: NLL = (N/s)·MAE + N log 2s, so ML minimises MAE; with typing errors use MAE (or Huber): heavier tails. E2: dℓ/dz = (−y/p + (1−y)/(1−p))·p(1−p) = p − y: the prediction error itself. E3: p ≈ (0.665, 0.245, 0.090), CE = −log 0.245 ≈ 1.408, p − y = (0.665, −0.755, 0.090). E4: F1 = 0.18 vs mean 0.50; (P+R)/2 − 2PR/(P+R) = (P−R)²/(2(P+R)) ≥ 0.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist start5">
+      <li><div><span class="pill yellow">concept</span> Choose a split for each dataset: (a) monthly electricity load for 2015–2025; (b) 5000 X-rays from 800 patients; (c) a fraud dataset with 0.2% positives. Say what goes wrong with a random split.</div></li>
+      <li><div><span class="pill pink">design a loss</span> A waste sorter almost never flags batteries, which are 1% of the items and the most dangerous to miss. Which term would you add or change in the loss? Write it in the template, say whether it is a prior or a fix, and what happens as its weight → 0 and → ∞. What else could you change instead of the loss?</div></li>
+      <li><div><span class="pill yellow">concept</span> Show that three stacked linear layers \(\mW_3(\mW_2(\mW_1\vx+\vb_1)+\vb_2)+\vb_3\) equal a single linear layer. Write its weight matrix and bias.</div></li>
+      <li><div><span class="pill blue">derive</span> <span class="pill">optional</span> Derive the ridge solution: set the gradient of \(\norm{\mX\vw-\vy}^2+\mu\norm{\vw}^2\) to zero and solve for \(\vw\). Why is \(\mX\T\mX+\mu\mI\) always invertible for \(\mu>0\)?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: (a) forward chaining by time; (b) grouped by patient; (c) stratified. E6: class-weighted CE with α ∝ 1/frequency (battery ≈ 50, other ≈ 0.505), a fix for imbalance; weight → 0 = plain CE (ignores batteries), → ∞ flags everything (precision collapses); alternatives: lower the battery threshold on validation data, or oversample. E7: W = W₃W₂W₁, b = W₃W₂b₁ + W₃b₂ + b₃. E8: w* = (XᵀX + μI)⁻¹Xᵀy; vᵀ(XᵀX + μI)v = ‖Xv‖² + μ‖v‖² &gt; 0, so positive definite.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="layers"></i></div><h3>Chapter 2: Neural networks and backpropagation</h3><p>Put a nonlinearity between the layers and let the network <b>learn its own features</b>. Then compute the gradient for millions of weights at once: backpropagation.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 1 scripts from the course site (Code &amp; labs): <code>ch01_gradient_descent.py</code> and <code>ch01_sklearn_pipeline.py</code>. Read §1.6 (preparing data) and try exercises E1–E7.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

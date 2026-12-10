@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 1. Copy this file to chNN-short-name.html and change the title below -->
+<title>Ch N · Chapter Title · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<!-- Shared theme: do NOT add per-chapter CSS. Edit assets/css/theme.css instead. -->
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<!-- 2. Update data-footer and data-pdf -->
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch N"
+      data-pdf="pdf/chNN-short-name.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- Title slide -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter N</div>
+    <h1>Chapter Title</h1>
+    <div class="subtitle">The book's chapter subtitle</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <aside class="notes">Total time and the per-part timing go here (press N while presenting). Target: 2–2.5 h including a 10-minute break.</aside>
+</section>
+
+<!-- Hook + big question -->
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 1 MIN</div>
+      <p>A question that connects to students' own experience?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">The chapter's \bigquestion from the book.</div>
+    </div>
+  </div>
+</section>
+
+<!-- Objectives -->
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps">
+      <li>objective one</li>
+      <li>objective two</li>
+    </ol>
+  </div>
+</section>
+
+<!-- Design Card: Task · Model · Loss · Evaluation -->
+<section class="slide">
+  <h2>Design Card</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>…</div><div><h4>Model</h4>…</div><div><h4>Loss</h4>…</div><div><h4>Evaluation</h4>…</div>
+    </div>
+  </div>
+</section>
+
+<!-- Section divider: the roadmap is generated automatically from all dividers -->
+<section class="slide divider" data-title="Part one title">
+  <p class="tagline">Optional one-line tagline.</p>
+  <aside class="notes">Part 1 · ~20 min.</aside>
+</section>
+
+<!-- Maths: \( inline \) and \[ display \]; the book's macros (\vx, \vw, \mX, \T, \R, \norm{…}) work -->
+<section class="slide">
+  <h2>An equation, then a derivation</h2>
+  <div class="content">
+    <div class="eq">
+      <div class="eq-label">Optional label</div>
+      \[\hat y = \vw\T\vx + b\]
+    </div>
+    <!-- step-by-step derivation: give both cells of a row the same data-step -->
+    <div class="derive mt">
+      <div>\[\mathcal{L} = \dataterm{\text{data term}} + \lambda\,\regterm{R(\vw)}\]</div><div class="why">first reason</div>
+      <div class="fragment" data-step="1">\[= \hero{\text{highlighted part}}\]</div><div class="why fragment" data-step="1">second reason</div>
+    </div>
+  </div>
+</section>
+
+<!-- Figure exported from the book (see tools/export_ch01_figs.py): set a width that fills the slide -->
+<section class="slide">
+  <h2>A figure from the book</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch01/ch01-degree-curve.svg" style="width:760px" alt="describe the figure"><figcaption>Caption.</figcaption></figure>
+  </div>
+</section>
+
+<!-- Live demo: see the list at the top of assets/js/demos.js -->
+<section class="slide">
+  <h2>Live demo: …</h2>
+  <div class="content top">
+    <div class="demo" data-demo="softmax" data-logits="2,1,0.1" data-labels="cat,dog,bird" data-true="0"></div>
+  </div>
+  <aside class="notes">What to try, in order.</aside>
+</section>
+
+<!-- Code listing: spans k (keyword), s (string), c (comment), n (number), f (function) -->
+<section class="slide">
+  <h2>Check it in code</h2>
+  <div class="content">
+<pre class="code">loss = <span class="f">criterion</span>(logits, y)   <span class="c"># PITFALL: pass logits, not softmax output</span></pre>
+    <div class="code-cap">code/chNN/script.py (trimmed)</div>
+  </div>
+</section>
+
+<!-- Pitfall -->
+<section class="slide">
+  <h2>Pitfall: …</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">What people do.</div>
+        <div class="cline fragment">What to do instead, and why.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Poll: the .correct option highlights on the next click -->
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">Question?</div>
+      <ol class="options" style="max-width:720px">
+        <li><b>A</b>Option</li>
+        <li class="correct fragment"><b>B</b>Right answer</li>
+        <li><b>C</b>Option</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- Learning check: questions first, then a timer (step 1), then answers (step 2) -->
+<section class="slide">
+  <h2>Learning check 1 <span class="sub">Shared set-up for the questions.</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a)</h3><p>Question.</p><p class="answer fragment" data-step="2">Answer.</p></div>
+      <div class="card"><h3>(b)</h3><p>Question.</p><p class="answer fragment" data-step="2">Answer.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="3"></span></div>
+  </div>
+</section>
+
+<!-- Close: takeaways, completed Design Card, exercises (answers in the notes), what's next -->
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done">
+      <li class="fragment">Takeaway one</li>
+    </ol>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Exercises <span class="sub">Answers are in the book's Appendix F.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill blue">derive</span> Exercise text.</div></li>
+      <li><div><span class="pill green">compute</span> Exercise text.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers for the lecturer.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>
