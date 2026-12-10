@@ -154,6 +154,57 @@
 </section>
 
 <section class="slide">
+  <h2>The heart of supervised learning</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="560" aria-label="The heart of supervised learning: x maps to y; a model M with parameters theta predicts y-hat; the loss l compares y-hat with y">
+        <defs>
+          <marker id="hs-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hs-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hs-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6B8174"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <!-- data: x -> y -->
+        <g>
+          <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+          <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hs-b)"/>
+          <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        </g>
+        <!-- model M with parameters theta -->
+        <g class="fragment" data-step="1">
+          <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+          <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hs-n)"/>
+          <text x="282" y="300" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;fill:#6B8174">M</text>
+          <line x1="215" y1="335" x2="262" y2="305" stroke="#6B8174" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hs-g)"/>
+        </g>
+        <!-- prediction y-hat -->
+        <g class="fragment" data-step="2">
+          <line x1="305" y1="275" x2="350" y2="222" stroke="#fff" stroke-width="5"/>
+          <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+          <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+          <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        </g>
+        <!-- loss -->
+        <g class="fragment" data-step="3">
+          <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+          <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+          <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+        </g>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span> → <span style="color:#3B5BA9;font-weight:700">y</span>: examples with their answers (labels)</li>
+        <li class="fragment" data-step="1">a model \(M\) with parameters \(\vtheta\) maps \(\vx\) to…</li>
+        <li class="fragment" data-step="2">…a prediction \(\hat y = M_{\vtheta}(\vx)\)</li>
+        <li class="fragment" data-step="3">the loss \(\ell(\hat y, y)\) measures how far the prediction is from the answer</li>
+        <li class="fragment" data-step="4"><b>Learning</b> = change \(\vtheta\) to make \(\ell\) small, on data the model will <span class="em">not</span> see again</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The picture for the whole course: every chapter changes M (the model), ℓ (the loss) or the data, but the heart stays the same. Today: M is linear (Part 1), ℓ comes from likelihood (Part 2), and "small on new data" is Parts 3–4.</aside>
+</section>
+
+<section class="slide">
   <h2>The kind of answer decides the task</h2>
   <div class="content">
     <div class="cols c4 stretch">
