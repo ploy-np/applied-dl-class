@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 2 · Neural Networks and Backpropagation · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 2"
+      data-pdf="pdf/ch02-neural-networks.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 2</div>
+    <h1>Neural Networks and Backpropagation</h1>
+    <div class="subtitle">Neurons, gradient descent, and automatic differentiation</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 2 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 20 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 28 · Part 2 25 · break 10 · Part 3 35 · Part 4 22 · wrap-up and exercises 10. Five live demos (a network playground, the learning rate, mini-batches, step-by-step backprop, a gradient step on the logits): present from the browser, not the PDF.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 1 MIN</div>
+      <p>A photo of a shirt is 28 × 28 = 784 grey pixel values. Chapter 1's logistic regression can only <em>weight the features you hand it</em>. Which features would you write by hand to tell a shirt from a coat?</p>
+      <p class="hint">Sleeves? Buttons? A collar? How would you compute "has a collar" from 784 numbers?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How does a network with hundreds of thousands of weights <b>learn its own features</b>, and how do we find out which way to move <b>every one</b> of those weights?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Let students try: they quickly find that "collar" or "sleeve" is hard to write as a formula of pixels. That is the limit Chapter 1 ended on. Today the hidden layers learn those features, and backpropagation computes the gradient for all the weights at once.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, with a network inside <span class="sub">Same picture as Chapter 1; today we change the model M and answer "how do we update θ?"</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="520" aria-label="The ML Heartbeat: x maps to y; a model M with parameters theta predicts y-hat; the loss l compares y-hat with y">
+        <defs>
+          <marker id="hs-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hs-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hs-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6B8174"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <!-- data: x -> y -->
+        <g>
+          <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+          <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hs-b)"/>
+          <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        </g>
+        <!-- model M with parameters theta -->
+        <g>
+          <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+          <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hs-n)"/>
+          <text x="282" y="300" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;fill:#6B8174">M</text>
+          <line x1="215" y1="335" x2="262" y2="305" stroke="#6B8174" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hs-g)"/>
+        </g>
+        <!-- prediction y-hat -->
+        <g>
+          <line x1="305" y1="275" x2="350" y2="222" stroke="#fff" stroke-width="5"/>
+          <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+          <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+          <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        </g>
+        <!-- loss -->
+        <g>
+          <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+          <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+          <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+        </g>
+      </svg>
+      <ul class="clean">
+        <li>Ch 1: \(M\) was <b>one neuron</b>, \(\hat y=\sigma(\vw\T\vx+b)\)</li>
+        <li class="fragment">Today: \(M\) is a <b>network</b> of neurons; \(\vtheta\) is every weight and bias, <span class="em">669,706</span> numbers for our clothing classifier</li>
+        <li class="fragment">The loss \(\ell\) is still one number. To shrink it we need \(\nabla_{\vtheta}\ell\): one partial derivative per parameter</li>
+        <li class="fragment"><b>Backpropagation</b> computes all of them in about the time of two forward passes</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The heartbeat: predict ŷ with M_θ, compare with y through ℓ, update θ. Part 1 builds M, Part 2 is the update rule, Part 3 is how to get the gradient, Part 4 is the heartbeat as a PyTorch loop.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>write the <b>forward pass</b> of a multilayer perceptron with the shape of every tensor</span></li>
+      <li><span>choose an <b>activation function</b> and explain why the network needs one</span></li>
+      <li><span>set up a loss, and explain <b>gradient descent, mini-batches, epochs and iterations</b></span></li>
+      <li><span>draw a <b>computational graph</b> and backpropagate through it by hand with the chain rule</span></li>
+      <li><span>derive the softmax–cross-entropy gradient \(\vp-\vy\) and explain why classifiers output <b>logits</b></span></li>
+      <li><span>write a correct <b>PyTorch training loop</b> with a validation split, and use the trained model</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min. We tick these off at the end.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Fully connected networks trained by backpropagation, or models that grew out of them</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="mail"></i></div><h3>Postal mail</h3><p>A network trained end to end with backpropagation read handwritten US zip codes (LeCun et al., 1989).</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="pen"></i></div><h3>Thai handwriting</h3><p>Burapha-TH: characters, digits and syllables from 1,072 Thai writers; a deep network reached 98.29% on the 10 digit classes.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cloud"></i></div><h3>Rainfall in Thailand</h3><p>A review of forecasting from 2000 to 2022 finds neural networks, especially wavelet hybrids, the most promising tools.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="target"></i></div><h3>Particle physics</h3><p>Deep fully connected networks separate Higgs-boson events from background using raw detector measurements: today's case study.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cart"></i></div><h3>Recommendation</h3><p>Meta's DLRM combines embedding tables with fully connected layers to personalise recommendations.</p></div>
+      <div class="card red"><div class="icon-lg"><i data-icon="table"></i></div><h3>A warning: tables</h3><p>On medium-sized tabular data, tree ensembles still beat neural networks. A network is not automatically the best model.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Two Thai examples. Book also lists physics-informed networks (an MLP plus a differential-equation loss term) and NeRF (a whole 3-D scene stored in an MLP). The last card connects to Chapter 1: choose the model whose assumptions fit the data.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Same four boxes as Chapter 1. Today the <b>model</b> box changes.</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>\(\vx\in\R^d\) (here 784 pixel values) → one of \(K\) classes or a number; human labels; the same base tasks as Chapter 1</div>
+      <div><h4>Model</h4>multilayer perceptron: layers \(\vh=\varphi(\mW\vh_{\text{prev}}+\vb)\), every unit connected to every input; no assumption about the data's structure, but the <b>features are learned</b></div>
+      <div><h4>Loss</h4>\(\dataterm{-\log\text{ likelihood}}\): cross-entropy for classes, MSE or Huber for numbers; no regulariser yet (Chapter 3 adds them)</div>
+      <div><h4>Evaluation</h4>accuracy, plus training and validation loss curves; a validation split carved from the training set; the test set used once</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete it at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~28 min) -->
+<section class="slide divider" data-title="From one neuron to a network">
+  <p class="tagline">Put neurons side by side to get a layer, stack layers with a nonlinearity between them, and the hidden layers learn features.</p>
+  <aside class="notes">Part 1 · ~28 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Recall: one neuron</h2>
+  <div class="content">
+    <div class="eq">
+      <div class="eq-label">Weighted sum, bias, activation</div>
+      \[a=\varphi(z),\qquad z=\vw\T\vx+b=\sum_{j=1}^{d}w_jx_j+b\]
+    </div>
+    <div class="cols c3 mt-lg">
+      <div class="card fragment"><h3>weight \(w_j\)</h3><p>How strongly input \(x_j\) pushes the neuron: positive excites, negative inhibits.</p></div>
+      <div class="card fragment"><h3>bias \(b\)</h3><p>How much evidence the neuron needs. To fire only when the weighted sum exceeds 10, set \(b=-10\).</p></div>
+      <div class="card fragment"><h3>activation \(\varphi\)</h3><p>A nonlinear function applied to \(z\). With \(\varphi=\sigma\), this is Chapter 1's logistic regression.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>A layer: n neurons side by side</h2>
+  <div class="content">
+    <p>Each neuron reads the same input and has its own weight vector. Store neuron \(j\)'s weights as <b>row \(j\)</b> of a matrix \(\mW\): all \(n\) weighted sums come out of one matrix–vector product.</p>
+    <div class="eq">
+      <div class="eq-label">Layer \(l\), with \(\vh^{(0)}=\vx\)</div>
+      \[\shaped{\vz^{(l)}}{n_l}=\shaped{\mW^{(l)}}{n_l\times n_{l-1}}\,\shaped{\vh^{(l-1)}}{n_{l-1}}+\shaped{\vb^{(l)}}{n_l},\qquad \vh^{(l)}=\varphi\big(\vz^{(l)}\big)\]
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">\(\varphi\) acts on each entry separately</li>
+      <li class="fragment">Stack layers: a <b>multilayer perceptron</b> (MLP), also called fully connected or feed-forward</li>
+      <li class="fragment">The last layer outputs the <span class="em">logits</span> \(\vz=\vz^{(L)}\) with no activation; the task decides what follows: softmax (multiclass), sigmoid (binary), nothing (regression)</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Shape rule to repeat all term: W is (units out) × (units in).</aside>
+</section>
+
+<section class="slide">
+  <h2>A 784-16-16-10 network</h2>
+  <div class="content">
+    <div class="center">
+<svg viewBox="0 0 1100 470" width="1040" class="chart" aria-label="A 784-16-16-10 multilayer perceptron">
+<g stroke="#C9CED6" stroke-width="1">
+<line x1="127" y1="40.0" x2="403" y2="40.0"/>
+<line x1="127" y1="40.0" x2="403" y2="88.4"/>
+<line x1="127" y1="40.0" x2="403" y2="136.8"/>
+<line x1="127" y1="40.0" x2="403" y2="185.2"/>
+<line x1="127" y1="40.0" x2="403" y2="291.6"/>
+<line x1="127" y1="40.0" x2="403" y2="340.0"/>
+<line x1="127" y1="81.7" x2="403" y2="40.0"/>
+<line x1="127" y1="81.7" x2="403" y2="88.4"/>
+<line x1="127" y1="81.7" x2="403" y2="136.8"/>
+<line x1="127" y1="81.7" x2="403" y2="185.2"/>
+<line x1="127" y1="81.7" x2="403" y2="291.6"/>
+<line x1="127" y1="81.7" x2="403" y2="340.0"/>
+<line x1="127" y1="123.3" x2="403" y2="40.0"/>
+<line x1="127" y1="123.3" x2="403" y2="88.4"/>
+<line x1="127" y1="123.3" x2="403" y2="136.8"/>
+<line x1="127" y1="123.3" x2="403" y2="185.2"/>
+<line x1="127" y1="123.3" x2="403" y2="291.6"/>
+<line x1="127" y1="123.3" x2="403" y2="340.0"/>
+<line x1="127" y1="165.0" x2="403" y2="40.0"/>
+<line x1="127" y1="165.0" x2="403" y2="88.4"/>
+<line x1="127" y1="165.0" x2="403" y2="136.8"/>
+<line x1="127" y1="165.0" x2="403" y2="185.2"/>
+<line x1="127" y1="165.0" x2="403" y2="291.6"/>
+<line x1="127" y1="165.0" x2="403" y2="340.0"/>
+<line x1="127" y1="206.7" x2="403" y2="40.0"/>
+<line x1="127" y1="206.7" x2="403" y2="88.4"/>
+<line x1="127" y1="206.7" x2="403" y2="136.8"/>
+<line x1="127" y1="206.7" x2="403" y2="185.2"/>
+<line x1="127" y1="206.7" x2="403" y2="291.6"/>
+<line x1="127" y1="206.7" x2="403" y2="340.0"/>
+<line x1="127" y1="298.3" x2="403" y2="40.0"/>
+<line x1="127" y1="298.3" x2="403" y2="88.4"/>
+<line x1="127" y1="298.3" x2="403" y2="136.8"/>
+<line x1="127" y1="298.3" x2="403" y2="185.2"/>
+<line x1="127" y1="298.3" x2="403" y2="291.6"/>
+<line x1="127" y1="298.3" x2="403" y2="340.0"/>
+<line x1="127" y1="340.0" x2="403" y2="40.0"/>
+<line x1="127" y1="340.0" x2="403" y2="88.4"/>
+<line x1="127" y1="340.0" x2="403" y2="136.8"/>
+<line x1="127" y1="340.0" x2="403" y2="185.2"/>
+<line x1="127" y1="340.0" x2="403" y2="291.6"/>
+<line x1="127" y1="340.0" x2="403" y2="340.0"/>
+<line x1="437" y1="40.0" x2="683" y2="40.0"/>
+<line x1="437" y1="40.0" x2="683" y2="88.4"/>
+<line x1="437" y1="40.0" x2="683" y2="136.8"/>
+<line x1="437" y1="40.0" x2="683" y2="185.2"/>
+<line x1="437" y1="40.0" x2="683" y2="291.6"/>
+<line x1="437" y1="40.0" x2="683" y2="340.0"/>
+<line x1="437" y1="88.4" x2="683" y2="40.0"/>
+<line x1="437" y1="88.4" x2="683" y2="88.4"/>
+<line x1="437" y1="88.4" x2="683" y2="136.8"/>
+<line x1="437" y1="88.4" x2="683" y2="185.2"/>
+<line x1="437" y1="88.4" x2="683" y2="291.6"/>
+<line x1="437" y1="88.4" x2="683" y2="340.0"/>
+<line x1="437" y1="136.8" x2="683" y2="40.0"/>
+<line x1="437" y1="136.8" x2="683" y2="88.4"/>
+<line x1="437" y1="136.8" x2="683" y2="136.8"/>
+<line x1="437" y1="136.8" x2="683" y2="185.2"/>
+<line x1="437" y1="136.8" x2="683" y2="291.6"/>
+<line x1="437" y1="136.8" x2="683" y2="340.0"/>
+<line x1="437" y1="185.2" x2="683" y2="40.0"/>
+<line x1="437" y1="185.2" x2="683" y2="88.4"/>
+<line x1="437" y1="185.2" x2="683" y2="136.8"/>
+<line x1="437" y1="185.2" x2="683" y2="185.2"/>
+<line x1="437" y1="185.2" x2="683" y2="291.6"/>
+<line x1="437" y1="185.2" x2="683" y2="340.0"/>
+<line x1="437" y1="291.6" x2="683" y2="40.0"/>
+<line x1="437" y1="291.6" x2="683" y2="88.4"/>
+<line x1="437" y1="291.6" x2="683" y2="136.8"/>
+<line x1="437" y1="291.6" x2="683" y2="185.2"/>
+<line x1="437" y1="291.6" x2="683" y2="291.6"/>
+<line x1="437" y1="291.6" x2="683" y2="340.0"/>
+<line x1="437" y1="340.0" x2="683" y2="40.0"/>
+<line x1="437" y1="340.0" x2="683" y2="88.4"/>
+<line x1="437" y1="340.0" x2="683" y2="136.8"/>
+<line x1="437" y1="340.0" x2="683" y2="185.2"/>
+<line x1="437" y1="340.0" x2="683" y2="291.6"/>
+<line x1="437" y1="340.0" x2="683" y2="340.0"/>
+<line x1="717" y1="40.0" x2="973" y2="40.0"/>
+<line x1="717" y1="40.0" x2="973" y2="81.7"/>
+<line x1="717" y1="40.0" x2="973" y2="123.3"/>
+<line x1="717" y1="40.0" x2="973" y2="165.0"/>
+<line x1="717" y1="40.0" x2="973" y2="206.7"/>
+<line x1="717" y1="40.0" x2="973" y2="298.3"/>
+<line x1="717" y1="40.0" x2="973" y2="340.0"/>
+<line x1="717" y1="88.4" x2="973" y2="40.0"/>
+<line x1="717" y1="88.4" x2="973" y2="81.7"/>
+<line x1="717" y1="88.4" x2="973" y2="123.3"/>
+<line x1="717" y1="88.4" x2="973" y2="165.0"/>
+<line x1="717" y1="88.4" x2="973" y2="206.7"/>
+<line x1="717" y1="88.4" x2="973" y2="298.3"/>
+<line x1="717" y1="88.4" x2="973" y2="340.0"/>
+<line x1="717" y1="136.8" x2="973" y2="40.0"/>
+<line x1="717" y1="136.8" x2="973" y2="81.7"/>
+<line x1="717" y1="136.8" x2="973" y2="123.3"/>
+<line x1="717" y1="136.8" x2="973" y2="165.0"/>
+<line x1="717" y1="136.8" x2="973" y2="206.7"/>
+<line x1="717" y1="136.8" x2="973" y2="298.3"/>
+<line x1="717" y1="136.8" x2="973" y2="340.0"/>
+<line x1="717" y1="185.2" x2="973" y2="40.0"/>
+<line x1="717" y1="185.2" x2="973" y2="81.7"/>
+<line x1="717" y1="185.2" x2="973" y2="123.3"/>
+<line x1="717" y1="185.2" x2="973" y2="165.0"/>
+<line x1="717" y1="185.2" x2="973" y2="206.7"/>
+<line x1="717" y1="185.2" x2="973" y2="298.3"/>
+<line x1="717" y1="185.2" x2="973" y2="340.0"/>
+<line x1="717" y1="291.6" x2="973" y2="40.0"/>
+<line x1="717" y1="291.6" x2="973" y2="81.7"/>
+<line x1="717" y1="291.6" x2="973" y2="123.3"/>
+<line x1="717" y1="291.6" x2="973" y2="165.0"/>
+<line x1="717" y1="291.6" x2="973" y2="206.7"/>
+<line x1="717" y1="291.6" x2="973" y2="298.3"/>
+<line x1="717" y1="291.6" x2="973" y2="340.0"/>
+<line x1="717" y1="340.0" x2="973" y2="40.0"/>
+<line x1="717" y1="340.0" x2="973" y2="81.7"/>
+<line x1="717" y1="340.0" x2="973" y2="123.3"/>
+<line x1="717" y1="340.0" x2="973" y2="165.0"/>
+<line x1="717" y1="340.0" x2="973" y2="206.7"/>
+<line x1="717" y1="340.0" x2="973" y2="298.3"/>
+<line x1="717" y1="340.0" x2="973" y2="340.0"/>
+</g>
+<circle cx="110" cy="40.0" r="17" fill="#AECBFA" stroke="#fff" stroke-width="2"/>
+<circle cx="110" cy="81.7" r="17" fill="#AECBFA" stroke="#fff" stroke-width="2"/>
+<circle cx="110" cy="123.3" r="17" fill="#AECBFA" stroke="#fff" stroke-width="2"/>
+<circle cx="110" cy="165.0" r="17" fill="#AECBFA" stroke="#fff" stroke-width="2"/>
+<circle cx="110" cy="206.7" r="17" fill="#AECBFA" stroke="#fff" stroke-width="2"/>
+<circle cx="110" cy="298.3" r="17" fill="#AECBFA" stroke="#fff" stroke-width="2"/>
+<circle cx="110" cy="340.0" r="17" fill="#AECBFA" stroke="#fff" stroke-width="2"/>
+<text x="110" y="327.2" text-anchor="middle" style="font-size:26px;fill:#5F6368">⋮</text>
+<text x="110" y="415" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#202124">784 inputs (pixels)</text>
+<circle cx="420" cy="40.0" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="420" cy="88.4" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="420" cy="136.8" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="420" cy="185.2" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="420" cy="291.6" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="420" cy="340.0" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<text x="420" y="323.8" text-anchor="middle" style="font-size:26px;fill:#5F6368">⋮</text>
+<text x="420" y="415" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#202124">16 hidden units</text>
+<circle cx="700" cy="40.0" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="700" cy="88.4" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="700" cy="136.8" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="700" cy="185.2" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="700" cy="291.6" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<circle cx="700" cy="340.0" r="17" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+<text x="700" y="323.8" text-anchor="middle" style="font-size:26px;fill:#5F6368">⋮</text>
+<text x="700" y="415" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#202124">16 hidden units</text>
+<circle cx="990" cy="40.0" r="17" fill="#FFE8A3" stroke="#fff" stroke-width="2"/>
+<circle cx="990" cy="81.7" r="17" fill="#FFE8A3" stroke="#fff" stroke-width="2"/>
+<circle cx="990" cy="123.3" r="17" fill="#FFE8A3" stroke="#fff" stroke-width="2"/>
+<circle cx="990" cy="165.0" r="17" fill="#FFE8A3" stroke="#fff" stroke-width="2"/>
+<circle cx="990" cy="206.7" r="17" fill="#FFE8A3" stroke="#fff" stroke-width="2"/>
+<circle cx="990" cy="298.3" r="17" fill="#FFE8A3" stroke="#fff" stroke-width="2"/>
+<circle cx="990" cy="340.0" r="17" fill="#FFE8A3" stroke="#fff" stroke-width="2"/>
+<text x="990" y="327.2" text-anchor="middle" style="font-size:26px;fill:#5F6368">⋮</text>
+<text x="990" y="415" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#202124">10 logits</text>
+<text x="110" y="442" text-anchor="middle" style="font-size:16px">x ∈ ℝ⁷⁸⁴</text>
+<text x="420" y="442" text-anchor="middle" style="font-size:16px">h⁽¹⁾ = ReLU(W⁽¹⁾x + b⁽¹⁾)</text>
+<text x="700" y="442" text-anchor="middle" style="font-size:16px">h⁽²⁾ = ReLU(W⁽²⁾h⁽¹⁾ + b⁽²⁾)</text>
+<text x="990" y="442" text-anchor="middle" style="font-size:16px">z = W⁽³⁾h⁽²⁾ + b⁽³⁾</text>
+<rect x="187.0" y="2" width="156" height="28" rx="14" fill="#fff" stroke="#E0006C" stroke-width="1.5"/><text x="265.0" y="22" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#E0006C">W⁽¹⁾: 16 × 784</text>
+<rect x="482.0" y="2" width="156" height="28" rx="14" fill="#fff" stroke="#E0006C" stroke-width="1.5"/><text x="560.0" y="22" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#E0006C">W⁽²⁾: 16 × 16</text>
+<rect x="767.0" y="2" width="156" height="28" rx="14" fill="#fff" stroke="#E0006C" stroke-width="1.5"/><text x="845.0" y="22" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#E0006C">W⁽³⁾: 10 × 16</text>
+</svg>
+    </div>
+    <p class="center small muted" style="margin:4px 0 0">Every unit reads every unit of the layer before, so layer \(l\) is one matrix \(\mW^{(l)}\) of shape (units out) × (units in).</p>
+  </div>
+  <aside class="notes">~2 min. 28×28 grey images flattened into 784 inputs, two hidden layers of 16 units, 10 outputs (one logit per clothing class). We count its parameters in a few slides.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why hidden layers? They learn features</h2>
+  <div class="content">
+    <div class="flow">
+      <div class="node blue" style="min-width:170px">pixels<small>784 numbers</small></div><div class="arrow"></div>
+      <div class="node green fragment" data-step="1" style="min-width:170px">strokes, edges<small>hidden layer 1</small></div><div class="arrow fragment" data-step="1"></div>
+      <div class="node green fragment" data-step="2" style="min-width:170px">parts<small>sleeve, collar? (layer 2)</small></div><div class="arrow fragment" data-step="2"></div>
+      <div class="node yellow fragment" data-step="3" style="min-width:170px">decision<small>10 logits</small></div>
+    </div>
+    <ul class="clean mt-lg">
+      <li class="fragment" data-step="4">The <b>hope</b>: split a hard problem into easier steps</li>
+      <li class="fragment" data-step="4">Nobody programs these features. They're whatever training finds useful: <span class="em">the model learns its features instead of being handed them</span></li>
+      <li class="fragment" data-step="5">Whether the units end up with neat, human-readable meanings is another question. Often they don't.</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. Connect to the opening question: "has a collar" is exactly the kind of feature we couldn't write by hand.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: one forward pass</h2>
+  <div class="content">
+    <p>Two inputs \(\vx=(1,2)\), two ReLU hidden units (\(\text{ReLU}(z)=\max(0,z)\)), one sigmoid output.</p>
+    <div class="cols" style="align-items:start">
+      <div class="eq">
+        <div>\[\mW^{(1)}=\begin{pmatrix}0.5&-0.5\\0.25&0.5\end{pmatrix},\quad \vb^{(1)}=\vzero\]</div>
+        <div class="fragment">\[\vz^{(1)}=\begin{pmatrix}0.5\cdot1-0.5\cdot2\\0.25\cdot1+0.5\cdot2\end{pmatrix}=\begin{pmatrix}-0.5\\1.25\end{pmatrix}\]</div>
+        <div class="fragment">\[\vh^{(1)}=\text{ReLU}\big(\vz^{(1)}\big)=\begin{pmatrix}\hero{0}\\1.25\end{pmatrix}\]</div>
+      </div>
+      <div>
+        <div class="eq">
+          <div>\[\vw^{(2)}=(1.0,\ 0.8),\quad b^{(2)}=-0.5\]</div>
+          <div class="fragment">\[z=1.0\cdot0+0.8\cdot1.25-0.5=0.5\]</div>
+          <div class="fragment">\[p=\sigma(0.5)\approx\mathbf{0.622}\]</div>
+        </div>
+        <div class="block alert mt fragment">
+          <div class="block-title">Notice the first hidden unit</div>
+          <div class="block-body small">Its weighted sum is negative, so ReLU outputs 0: it contributes nothing to this prediction (and, we'll see, gets no gradient). Exercise E1 backpropagates through this network.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask for z⁽¹⁾ before revealing.</aside>
+</section>
+
+<section class="slide">
+  <h2>XOR: what one neuron can't do</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <figure class="fig"><img src="assets/fig/ch02/ch02-xor.svg" style="width:660px" alt="(a) no line separates the XOR classes; (b) after the hidden layer one line does"><figcaption>(a) No line separates the classes. (b) After the hidden layer, (0,1) and (1,0) land on the same point.</figcaption></figure>
+      <div>
+        <p class="small">XOR: output 1 if exactly one input is 1. One neuron predicts 1 when \(w_1x_1+w_2x_2+b>0\): a straight line. No line works (Exercise E7).</p>
+        <div class="eq small fragment">\[h_1=\text{ReLU}(x_1+x_2),\quad h_2=\text{ReLU}(x_1+x_2-1)\]\[\hat y=h_1-2h_2\]</div>
+        <p class="small fragment">Hidden codes: \((0,0),(1,0),(1,0),(2,1)\) → outputs \(0,1,1,0\). The hidden layer <b>moved the points</b> so one line separates them: "learning a feature", in its smallest form.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. History (book): Rosenblatt's perceptron (1958); Minsky &amp; Papert (1969) analysed what single-layer units can't compute. One hidden layer fixes XOR.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: a network playground</h2>
+  <div class="content top">
+    <div class="demo" data-demo="mlp-play" data-data="xor" data-act="linear" data-units="4" data-eta="0.5"></div>
+  </div>
+  <aside class="notes">~6 min. The demo trains with exactly today's recipe: full-batch gradient descent on binary cross-entropy, gradients by backpropagation (Part 3). (1) It starts with NO activation ("none"): press Train. The boundary stays a straight line and accuracy is stuck near 50–70%: stacked linear layers are one linear model (Ch 1). (2) Switch to ReLU, Train: XOR solved in a few hundred iterations. Look at the small tiles: each hidden unit has learned a half-plane; the output combines them. (3) Set units = 1: one ReLU unit can't do it. (4) Circle: needs a few units (try 2, 3, 8). (5) Spiral: needs 2 hidden layers × 16 units. (6) Learning rate 3 with sigmoid, or "New initial weights": different runs find different solutions.</aside>
+</section>
+
+<section class="slide">
+  <h2>Activation functions</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <div>
+        <figure class="fig"><img src="assets/fig/ch02/ch02-activations.svg" style="width:640px" alt="Sigmoid, tanh, ReLU and GELU with their slopes"><figcaption>Activations (solid) and their slopes (dashed). Only the sigmoid stays inside [0, 1].</figcaption></figure>
+        <div class="block alert mt fragment">
+          <div class="block-title">Pitfall: activations are not probabilities</div>
+          <div class="block-body small"><div class="xline">"Every neuron's activation is a number between 0 and 1."</div><div class="cline">Only for the sigmoid. Read a value as a probability only after a sigmoid or softmax.</div></div>
+        </div>
+      </div>
+      <div style="display:grid;gap:8px">
+        <div class="card" style="padding:10px 16px"><h3 style="font-size:19px;margin:0">sigmoid \(\sigma(z)=1/(1+e^{-z})\)</h3><p class="tiny">range (0, 1), slope ≤ 0.25; flat for \(|z|&gt;4\). Use for probabilities.</p></div>
+        <div class="card fragment" style="padding:10px 16px"><h3 style="font-size:19px;margin:0">tanh \(=2\sigma(2z)-1\)</h3><p class="tiny">range (−1, 1), centred on zero, slope ≤ 1.</p></div>
+        <div class="card hero fragment" style="padding:10px 16px"><h3 style="font-size:19px;margin:0">ReLU \(\max(0,z)\)</h3><p class="tiny">range [0, ∞), slope exactly 1 for \(z&gt;0\), one comparison. The default for hidden layers.</p></div>
+        <div class="card fragment" style="padding:10px 16px"><h3 style="font-size:19px;margin:0">GELU \(z\,\Phi(z)\)</h3><p class="tiny">a smooth ReLU that dips to ≈ −0.17. Used in Transformers (BERT, Ch 8).</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Φ is the standard normal CDF.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why ReLU in the hidden layers</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>We need <em>some</em> nonlinearity</h3><p>Without it, \(L\) stacked layers collapse into one linear map (Chapter 1, Exercise E7). You saw it in the playground.</p></div>
+      <div class="card pink fragment"><h3>The math of training prefers ReLU</h3><p>Backprop multiplies <b>one activation slope per layer</b>. A sigmoid slope is at most 0.25, so ten sigmoid layers can shrink the gradient by \(0.25^{10}\approx10^{-6}\). ReLU's slope is 1 wherever the unit is active.</p></div>
+    </div>
+    <div class="cols mt" style="grid-template-columns:1fr 1fr">
+      <div class="eq fragment">\[0.25^{10}\approx 0.00000095\qquad 1^{10}=1\]</div>
+      <div class="block alert fragment"><div class="block-title">The price: dead units</div><div class="block-body small">A unit whose input is always negative outputs 0 and gets zero gradient. Chapter 3 keeps gradients healthy in deep networks.</div></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. We'll see the "one slope per layer" factor in the backprop derivation (Part 3) and in the matrix form.</aside>
+</section>
+
+<section class="slide">
+  <h2>How much can one hidden layer represent?</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <div>
+        <div class="eq small">
+          <div class="eq-label">Universal approximation</div>
+          For any continuous \(f\) on \([0,1]^d\) and any \(\varepsilon&gt;0\) there is
+          \[g(\vx)=\sum_{j=1}^{m}\alpha_j\,\varphi\big(\vw_j\T\vx+b_j\big),\quad |g(\vx)-f(\vx)|&lt;\varepsilon\ \ \forall\vx\]
+        </div>
+        <p class="small muted">Cybenko (1989): sigmoids. Hornik (1991): any bounded nonconstant \(\varphi\). Leshno et al. (1993): any non-polynomial \(\varphi\), ReLU included.</p>
+      </div>
+      <div class="center"><svg viewBox="0 0 500 240" width="500" class="chart" aria-label="A ReLU ramp and a sum of ramps">
+<line class="axis" x1="50" y1="178.8" x2="470" y2="178.8"/><line class="axis" x1="50" y1="20" x2="50" y2="210"/>
+<polyline points="50.0,178.8 155.0,178.8 260.0,72.5 470.0,72.5" fill="none" stroke="#1A2B4C" stroke-width="4"/>
+<text x="281.0" y="62.5" style="font-size:16px;fill:#1A2B4C;font-weight:700">ReLU(x−1) − ReLU(x−2)</text>
+<g class="fragment">
+<polyline points="50.0,120.3 58.4,112.5 66.8,104.8 75.2,97.4 83.6,90.2 92.0,83.5 100.4,77.3 108.8,71.7 117.2,66.8 125.6,62.6 134.0,59.2 142.4,56.7 150.8,55.0 159.2,54.2 167.6,54.2 176.0,55.1 184.4,56.8 192.8,59.3 201.2,62.5 209.6,66.3 218.0,70.7 226.4,75.6 234.8,80.9 243.2,86.4 251.6,92.1 260.0,97.9 268.4,103.6 276.8,109.2 285.2,114.5 293.6,119.4 302.0,123.9 310.4,127.8 318.8,131.0 327.2,133.6 335.6,135.3 344.0,136.3 352.4,136.4 360.8,135.7 369.2,134.1 377.6,131.6 386.0,128.3 394.4,124.2 402.8,119.3 411.2,113.8 419.6,107.6 428.0,101.0 436.4,93.8 444.8,86.4 453.2,78.7 461.6,70.9 470.0,63.1" fill="none" stroke="#5F6368" stroke-width="2" stroke-dasharray="5 4"/>
+<polyline points="50.0,120.3 102.5,75.8 155.0,54.5 207.5,65.3 260.0,97.9 312.5,128.6 365.0,135.0 417.5,109.2 470.0,63.1" fill="none" stroke="#E0006C" stroke-width="4"/>
+<circle cx="50.0" cy="120.3" r="4" fill="#E0006C"/>
+<circle cx="102.5" cy="75.8" r="4" fill="#E0006C"/>
+<circle cx="155.0" cy="54.5" r="4" fill="#E0006C"/>
+<circle cx="207.5" cy="65.3" r="4" fill="#E0006C"/>
+<circle cx="260.0" cy="97.9" r="4" fill="#E0006C"/>
+<circle cx="312.5" cy="128.6" r="4" fill="#E0006C"/>
+<circle cx="365.0" cy="135.0" r="4" fill="#E0006C"/>
+<circle cx="417.5" cy="109.2" r="4" fill="#E0006C"/>
+<circle cx="470.0" cy="63.1" r="4" fill="#E0006C"/>
+<text x="60.5" y="226" style="font-size:16px;fill:#E0006C;font-weight:700">8 ramps (pink) ≈ a smooth curve (dashed)</text></g>
+</svg></div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Read it carefully</div>
+      <div class="block-body small">It says such a network <b>exists</b>. Not how large \(m\) must be (it can be astronomical), not that gradient descent will find it, not that it will generalise. Deep networks represent the same functions with far fewer units: one reason we go deep.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book: Going Further box + Paper Spotlight on Cybenko (1989). The ramp ReLU(x−a) − ReLU(x−b) rises between a and b and is flat outside; adding ramps builds any piecewise-linear curve.</aside>
+</section>
+
+<section class="slide">
+  <h2>Shapes in a batch, and parameter counts</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.05fr 1fr;align-items:start">
+      <div>
+        <p class="small" style="margin-top:0">Stack \(N\) examples as rows (as in Chapter 1) and run the batch at once:</p>
+        <div class="eq small">\[\shaped{\mH^{(l)}}{N\times n_l}=\varphi\Big(\shaped{\mH^{(l-1)}}{N\times n_{l-1}}\,\shaped{\mW^{(l)\top}}{n_{l-1}\times n_l}+\mathbf{1}\,\vb^{(l)\top}\Big)\]</div>
+        <p class="small">PyTorch's convention: <code>nn.Linear(in, out)</code> stores a weight of shape <b>(out, in)</b> and computes \(\mX\mW\T+\vb\).</p>
+      </div>
+      <table class="dt" style="font-size:17px">
+        <tr><th>layer</th><th>weight</th><th>bias</th><th>output</th><th>params</th></tr>
+        <tr><td>input</td><td>–</td><td>–</td><td>N × 784</td><td>0</td></tr>
+        <tr class="fragment"><td>hidden 1 + ReLU</td><td>16 × 784</td><td>16</td><td>N × 16</td><td>12,560</td></tr>
+        <tr class="fragment"><td>hidden 2 + ReLU</td><td>16 × 16</td><td>16</td><td>N × 16</td><td>272</td></tr>
+        <tr class="fragment"><td>output (logits)</td><td>10 × 16</td><td>10</td><td>N × 10</td><td>170</td></tr>
+        <tr class="fragment"><td class="pk">total</td><td></td><td></td><td></td><td class="pk">13,002</td></tr>
+      </table>
+    </div>
+    <p class="lead center mt fragment">Even this toy network has 13,002 numbers to learn; the one we train today has <span class="em">669,706</span>.</p>
+  </div>
+  <aside class="notes">~3 min. Rule: (units in × units out) weights + one bias per unit out.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">A batch of shape (64, 16) goes through <code>nn.Linear(16, 10)</code>. What is the shape of the layer's weight?</div>
+      <ol class="options" style="max-width:760px">
+        <li><b>A</b>(16, 10)</li>
+        <li class="correct fragment"><b>B</b>(10, 16)</li>
+        <li><b>C</b>(64, 10)</li>
+        <li><b>D</b>(64, 16)</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. (out, in) = (10, 16). (64, 10) is the output shape; the batch size never appears in a weight.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~25 min) -->
+<section class="slide divider" data-title="Learning as optimisation">
+  <p class="tagline">One number to minimise, a step against its gradient, and a cheap noisy estimate of that gradient.</p>
+  <aside class="notes">Part 2 · ~25 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>One number to minimise</h2>
+  <div class="content">
+    <div class="eq">\[\vtheta^\star=\argmin_{\vtheta}\ \loss(\vtheta),\qquad \loss(\vtheta)=\frac1N\sum_{i=1}^{N}\ell\big(f_{\vtheta}(\vx_i),\,y_i\big)\]</div>
+    <ul class="clean mt">
+      <li class="fragment">\(\vtheta\) = all the weights and biases. However complicated the network, the loss is <b>one number</b></li>
+      <li class="fragment"><b>Within</b> one example, \(\ell\) already sums over all output units (cross-entropy sums over the \(K\) classes)</li>
+      <li class="fragment"><b>Across</b> examples, the losses are <b>averaged</b>, so the gradient is the average of the per-example gradients</li>
+    </ul>
+    <div class="block example mt fragment">
+      <div class="block-title">Example</div>
+      <div class="block-body small">One example wants a weight to go up by 2, another wants it down by 0.5: the step follows their average, \(+0.75\), not either one alone.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. ℓ is Chapter 1's choice: cross-entropy for a classifier, MSE for regression. Each is a noise model.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: the classifier's loss</h2>
+  <div class="content">
+    <div class="eq">\[\loss=\dataterm{\frac1N\sum_i-\log p_{i,y_i}}+\regterm{\text{(nothing yet)}}\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Move 1: choose</h3><p>\(K\) exclusive classes → a categorical noise model → cross-entropy on a softmax of the logits.</p></div>
+      <div class="card fragment"><h3>Moves 2 and 3</h3><p>Empty today. 669,706 parameters on 54,000 images will need a regulariser: Chapter 3 adds weight decay, dropout, early stopping.</p></div>
+      <div class="card hero fragment"><h3>Sanity check</h3><p>A network that knows nothing outputs \(p_k=1/K\): loss \(=\ln10\approx2.303\). Ours starts at <b>2.307</b>.</p></div>
+    </div>
+    <div class="think mt fragment">
+      <div class="label"><i data-icon="chat"></i> THINK</div>
+      <p style="font-size:24px">Your untrained 10-class network starts at loss 4.5. What does that tell you?</p>
+      <p class="answer fragment">The initial logits are large: it's confidently wrong before learning anything. Typical causes: inputs not scaled (pixels 0–255 instead of [0, 1]) or too-large initial weights (Chapter 3).</p>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Metric: the loss is what we minimise; we report accuracy on validation data.</aside>
+</section>
+
+<section class="slide">
+  <h2>Regression with outliers: the Huber loss</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <div class="eq">\[\ell_\delta(r)=\begin{cases}\tfrac12r^2 & |r|\le\delta\\[2pt] \delta\big(|r|-\tfrac12\delta\big) & |r|&gt;\delta\end{cases}\qquad r=y-\hat y\]</div>
+        <ul class="clean small mt">
+          <li>Quadratic for small residuals, linear for large ones: its gradient is never larger than \(\delta\)</li>
+          <li class="fragment">\(\delta\to\infty\): MSE. \(\delta\to0\): MAE up to a scale. A <b>fix</b> for outliers</li>
+          <li class="fragment">Choose \(\delta\) on validation data, for the metric you report</li>
+        </ul>
+      </div>
+      <div>
+        <p class="small" style="margin-top:0"><b>One outlier, three losses.</b> Residuals \(r=(0.5,\,-1,\,10)\); the last is a corrupted target.</p>
+        <table class="dt compare">
+          <tr><th></th><th>0.5</th><th>−1</th><th>10</th></tr>
+          <tr class="fragment"><td class="rowhead">squared \(r^2\)</td><td>0.25</td><td>1</td><td class="bad">100</td></tr>
+          <tr class="fragment"><td class="rowhead">Huber, \(\delta=1\)</td><td>0.125</td><td>0.5</td><td>9.5</td></tr>
+          <tr class="fragment"><td class="rowhead">MSE pull \(2r\)</td><td>1</td><td>−2</td><td class="bad">20</td></tr>
+          <tr class="fragment"><td class="rowhead">Huber pull</td><td>0.5</td><td>−1</td><td class="good">1</td></tr>
+        </table>
+        <p class="small fragment">The gradient is what moves the network. With Huber, the outlier pulls no harder than an ordinary point.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Huber (1964). Gaussian noise → MSE, Laplace → MAE (Chapter 1); Huber sits in between. Exercise E6 uses it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why step against the gradient?</h2>
+  <div class="content">
+    <p>Stand at \(\vtheta\) and take a tiny step of length \(\epsilon\) in a direction \(\vu\), \(\norm{\vu}=1\).</p>
+    <div class="derive">
+      <div>\[\loss(\vtheta+\epsilon\vu)-\loss(\vtheta)\approx\epsilon\,\hero{\nabla\loss\T\vu}\]</div><div class="why">first-order Taylor</div>
+      <div class="fragment" data-step="1">\[\nabla\loss\T\vu\;\le\;\norm{\nabla\loss}\,\norm{\vu}=\norm{\nabla\loss}\]</div><div class="why fragment" data-step="1">Cauchy–Schwarz; equality only when \(\vu\parallel\nabla\loss\)</div>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment" data-step="2">The gradient is the direction of <b>steepest ascent</b>; its negative, of steepest descent</li>
+      <li class="fragment" data-step="2">Its length says how steep the slope is</li>
+    </ul>
+    <div class="eq mt fragment" data-step="3"><div class="eq-label">Gradient descent (Chapter 1)</div>\[\vtheta\;\leftarrow\;\vtheta-\lr\,\nabla_{\vtheta}\loss\]</div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The learning rate decides everything</h2>
+  <div class="content">
+    <p>\(\loss(w)=w^2\) has gradient \(2w\), so one step gives \(w\leftarrow w-\lr\cdot2w=(1-2\lr)\,w\). Start at \(w=1.5\):</p>
+    <figure class="fig"><img src="assets/fig/ch02/ch02-lr.svg" style="width:760px" alt="Eight steps with eta 0.05, 0.4 and 1.05"></figure>
+    <div class="cols mt" style="grid-template-columns:auto 1fr;gap:32px">
+      <table class="dt compare">
+        <tr><th>\(\lr\)</th><th>× per step</th><th>after 8 steps</th></tr>
+        <tr class="fragment"><td>0.05</td><td>0.9</td><td>\(w\approx0.646\): correct, but slow</td></tr>
+        <tr class="fragment"><td>0.4</td><td>0.2</td><td class="good">\(w\approx0.000\): fast</td></tr>
+        <tr class="fragment"><td>1.05</td><td>−1.1</td><td class="bad">\(w\approx3.215\): sign flips, \(|w|\) grows</td></tr>
+      </table>
+      <div class="block info fragment"><div class="block-title">When does it converge?</div><div class="block-body small">Exactly when \(|1-2\lr|&lt;1\), i.e. \(0&lt;\lr&lt;1\). On a real network: a loss that grows or becomes <code>nan</code> usually means \(\lr\) is too large.</div></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Real losses aren't parabolas, but the lesson carries over.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the learning rate on \(w^2\)</h2>
+  <div class="content top">
+    <div class="demo" data-demo="lr1d" data-eta="0.05"></div>
+  </div>
+  <aside class="notes">~3 min. Run 8 steps at η = 0.05 (crawls), 0.4 (fast), 0.5 (one step: factor 0, lands exactly on the minimum), 0.9 (zig-zags but converges), 1.0 (bounces between ±1.5 for ever), 1.05 (diverges). Don't show 0.75: it's Learning check 1(d).</aside>
+</section>
+
+<section class="slide">
+  <h2>Mini-batches</h2>
+  <div class="content">
+    <p>The exact gradient needs a forward and backward pass over all \(N\) examples, for <b>one</b> step. With 54,000 images that's slow, and the step needn't be that precise. Estimate it on a random <b>mini-batch</b> \(\mathcal B\) of \(B\) examples:</p>
+    <div class="eq">\[\vtheta\leftarrow\vtheta-\lr\,\hat{\mathbf g},\qquad \hat{\mathbf g}=\frac{1}{B}\sum_{i\in\mathcal B}\nabla_{\vtheta}\,\ell\big(f_{\vtheta}(\vx_i),y_i\big)\]</div>
+    <div class="cols mt" style="align-items:start">
+      <ul class="clean small">
+        <li class="fragment">Random batch ⇒ <b>unbiased</b>: averaged over all batches, \(\hat{\mathbf g}=\nabla\loss\)</li>
+        <li class="fragment">Noisy, with variance shrinking like \(1/B\)</li>
+      </ul>
+      <div class="block info fragment">
+        <div class="block-title">Batch, iteration, epoch</div>
+        <div class="block-body small"><b>Batch size</b> \(B\): examples per gradient estimate. <b>Iteration</b>: one update, one batch. <b>Epoch</b>: one pass over the training set, \(\lceil N/B\rceil\) iterations.</div>
+      </div>
+    </div>
+    <p class="small fragment" style="margin:12px 0 0"><b>Full-batch</b> GD: \(B=N\). <b>SGD</b>, strictly: \(B=1\). <b>Mini-batch</b>: \(1&lt;B&lt;N\), typically 32–512: what everyone runs, and what libraries call "SGD" anyway.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why mini-batches</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <figure class="fig"><img src="assets/fig/ch02/ch02-sgd-paths.svg" style="width:640px" alt="Full-batch, mini-batch and single-example paths on a contour plot"><figcaption>60 steps, same learning rate. Smaller batches: noisier steps; with B = 1 the iterate keeps jittering around the minimum (★).</figcaption></figure>
+      <div>
+        <div class="block example">
+          <div class="block-title">Counting iterations</div>
+          <div class="block-body small">\(N=54{,}000\), \(B=64\):
+            <p class="fragment" style="margin:6px 0 0">one epoch = \(\lceil54{,}000/64\rceil=\mathbf{844}\) iterations: 843 full batches and a last batch of 48</p>
+            <p class="fragment" style="margin:6px 0 0">10 epochs = 8,440 updates of all 669,706 weights</p>
+          </div>
+        </div>
+        <ul class="clean small mt">
+          <li class="fragment">A batch of 64 costs ~1/844 of a full pass but points in nearly the right direction</li>
+          <li class="fragment">\(B=1\) wastes the hardware: a GPU does 64 examples in about the time of one</li>
+          <li class="fragment"><b>Shuffle every epoch</b>, so batches are random samples</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The noise isn't purely harmful: it can shake the parameters out of poor regions. LeCun et al. (1998), Efficient BackProp.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: batch size</h2>
+  <div class="content top">
+    <div class="demo" data-demo="minibatch" data-b="256" data-eta="0.15"></div>
+  </div>
+  <aside class="notes">~3 min. Same data as the figure (256 examples, a line with slope 1.5 and intercept 0.5). (1) B = 256, Run 60 steps: smooth path, 60 epochs used. (2) Switch to B = 16, Run: noisier path, but only 3.75 epochs of data! (3) B = 1: jitters around ★ and never settles at a fixed η, after under a quarter of an epoch. Point at "examples used": mini-batches reach the neighbourhood of ★ with far less computation. (4) Raise η to ~0.9 with B = 1: wild. Mini-batches with a decaying learning rate are Chapter 3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1 <span class="sub">Shapes and bookkeeping</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><h3>(a)</h3><p>A batch (32, 784) goes through <code>nn.Linear(784, 128)</code>. Output shape, weight shape, number of parameters?</p>
+        <p class="answer fragment" data-step="2">Output (32, 128); weight (128, 784); 784·128 + 128 = 100,480.</p></div>
+      <div class="card"><h3>(b)</h3><p>60,000 images, batch size 100. Iterations per epoch, and in 5 epochs?</p>
+        <p class="answer fragment" data-step="2">600 per epoch; 3,000 in 5 epochs.</p></div>
+      <div class="card"><h3>(c)</h3><p>Which of sigmoid, tanh, ReLU and GELU keep every output in [0, 1]?</p>
+        <p class="answer fragment" data-step="2">Only the sigmoid. tanh reaches −1; ReLU and GELU are unbounded above (GELU dips to ≈ −0.17).</p></div>
+      <div class="card"><h3>(d)</h3><p>On \(\loss(w)=w^2\) with \(\lr=0.75\), does gradient descent converge?</p>
+        <p class="answer fragment" data-step="2">Yes: each step multiplies \(w\) by \(1-1.5=-0.5\). The sign flips, but \(|w|\) halves.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span> <span class="small muted">&nbsp;Work with your neighbour, then we compare.</span></div>
+  </div>
+  <aside class="notes">~5 min. (d) can be checked in the learning-rate demo afterwards.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: how to get the gradient of 669,706 weights at once.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~35 min) -->
+<section class="slide divider" data-title="Backpropagation">
+  <p class="tagline">The chain rule, applied from the loss backwards, reusing every value the forward pass computed.</p>
+  <aside class="notes">Part 3 · ~35 min. The core of the chapter: go slowly.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why we need a better way</h2>
+  <div class="content">
+    <p>Every iteration needs \(\nabla_{\vtheta}\loss\): one partial derivative for each of the 669,706 parameters. The obvious method, <b>finite differences</b>: nudge one weight and rerun the network.</p>
+    <div class="eq">\[\pd{\loss}{w}\approx\frac{\loss(w+\epsilon)-\loss(w-\epsilon)}{2\epsilon}\]</div>
+    <div class="cols stretch mt">
+      <div class="card red fragment"><h3>Finite differences</h3><p>Two forward passes <b>per parameter</b>: about <b>1.3 million</b> forward passes for one gradient.</p></div>
+      <div class="card green fragment"><h3>Backpropagation</h3><p>All 669,706 partial derivatives for roughly the cost of <b>two or three</b> forward passes.</p></div>
+    </div>
+    <p class="lead center mt fragment">That difference is why deep learning is possible at all.</p>
+  </div>
+  <aside class="notes">~2 min. Finite differences are still useful: to check a hand-written gradient (the script ch02_autograd.py does this).</aside>
+</section>
+
+<section class="slide">
+  <h2>A computational graph <span class="sub">One input, one sigmoid hidden unit, one linear output, squared error</span></h2>
+  <div class="content">
+<svg viewBox="0 0 1100 330" width="1100" class="chart" aria-label="Computational graph with forward values and gradients">
+<defs><marker id="cg-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="cg-ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker><marker id="cg-an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker></defs>
+<line x1="92" y1="165" x2="178" y2="165" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="352" y1="165" x2="418" y2="165" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="562" y1="165" x2="638" y2="165" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="832" y1="165" x2="898" y2="165" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="215" y1="87" x2="230" y2="137" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="305" y1="87" x2="290" y2="137" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="685" y1="87" x2="700" y2="137" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="775" y1="87" x2="760" y2="137" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<line x1="975" y1="253" x2="975" y2="193" stroke="#5F6368" stroke-width="2" marker-end="url(#cg-ah)"/>
+<rect x="34.0" y="139.0" width="56" height="52" rx="10" fill="#AECBFA" stroke="#AECBFA" stroke-width="2"/><text x="62" y="172" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">x</text>
+<rect x="180.0" y="139.0" width="170" height="52" rx="10" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="265" y="172" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">z₁ = w₁x + b₁</text>
+<rect x="420.0" y="139.0" width="140" height="52" rx="10" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="490" y="172" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">h = σ(z₁)</text>
+<rect x="640.0" y="139.0" width="190" height="52" rx="10" fill="#FFE8A3" stroke="#FFE8A3" stroke-width="2"/><text x="735" y="172" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">ŷ = w₂h + b₂</text>
+<rect x="900.0" y="139.0" width="150" height="52" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="975" y="172" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">L = (ŷ − y)²</text>
+<rect x="173.0" y="35.0" width="64" height="52" rx="10" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="205" y="68" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">w₁</text>
+<rect x="283.0" y="35.0" width="64" height="52" rx="10" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="315" y="68" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">b₁</text>
+<rect x="643.0" y="35.0" width="64" height="52" rx="10" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="675" y="68" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">w₂</text>
+<rect x="753.0" y="35.0" width="64" height="52" rx="10" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="785" y="68" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">b₂</text>
+<rect x="947.0" y="251.0" width="56" height="52" rx="10" fill="#FFE8A3" stroke="#FFE8A3" stroke-width="2"/><text x="975" y="284" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#202124">y</text>
+<text x="62" y="215" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:600;fill:#5F6368">2</text>
+<text x="1018" y="283" text-anchor="start" style="font-size:19px;font-family:var(--mono);font-weight:600;fill:#5F6368">1</text>
+<text x="205" y="26" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:600;fill:#5F6368">0.5</text>
+<text x="315" y="26" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:600;fill:#5F6368">−0.5</text>
+<text x="675" y="26" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:600;fill:#5F6368">2</text>
+<text x="785" y="26" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:600;fill:#5F6368">−1</text>
+<g class="fragment" data-step="1"><text x="385" y="153" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#1A2B4C">0.5</text><text x="600" y="153" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#1A2B4C">0.622</text><text x="865" y="153" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#1A2B4C">0.245</text><text x="975" y="123" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#1A2B4C">0.570</text><line x1="260" y1="316" x2="840" y2="316" stroke="#1A2B4C" stroke-width="2" marker-end="url(#cg-an)"/><text x="550" y="306" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">forward pass: values, cached</text></g>
+<g class="fragment" data-step="2"><text x="265" y="219" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#E0006C">−0.710</text><text x="490" y="219" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#E0006C">−3.020</text><text x="735" y="219" text-anchor="middle" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#E0006C">−1.510</text><text x="168" y="67" text-anchor="end" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#E0006C">−1.420</text><text x="352" y="67" text-anchor="start" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#E0006C">−0.710</text><text x="638" y="67" text-anchor="end" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#E0006C">−0.940</text><text x="822" y="67" text-anchor="start" style="font-size:19px;font-family:var(--mono);font-weight:700;fill:#E0006C">−1.510</text><line x1="840" y1="250" x2="260" y2="250" stroke="#E0006C" stroke-width="2" marker-end="url(#cg-ap)"/><text x="550" y="272" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#E0006C">backward pass: ∂L/∂(·), right to left</text></g>
+</svg>
+    <ul class="clean small mt">
+      <li>A node for each intermediate value; an arrow wherever one value is used to compute another</li>
+      <li class="fragment" data-step="1"><b>Forward</b> (navy): evaluate left to right and <b>cache</b> every value</li>
+      <li class="fragment" data-step="2"><b>Backward</b> (pink): the gradient of the loss with respect to each node, right to left</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. Squared error keeps the chain short; for classification we switch to cross-entropy later in this part, and see why. The numbers: x = 2, y = 1, w₁ = 0.5, b₁ = −0.5, w₂ = 2, b₂ = −1.</aside>
+</section>
+
+<section class="slide">
+  <h2>The chain rule, one factor at a time <span class="sub">\(L\) depends on \(w_1\) only through \(z_1\to h\to\hat y\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\pd{L}{w_1}=\hero{\pd{L}{\hat y}}\cdot\pd{\hat y}{h}\cdot\pd{h}{z_1}\cdot\pd{z_1}{w_1}\]</div><div class="why">chain rule along the path</div>
+      <div class="fragment" data-step="1">\[=\hero{2(\hat y-y)}\cdot\pd{\hat y}{h}\cdot\pd{h}{z_1}\cdot\pd{z_1}{w_1}\]</div><div class="why fragment" data-step="1">\(L=(\hat y-y)^2\)</div>
+      <div class="fragment" data-step="2">\[=2(\hat y-y)\cdot\hero{w_2}\cdot\pd{h}{z_1}\cdot\pd{z_1}{w_1}\]</div><div class="why fragment" data-step="2">\(\hat y=w_2h+b_2\)</div>
+      <div class="fragment" data-step="3">\[=2(\hat y-y)\cdot w_2\cdot\hero{h(1-h)}\cdot\pd{z_1}{w_1}\]</div><div class="why fragment" data-step="3">\(\sigma'=\sigma(1-\sigma)\), \(h=\sigma(z_1)\)</div>
+      <div class="fragment" data-step="4">\[=2(\hat y-y)\cdot w_2\cdot h(1-h)\cdot\hero{x}\]</div><div class="why fragment" data-step="4">\(z_1=w_1x+b_1\)</div>
+    </div>
+    <div class="block info mt fragment" data-step="5">
+      <div class="block-title">So</div>
+      <div class="block-body small">The gradient is a product of <b>local</b> derivatives, one per arrow, each using values the forward pass already computed. \(\pd{L}{b_1}\) ends in \(1\) instead of \(x\); \(\pd{L}{w_2}=2(\hat y-y)\,h\). The products share their <b>beginnings</b> (near the loss): compute that once, from the loss backwards, and each gradient costs one more multiplication. That's <span class="em">backpropagation</span>.</div>
+    </div>
+  </div>
+  <aside class="notes">~5 min. Ask for each factor before revealing it.</aside>
+</section>
+
+<section class="slide">
+  <h2>The derivation with numbers</h2>
+  <div class="content">
+    <p class="small" style="margin-top:0"><b>Forward:</b> \(z_1=0.5\cdot2-0.5=0.5\); \(h=\sigma(0.5)\approx0.622\); \(\hat y=2\cdot0.622-1\approx0.245\); \(L=(0.245-1)^2\approx0.570\).</p>
+    <p class="small"><b>Backward</b>, multiplying one local derivative at a time:</p>
+    <div class="flow mt" style="gap:10px">
+      <div class="node hero" style="min-width:160px">−1.510<small>∂L/∂ŷ = 2(ŷ − y)</small></div>
+      <div class="fragment" data-step="1" style="display:flex;align-items:center;gap:10px"><span class="small pink"><b>× w₂ = 2</b></span><div class="arrow short"></div><div class="node hero" style="min-width:150px">−3.020<small>∂L/∂h</small></div></div>
+      <div class="fragment" data-step="2" style="display:flex;align-items:center;gap:10px"><span class="small pink"><b>× h(1−h) = 0.235</b></span><div class="arrow short"></div><div class="node hero" style="min-width:150px">−0.710<small>∂L/∂z₁</small></div></div>
+      <div class="fragment" data-step="3" style="display:flex;align-items:center;gap:10px"><span class="small pink"><b>× x = 2</b></span><div class="arrow short"></div><div class="node hero" style="min-width:150px">−1.420<small>∂L/∂w₁</small></div></div>
+    </div>
+    <ul class="clean mt-lg">
+      <li class="fragment" data-step="4">Also \(\pd{L}{b_1}=-0.710\), \(\pd{L}{w_2}=-1.510\cdot0.622\approx-0.940\), \(\pd{L}{b_2}=-1.510\)</li>
+      <li class="fragment" data-step="5">Every gradient is negative: the prediction 0.245 is too low, so <b>increasing</b> any parameter lowers the loss</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. These are the pink numbers on the graph; PyTorch reproduces them in Part 4.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: backprop, one node at a time</h2>
+  <div class="content top">
+    <div class="demo" data-demo="backprop" data-eta="0.1"></div>
+  </div>
+  <aside class="notes">~4 min. Press Next 4 times (forward), then 4 more (backward); read each line aloud. Then ask the class to do the next slide's "your turn" BEFORE pressing "Gradient step": the demo then shows the new loss 0.144. Press "Gradient step" a few more times: the loss keeps falling. Try η = 1: still fine here; the parameters move a lot.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="pen"></i> COMPUTE · 3 MIN</div>
+      <p>Take one gradient step with \(\lr=0.1\) on all four parameters, then rerun the forward pass. What is the new loss?</p>
+      <p class="hint">\(\theta\leftarrow\theta-0.1\cdot\pd{L}{\theta}\), using \(\pd{L}{w_1}=-1.420,\ \pd{L}{b_1}=-0.710,\ \pd{L}{w_2}=-0.940,\ \pd{L}{b_2}=-1.510\).</p>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="3"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">\(w_1=0.642,\ b_1=-0.429,\ w_2=2.094,\ b_2=-0.849\). Then \(\hat y\approx0.620\) and the loss drops from <b>0.570</b> to about <b>0.144</b>. Check it with the demo's "Gradient step" button.</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Reverse-mode automatic differentiation</h2>
+  <div class="content">
+    <p>Backpropagation is a special case of <b>reverse-mode autodiff</b>. Exactly two passes:</p>
+    <ol class="steps" style="font-size:21px">
+      <li><span><b>Forward pass.</b> Evaluate the graph from inputs to loss and <b>cache</b> every intermediate value.</span></li>
+      <li class="fragment"><span><b>Backward pass.</b> Start with \(\pd{L}{L}=1\), visit nodes in reverse order. Each node receives the gradient w.r.t. its output, multiplies by its local derivative, and passes the result to each of its inputs.</span></li>
+    </ol>
+    <div class="cols stretch mt">
+      <div class="card blue fragment"><h3>Why reverse, not forward mode?</h3><p>Forward mode costs one pass <b>per input</b>; reverse mode one pass <b>per output</b>. A loss has hundreds of thousands of inputs (the parameters) and <b>one</b> output.</p></div>
+      <div class="card yellow fragment"><h3>The price: memory</h3><p>The backward pass needs the cached forward values, so training stores every layer's activations. Inference doesn't need to.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Baydin et al. (2018) is the survey.</aside>
+</section>
+
+<section class="slide">
+  <h2>Gradients add where a value is used twice</h2>
+  <div class="content">
+    <p class="small" style="margin-top:0">\(h=2\) feeds \(u=3h\) and \(v=h^2\), and \(L=u+v\). A change to \(h\) reaches the loss along <b>both</b> paths.</p>
+    <div class="center">
+<svg viewBox="0 0 1030 252" width="1030" class="chart" aria-label="Gradients add where a value is used twice">
+<defs><marker id="fk-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="fk-ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs>
+<g><rect x="0" y="0" width="330" height="250" rx="12" fill="#fff" stroke="#E3E6EA"/><text x="16" y="28" style="font-size:16px;font-weight:700;fill:#5F6368">1 · forward: cache values</text><line x1="73.1" y1="128.0" x2="140.2" y2="93.0" stroke="#5F6368" stroke-width="2" marker-end="url(#fk-ah)"/><line x1="73.1" y1="152.0" x2="140.2" y2="187.0" stroke="#5F6368" stroke-width="2" marker-end="url(#fk-ah)"/><line x1="188.1" y1="92.0" x2="255.2" y2="127.0" stroke="#5F6368" stroke-width="2" marker-end="url(#fk-ah)"/><line x1="188.1" y1="188.0" x2="255.2" y2="153.0" stroke="#5F6368" stroke-width="2" marker-end="url(#fk-ah)"/><text x="50" y="188" text-anchor="middle" style="font-size:16px;font-family:var(--mono);font-weight:700;fill:#5F6368">h = 2</text><text x="16" y="62" style="font-size:16px;fill:#5F6368">u = 3h = 6</text><text x="16" y="232" style="font-size:16px;fill:#5F6368">v = h² = 4</text><text x="280" y="190" text-anchor="middle" style="font-size:15px;font-family:var(--mono);font-weight:700;fill:#5F6368">L = u + v = 10</text><circle cx="50" cy="140" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="50" y="147" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">h</text><circle cx="165" cy="80" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="165" y="87" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">u</text><circle cx="165" cy="200" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="165" y="207" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">v</text><circle cx="280" cy="140" r="24" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="280" y="147" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">L</text></g>
+<g class="fragment" data-step="1"><rect x="350" y="0" width="330" height="250" rx="12" fill="#fff" stroke="#E3E6EA"/><text x="366" y="28" style="font-size:16px;font-weight:700;fill:#5F6368">2 · each branch sends back</text><line x1="491.9" y1="92.0" x2="424.8" y2="127.0" stroke="#E0006C" stroke-width="2" marker-end="url(#fk-ap)"/><line x1="491.9" y1="188.0" x2="424.8" y2="153.0" stroke="#E0006C" stroke-width="2" marker-end="url(#fk-ap)"/><line x1="606.9" y1="128.0" x2="539.8" y2="93.0" stroke="#E0006C" stroke-width="2" marker-end="url(#fk-ap)"/><line x1="606.9" y1="152.0" x2="539.8" y2="187.0" stroke="#E0006C" stroke-width="2" marker-end="url(#fk-ap)"/><text x="366" y="62" style="font-size:16px;font-weight:700;fill:#E0006C">1 · 3 = 3</text><text x="366" y="232" style="font-size:16px;font-weight:700;fill:#E0006C">1 · 2h = 4</text><text x="578.5" y="102.0" style="font-size:16px;font-weight:700;fill:#E0006C">1</text><text x="578.5" y="192.0" style="font-size:16px;font-weight:700;fill:#E0006C">1</text><circle cx="400" cy="140" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="400" y="147" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">h</text><circle cx="515" cy="80" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="515" y="87" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">u</text><circle cx="515" cy="200" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="515" y="207" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">v</text><circle cx="630" cy="140" r="24" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="630" y="147" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">L</text></g>
+<g class="fragment" data-step="2"><rect x="700" y="0" width="330" height="250" rx="12" fill="#fff" stroke="#E3E6EA"/><text x="716" y="28" style="font-size:16px;font-weight:700;fill:#5F6368">3 · add at the fork</text><line x1="841.9" y1="92.0" x2="774.8" y2="127.0" stroke="#E0006C" stroke-width="2" marker-end="url(#fk-ap)"/><line x1="841.9" y1="188.0" x2="774.8" y2="153.0" stroke="#E0006C" stroke-width="2" marker-end="url(#fk-ap)"/><text x="801.5" y="100.0" style="font-size:17px;font-weight:700;fill:#E0006C">3</text><text x="801.5" y="194.0" style="font-size:17px;font-weight:700;fill:#E0006C">4</text><rect x="896" y="40" width="132" height="54" rx="8" fill="#FCE4EC"/><text x="962" y="62" text-anchor="middle" style="font-size:16px;font-weight:800;fill:#E0006C">∂L/∂h</text><text x="962" y="84" text-anchor="middle" style="font-size:16px;font-weight:800;fill:#E0006C">= 3 + 4 = 7</text><circle cx="750" cy="140" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="750" y="147" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">h</text><circle cx="865" cy="80" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="865" y="87" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">u</text><circle cx="865" cy="200" r="24" fill="#C6F6D5" stroke="#C6F6D5" stroke-width="2"/><text x="865" y="207" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">v</text><circle cx="980" cy="140" r="24" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="980" y="147" text-anchor="middle" style="font-size:21px;font-weight:700;font-style:italic;fill:#202124">L</text></g>
+</svg>
+    </div>
+    <p class="fragment" data-step="3" style="margin:12px 0 0">Check: \(\frac{\dd}{\dd h}(3h+h^2)=3+2h=7\) ✓. In a layer, every hidden unit feeds every unit of the next layer, so its gradient is a <b>sum over all of them</b>: the \(\mW\T\vdelta\) product we'll see shortly.</p>
+  </div>
+  <aside class="notes">~3 min. The multivariable chain rule. This is the one rule that needs care.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: backprop doesn't update anything</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">"Backpropagation updates the weights."</div>
+        <div class="cline fragment">Backpropagation only <b>computes</b> the gradients. The update is a separate step, done by the optimiser.</div>
+      </div>
+    </div>
+    <div class="cols stretch mt-lg fragment">
+      <div class="card"><h3><code>loss.backward()</code></h3><p>fills each parameter's <code>.grad</code> (backprop)</p></div>
+      <div class="card"><h3><code>optimizer.step()</code></h3><p>applies \(\vtheta\leftarrow\vtheta-\lr\,\hat{\mathbf g}\) (the update)</p></div>
+    </div>
+    <p class="center mt fragment">Keeping them apart lets Chapter 3 swap plain SGD for momentum or Adam without touching backprop.</p>
+  </div>
+  <aside class="notes">~1 min. Paper Spotlight in the book: Rumelhart, Hinton &amp; Williams (Nature, 1986) made backprop the standard way to train networks; with two hidden units a network learned mirror symmetry, and on family trees its hidden units learned "nationality" and "generation". The paper also added momentum, which returns in Chapter 3.</aside>
+</section>
+
+<section class="slide">
+  <h2>The softmax and cross-entropy gradient <span class="sub">We know \(p_k=e^{z_k}/\sum_je^{z_j}\), \(L=-\sum_ky_k\log p_k\), and \(\vy\) is one-hot, so \(\sum_ky_k=1\).</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[L=-\sum_k y_k\log\hero{\frac{e^{z_k}}{\sum_je^{z_j}}}\]</div><div class="why">substitute the softmax</div>
+      <div class="fragment" data-step="1">\[=-\sum_k y_k\Big(\hero{z_k-\log\textstyle\sum_je^{z_j}}\Big)\]</div><div class="why fragment" data-step="1">log of a quotient</div>
+      <div class="fragment" data-step="2">\[=-\sum_k y_kz_k+\hero{\Big(\textstyle\sum_ky_k\Big)}\log\textstyle\sum_je^{z_j}\]</div><div class="why fragment" data-step="2">distribute the sum</div>
+      <div class="fragment" data-step="3">\[=-\sum_k y_kz_k+\log\textstyle\sum_je^{z_j}\]</div><div class="why fragment" data-step="3">\(\sum_k y_k=1\)</div>
+      <div class="fragment" data-step="4">\[\pd{L}{z_i}=\hero{-y_i}+\pd{}{z_i}\log\textstyle\sum_je^{z_j}\]</div><div class="why fragment" data-step="4">only \(k=i\) survives in the first sum</div>
+      <div class="fragment" data-step="5">\[=-y_i+\hero{\frac{e^{z_i}}{\sum_je^{z_j}}}=\hero{p_i}-y_i\]</div><div class="why fragment" data-step="5">chain rule on log; definition of softmax</div>
+    </div>
+    <div class="eq mt fragment" data-step="6" style="text-align:center">\[\nabla_{\vz}\,L=\vp-\vy\qquad\big(\text{and }\tfrac1N(\mathbf P-\mathbf Y)\text{ for the mean over a batch}\big)\]</div>
+  </div>
+  <aside class="notes">~5 min. Chapter 1's Exercise E2 was the binary version (p − y for sigmoid + BCE).</aside>
+</section>
+
+<section class="slide">
+  <h2>What the equation says</h2>
+  <div class="content">
+    <div class="block info">
+      <div class="block-title">"What the model said minus what was true"</div>
+      <div class="block-body">The true class gets \(p_{\text{true}}-1&lt;0\), so a gradient step <b>raises</b> its logit. Every other class gets \(p_k&gt;0\), so its logit is <b>lowered</b>, most strongly for the classes the model wrongly believed in. If \(\vp=\vy\), the gradient is zero.</div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">One step on Chapter 1's waste item: z = (2.0, 1.0, 0.1) for (paper, plastic, glass), and it is plastic</div>
+      <div class="block-body small">\(\vp\approx(0.659,\,0.242,\,0.099)\), so \(\vp-\vy=(0.659,\,-0.758,\,0.099)\).
+        <span class="fragment">A step with \(\lr=1\) on the logits: \(\vz\approx(1.341,\,1.758,\,0.001)\), \(\vp\approx(0.360,\,0.546,\,0.094)\). Plastic is now the top class; the loss falls from 1.417 to 0.605.</span></div>
+    </div>
+    <p class="small muted mt fragment">In a real network the logits aren't parameters: this \(\vp-\vy\) is the signal that flows backwards into the last layer's weights.</p>
+  </div>
+  <aside class="notes">~2 min. Your turn (book): z = (0, 0, 0), true class 3 → p − y = (1/3, 1/3, −2/3), no calculator needed.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: a gradient step on the logits</h2>
+  <div class="content top">
+    <div class="demo" data-demo="softmax" data-logits="2,1,0.1" data-labels="paper,plastic,glass" data-true="1" data-gdstep="1" data-eta="1"></div>
+  </div>
+  <aside class="notes">~3 min. Press "Gradient step" once: plastic's logit goes up, paper's goes down the most (the class the model wrongly believed in), and the numbers match the previous slide (1.341, 1.758, 0.001; loss 0.605). Press several more times: the gradient shrinks as p → y, so the steps get smaller. Change the true class to glass and step again.</aside>
+</section>
+
+<section class="slide">
+  <h2>Output logits; let the loss apply the softmax</h2>
+  <div class="content">
+    <p class="small" style="margin-top:0">A positive example (\(y=1\)) that a sigmoid output gets confidently wrong: \(z=-5\), \(p=\sigma(-5)\approx0.0067\).</p>
+    <div class="cols stretch">
+      <div class="card red fragment"><h3>Squared error</h3><p>\(\frac{\dd}{\dd z}(p-1)^2=2(p-1)\,p(1-p)\approx\mathbf{-0.0132}\). The sigmoid's flat tail kills the gradient: the worst mistakes learn slowest.</p></div>
+      <div class="card green fragment"><h3>Cross-entropy</h3><p>\(p-y\approx\mathbf{-0.993}\), about <b>75 times larger</b>: the log cancels the sigmoid's slope exactly.</p></div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: softmax before <code>CrossEntropyLoss</code></div>
+      <div class="block-body small">
+        <div class="xline">End the model with <code>nn.Softmax</code>, then pass its output to the cross-entropy loss.</div>
+        <div class="cline">Pass the raw <b>logits</b>: the loss applies log-softmax internally, in one numerically safe step. A second softmax squashes the scores, the loss can't approach 0, and training crawls with no error message.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Computing log softmax in one fused step avoids taking log of a probability that has underflowed to 0. Use torch.softmax only when you need probabilities to report.</aside>
+</section>
+
+<section class="slide">
+  <h2>The whole backward pass in four lines <span class="sub">Collect the gradients w.r.t. a layer's pre-activations: \(\vdelta^{(l)}=\pd{L}{\vz^{(l)}}\)</span></h2>
+  <div class="content">
+    <div class="eq">\[\vdelta^{(L)}=\vp-\vy,\qquad \pd{L}{\mW^{(l)}}=\shaped{\vdelta^{(l)}}{n_l\times1}\shaped{\vh^{(l-1)\top}}{1\times n_{l-1}},\qquad \pd{L}{\vb^{(l)}}=\vdelta^{(l)}\]
+      \[\vdelta^{(l-1)}=\big(\hero{\mW^{(l)\top}\vdelta^{(l)}}\big)\odot\varphi'\big(\vz^{(l-1)}\big)\]</div>
+    <div class="cols c3" style="margin-top:12px">
+      <div class="card fragment"><h3>Shapes check</h3><p>The weight gradient has the shape of \(\mW^{(l)}\); \(\mW^{(l)\top}\) maps \(n_l\) numbers back to \(n_{l-1}\).</p></div>
+      <div class="card fragment"><h3>\(\mW\T\vdelta\) is the fork rule</h3><p>Each unit feeds every unit above it, so its gradient is a sum over all of them.</p></div>
+      <div class="card fragment"><h3>\(\varphi'\) once per layer</h3><p>The vanishing-gradient story of the ReLU slide: ten factors of ≤ 0.25 vanish.</p></div>
+    </div>
+    <div class="block info fragment" style="margin-top:12px">
+      <div class="block-title">Cost: backward ≈ 2 × forward</div>
+      <div class="block-body small" style="font-size:17px;padding:10px 18px">Forward through layer \(l\): one product \(\mH^{(l-1)}\mW^{(l)\top}\). Backward: two products of the same size (the weight gradient, and \(\Delta^{(l)}\mW^{(l)}\) to pass the signal down). So one training step ≈ 3 forward passes. For 784-512-512-10: 668,672 multiply–adds per image; one step on 64 images ≈ \(1.3\times10^8\).</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Book: two Going Further boxes (matrix form; cost). The playground demo runs exactly these four lines. For a batch: Δ⁽ᴸ⁾ = (P − Y)/N, ∂L/∂W = Δᵀ H, Δ⁽ˡ⁻¹⁾ = (Δ W) ⊙ φ′(Z). Exercise E9 compares with finite differences.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2 <span class="sub">Gradients</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><h3>(a)</h3><p>Logits \(\vz=(0,\,0,\,\ln2)\), true class the first. Compute \(\vp\) and \(\pd{L}{\vz}\).</p>
+        <p class="answer fragment" data-step="2">\(e^{\vz}=(1,1,2)\): \(\vp=(0.25,0.25,0.5)\); \(\vp-\vy=(-0.75,\,0.25,\,0.5)\).</p></div>
+      <div class="card"><h3>(b)</h3><p>After one gradient step on these logits, which go up, and which goes down the most?</p>
+        <p class="answer fragment" data-step="2">\(z_1\) goes up; \(z_2\), \(z_3\) go down, \(z_3\) the most: the class the model most wrongly believed in.</p></div>
+      <div class="card"><h3>(c)</h3><p>In the computational graph, set \(w_2=0\). What is \(\pd{L}{w_1}\), and why?</p>
+        <p class="answer fragment" data-step="2">Zero. Every path from \(w_1\) passes through \(\hat y=w_2h+b_2\), and \(\pd{\hat y}{h}=w_2=0\) blocks it.</p></div>
+      <div class="card"><h3>(d)</h3><p>True or false: <code>loss.backward()</code> changes the weights.</p>
+        <p class="answer fragment" data-step="2">False: it only fills <code>.grad</code>; <code>optimizer.step()</code> updates.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min. (c): a factor of 0 anywhere on the only path kills the whole product.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~22 min) -->
+<section class="slide divider" data-title="Training a network in PyTorch">
+  <p class="tagline">Everything so far, done for us: autograd records the graph as your code runs, and <code>backward()</code> runs reverse mode through it.</p>
+  <aside class="notes">Part 4 · ~22 min. Students can run the scripts afterwards (Code &amp; labs on the course site).</aside>
+</section>
+
+<section class="slide">
+  <h2>Six steps of a deep-learning project</h2>
+  <div class="content">
+    <div class="flow">
+      <div class="node blue" style="min-width:150px"><i data-icon="database"></i>Data<small>split, batches</small></div><div class="arrow short"></div>
+      <div class="node green" style="min-width:150px"><i data-icon="layers"></i>Model<small>nn.Module</small></div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:150px"><i data-icon="gear"></i>Train<small>loss, backprop, step</small></div><div class="arrow short"></div>
+      <div class="node yellow" style="min-width:150px"><i data-icon="target"></i>Use<small>predict</small></div><div class="arrow short"></div>
+      <div class="node gray" style="min-width:150px"><i data-icon="bug"></i>Debug<small>Chapter 3</small></div><div class="arrow short"></div>
+      <div class="node gray" style="min-width:150px"><i data-icon="rocket"></i>Deploy<small>Appendix</small></div>
+    </div>
+    <p class="center mt-lg">Today: the first four. PyTorch (Paszke et al., 2019) records the graph while your Python runs ("define by run").</p>
+    <div class="block alert mt fragment">
+      <div class="block-title">Install from the official index</div>
+      <div class="block-body small">In December 2022 a malicious package named <code>torchtriton</code> was uploaded to PyPI under the name of a PyTorch-nightly dependency; nightly users who installed with pip between 25 and 30 December received it. Use the install command on pytorch.org and pin your versions.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Stable releases weren't affected.</aside>
+</section>
+
+<section class="slide">
+  <h2>Tensors and autograd <span class="sub">The computational graph of Part 3, in code</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.25fr 1fr;align-items:start">
+      <div>
+<pre class="code">x, y = torch.<span class="f">tensor</span>(<span class="n">2.0</span>), torch.<span class="f">tensor</span>(<span class="n">1.0</span>)
+w1 = torch.<span class="f">tensor</span>(<span class="n">0.5</span>, requires_grad=<span class="k">True</span>)
+b1 = torch.<span class="f">tensor</span>(<span class="n">-0.5</span>, requires_grad=<span class="k">True</span>)
+w2 = torch.<span class="f">tensor</span>(<span class="n">2.0</span>, requires_grad=<span class="k">True</span>)
+b2 = torch.<span class="f">tensor</span>(<span class="n">-1.0</span>, requires_grad=<span class="k">True</span>)
+h = torch.<span class="f">sigmoid</span>(w1 * x + b1)  <span class="c"># forward pass</span>
+L = (w2 * h + b2 - y) ** <span class="n">2</span>      <span class="c"># builds the graph</span>
+L.<span class="f">backward</span>()                    <span class="c"># reverse pass</span>
+<span class="f">print</span>(w1.grad, b1.grad, w2.grad, b2.grad)
+<span class="c"># -1.4196  -0.7098  -0.9400  -1.5102</span></pre>
+        <div class="code-cap">code/ch02/ch02_autograd.py (trimmed)</div>
+      </div>
+      <div>
+        <ul class="clean small">
+          <li>A <b>tensor</b>: like a NumPy array, but it can live on a GPU and record operations</li>
+          <li class="fragment"><code>requires_grad=True</code>: PyTorch builds the graph as the code runs</li>
+          <li class="fragment">Exactly the gradients we derived by hand; the script also checks them against finite differences (agree to ~\(10^{-9}\))</li>
+        </ul>
+        <div class="block alert mt fragment">
+          <div class="block-title">Surprise: gradients accumulate</div>
+          <div class="block-body small">Run the forward pass and <code>backward()</code> a second time without resetting: <code>w1.grad</code> becomes −2.8392, twice the true value. PyTorch <b>adds</b> into <code>.grad</code>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Remember the accumulation when we write the loop.</aside>
+</section>
+
+<section class="slide">
+  <h2>The data: FashionMNIST</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1.1fr;align-items:start">
+      <div>
+        <figure class="fig"><img src="assets/fig/ch02/ch02-fashion-samples.svg" style="width:540px" alt="One FashionMNIST image per class"><figcaption>70,000 grey 28 × 28 images, 10 classes: 60,000 train, 10,000 test. Shirts, pullovers and coats look alike: expect most errors there.</figcaption></figure>
+      </div>
+      <div>
+<pre class="code" style="font-size:15.5px">full = datasets.<span class="f">FashionMNIST</span>(root, train=<span class="k">True</span>,
+           download=<span class="k">True</span>, transform=<span class="f">ToTensor</span>())
+train_set, val_set = <span class="f">random_split</span>(full,
+    [<span class="n">54_000</span>, <span class="n">6_000</span>],
+    generator=torch.<span class="f">Generator</span>().<span class="f">manual_seed</span>(<span class="n">0</span>))
+train_loader = <span class="f">DataLoader</span>(train_set, batch_size=<span class="n">64</span>,
+                          shuffle=<span class="k">True</span>)  <span class="c"># PITFALL</span>
+val_loader = <span class="f">DataLoader</span>(val_set, batch_size=<span class="n">1000</span>)
+X, y = <span class="f">next</span>(<span class="f">iter</span>(train_loader))
+<span class="f">print</span>(X.shape, y.shape)
+<span class="c"># torch.Size([64, 1, 28, 28]) torch.Size([64])</span></pre>
+        <div class="code-cap">code/ch02/ch02_train_mlp.py (trimmed)</div>
+        <ul class="clean small mt">
+          <li class="fragment">Chapter 1's rules: tune on a <b>validation</b> split (6,000 images carved from training), test <b>once</b></li>
+          <li class="fragment">Batches in the \((N,C,H,W)\) layout: batch, channels, height, width; <code>ToTensor()</code> scales pixels to [0, 1]</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Xiao et al. (2017): a drop-in replacement for MNIST digits, same format, harder task. Your own data: a Dataset class needs only __len__ and __getitem__(i).</aside>
+</section>
+
+<section class="slide">
+  <h2>The model</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.25fr 1fr;align-items:start">
+      <div>
+<pre class="code"><span class="k">class</span> <span class="f">MLP</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.flatten = nn.<span class="f">Flatten</span>()   <span class="c"># (N,1,28,28)->(N,784)</span>
+        self.layers = nn.<span class="f">Sequential</span>(
+            nn.<span class="f">Linear</span>(<span class="n">784</span>, <span class="n">512</span>), nn.<span class="f">ReLU</span>(),  <span class="c"># (N, 512)</span>
+            nn.<span class="f">Linear</span>(<span class="n">512</span>, <span class="n">512</span>), nn.<span class="f">ReLU</span>(),  <span class="c"># (N, 512)</span>
+            nn.<span class="f">Linear</span>(<span class="n">512</span>, <span class="n">10</span>))              <span class="c"># (N, 10)</span>
+    <span class="k">def</span> <span class="f">forward</span>(self, x):
+        <span class="k">return</span> self.<span class="f">layers</span>(self.<span class="f">flatten</span>(x))  <span class="c"># logits</span>
+
+model = <span class="f">MLP</span>()
+<span class="f">print</span>(<span class="f">sum</span>(p.<span class="f">numel</span>() <span class="k">for</span> p <span class="k">in</span> model.<span class="f">parameters</span>()))
+<span class="c"># 669706</span></pre>
+        <div class="code-cap">code/ch02/ch02_train_mlp.py (trimmed)</div>
+      </div>
+      <div>
+        <ul class="clean small">
+          <li>Create the layers in <code>__init__</code>; say how data flows in <code>forward</code></li>
+          <li class="fragment">Notice what's missing at the end: <b>no softmax</b> (the loss applies it)</li>
+          <li class="fragment">The count checks out by the table's rule:</li>
+        </ul>
+        <div class="eq small fragment">\[\begin{aligned}&amp;(784\cdot512+512)\\+\ &amp;(512\cdot512+512)\\+\ &amp;(512\cdot10+10)\\=\ &amp;401{,}920+262{,}656+5{,}130\\=\ &amp;\mathbf{669{,}706}\end{aligned}\]</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The training loop <span class="sub">The ML Heartbeat, in code: predict, compare, update</span></h2>
+  <div class="content">
+    <div class="flow" style="gap:8px">
+      <div class="node blue" style="min-width:140px">mini-batch<small>(X, y)</small></div><div class="arrow short"></div>
+      <div class="node green" style="min-width:140px">forward<small>model(X)</small></div><div class="arrow short"></div>
+      <div class="node yellow" style="min-width:140px">logits<small>(64, 10)</small></div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:140px">loss<small>loss_fn(logits, y)</small></div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:160px">gradients<small>zero_grad(); backward()</small></div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:140px">update<small>optimizer.step()</small></div>
+    </div>
+    <div class="cols mt" style="grid-template-columns:1.2fr 1fr;align-items:start">
+      <div>
+<pre class="code" style="font-size:16px">loss_fn = nn.<span class="f">CrossEntropyLoss</span>()  <span class="c"># takes LOGITS</span>
+optimizer = torch.optim.<span class="f">SGD</span>(model.<span class="f">parameters</span>(), lr=<span class="n">0.1</span>)
+<span class="k">for</span> epoch <span class="k">in</span> <span class="f">range</span>(<span class="n">10</span>):
+    model.<span class="f">train</span>()
+    <span class="k">for</span> X, y <span class="k">in</span> train_loader:      <span class="c"># one iteration</span>
+        logits = <span class="f">model</span>(X)          <span class="c"># (64, 10)</span>
+        loss = <span class="f">loss_fn</span>(logits, y)  <span class="c"># scalar, batch mean</span>
+        optimizer.<span class="f">zero_grad</span>()      <span class="c"># PITFALL: reset .grad</span>
+        loss.<span class="f">backward</span>()            <span class="c"># backprop</span>
+        optimizer.<span class="f">step</span>()           <span class="c"># w &lt;- w - eta * grad</span>
+    val_loss, val_acc = <span class="f">evaluate</span>(model, val_loader, loss_fn)</pre>
+        <div class="code-cap">code/ch02/ch02_train_mlp.py (trimmed)</div>
+      </div>
+      <div class="block alert fragment">
+        <div class="block-title">Pitfall: forgetting <code>zero_grad()</code></div>
+        <div class="block-body small">
+          <div class="xline">Calling <code>loss.backward()</code> every iteration without resetting.</div>
+          <div class="cline">Call <code>optimizer.zero_grad()</code> once per iteration, before <code>backward()</code>. Otherwise each step uses the <b>sum of all gradients so far</b>: an ever-growing step in a stale direction.</div>
+          <p class="tiny muted" style="margin:6px 0 0">Accumulating on purpose over a few batches is a real technique, for a large batch that doesn't fit in memory (Chapter 3).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Walk the loop line by line against the flow above. The heartbeat callback: model(X) = predict ŷ, loss_fn = compare with ℓ, backward + step = update θ.</aside>
+</section>
+
+<section class="slide">
+  <h2>Evaluation is a different mode</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.15fr 1fr;align-items:start">
+      <div>
+<pre class="code"><span class="k">def</span> <span class="f">evaluate</span>(model, loader, loss_fn):
+    model.<span class="f">eval</span>()                   <span class="c"># PITFALL</span>
+    total, correct, n = <span class="n">0.0</span>, <span class="n">0</span>, <span class="n">0</span>
+    <span class="k">with</span> torch.<span class="f">no_grad</span>():          <span class="c"># no graph needed</span>
+        <span class="k">for</span> X, y <span class="k">in</span> loader:
+            logits = <span class="f">model</span>(X)      <span class="c"># (B, 10)</span>
+            total += <span class="f">loss_fn</span>(logits, y).<span class="f">item</span>() * <span class="f">len</span>(y)
+            correct += (logits.<span class="f">argmax</span>(<span class="n">1</span>) == y).<span class="f">sum</span>().<span class="f">item</span>()
+            n += <span class="f">len</span>(y)
+    <span class="k">return</span> total / n, correct / n</pre>
+        <div class="code-cap">code/ch02/ch02_train_mlp.py (trimmed)</div>
+      </div>
+      <div>
+        <div class="card"><h3><code>model.eval()</code></h3><p>Switches layers that behave differently in training: dropout off, batch norm uses running statistics. Our MLP has neither yet; Chapter 3's networks do. Make it a habit.</p></div>
+        <div class="card mt fragment"><h3><code>torch.no_grad()</code></h3><p>Autograd records no graph: saves memory and time, because we won't call <code>backward()</code>.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The result: about 30 seconds on a laptop CPU</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.15fr 1fr;gap:28px">
+<pre class="code" style="font-size:14px">initial val loss <span class="n">2.307</span>  (ln 10 = 2.303)
+epoch  1 | train loss 0.673 | val loss 0.446 | val acc 83.7%
+epoch  5 | train loss 0.330 | val loss 0.373 | val acc 86.3%
+epoch 10 | train loss 0.262 | val loss 0.309 | val acc 88.5%
+test loss 0.339 | test acc <span class="n">87.9%</span></pre>
+      <figure class="fig"><img src="assets/fig/ch02/ch02-curves.svg" style="width:520px" alt="Training and validation loss, and validation accuracy over 10 epochs"></figure>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">The initial loss is the sanity check from the Loss Design slide: close to \(\ln10\)</li>
+      <li class="fragment">Training loss falls every epoch; validation loss falls too, but noisily, and ends slightly above training</li>
+      <li class="fragment">Test accuracy, measured <b>once</b>: 87.9%, close to validation, as an honest workflow should give</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. Training loss is averaged over each epoch while the weights change, so it lags a little.</aside>
+</section>
+
+<section class="slide">
+  <h2>Using the trained model</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.1fr 1fr;align-items:start">
+      <div>
+<pre class="code">x, y = test_set[<span class="n">0</span>]                 <span class="c"># x: (1, 28, 28)</span>
+model.<span class="f">eval</span>()
+<span class="k">with</span> torch.<span class="f">no_grad</span>():
+    logits = <span class="f">model</span>(x.<span class="f">unsqueeze</span>(<span class="n">0</span>))   <span class="c"># (1, 1, 28, 28)</span>
+    p = torch.<span class="f">softmax</span>(logits, dim=<span class="n">1</span>) <span class="c"># only to report</span>
+<span class="c"># predicted "Ankle boot" (p = 0.975), actual "Ankle boot"</span></pre>
+        <div class="code-cap">code/ch02/ch02_train_mlp.py (trimmed)</div>
+        <p class="small mt">Keep a model: <code>torch.save(model.state_dict(), path)</code>. Load: build the model, then <code>model.load_state_dict(torch.load(path, weights_only=True))</code>. <code>weights_only=True</code> refuses to run code hidden in someone else's file.</p>
+      </div>
+      <div class="block alert">
+        <div class="block-title">Pitfall: no batch dimension</div>
+        <div class="block-body small">
+          <div class="xline"><code>model(x)</code> with <code>x</code> of shape (1, 28, 28).</div>
+          <div class="cline"><code>model(x.unsqueeze(0))</code>: a batch of one, (1, 1, 28, 28).</div>
+          <p class="fragment" style="margin:8px 0 0">The wrong version even <b>runs</b> here: <code>Flatten</code> keeps the first axis as the batch and the channel axis has size 1. A colour image (3, 32, 32) would be silently read as three "images". Always check <code>x.shape</code>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. High-level wrappers such as PyTorch Lightning organise this same loop into a class; the loop inside is unchanged.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: learning features instead of engineering them</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1.1fr;align-items:start">
+      <div>
+        <p class="small" style="margin-top:0"><b>Problem.</b> At a particle collider, physicists separated rare signal events from background with hand-derived <b>high-level features</b> (invariant masses) fed to shallow classifiers: Chapter 1's hand-made-features limit.</p>
+        <p class="small fragment"><b>Model</b> (Baldi et al., 2014). 11 million simulated Higgs events. A deep network (5 layers × 300 tanh units) vs a shallow network and boosted trees, given low-level measurements, high-level features, or both.</p>
+      </div>
+      <div class="fragment">
+        <table class="dt compare">
+          <caption>Area under the ROC curve (higher is better)</caption>
+          <tr><th></th><th>low-level only</th><th>high-level only</th><th>both</th></tr>
+          <tr><td class="rowhead">boosted trees</td><td>0.73</td><td>0.78</td><td>0.81</td></tr>
+          <tr><td class="rowhead">shallow network</td><td>0.733</td><td>0.777</td><td>0.816</td></tr>
+          <tr><td class="rowhead">deep network</td><td class="pk">0.880</td><td>0.800</td><td class="pk">0.885</td></tr>
+        </table>
+      </div>
+    </div>
+    <p class="lead center mt fragment">Given only raw measurements, the deep network beat every shallow model <em>with</em> the experts' features.</p>
+    <p class="small muted center fragment">Caveats: simulated data, and on small or medium tables the advantage often goes the other way. Deep networks win with lots of data and features that are hard to write down.</p>
+  </div>
+  <aside class="notes">~2 min. Book-only section. In discovery significance: 5.0σ vs 3.7σ for the best shallow network.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~10 min) -->
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:20px">
+      <li class="fragment"><span>A layer is \(\vh=\varphi(\mW\vh_{\text{prev}}+\vb)\) with \(\mW\) of shape (out × in); an MLP stacks layers, and the hidden layers learn features</span></li>
+      <li class="fragment"><span>The nonlinearity is essential; ReLU is the default in hidden layers. Only the sigmoid lives in [0, 1]</span></li>
+      <li class="fragment"><span>The loss is one number: summed over outputs, averaged over examples. Its data term is a noise model (CE, MSE, Huber)</span></li>
+      <li class="fragment"><span>Gradient descent steps against the gradient; mini-batches give cheap, unbiased, noisy estimates. One batch = one iteration; one pass = one epoch</span></li>
+      <li class="fragment"><span>Backprop is the chain rule from the loss backwards, reusing cached values; gradients add where a value is used twice; it costs about two forward passes</span></li>
+      <li class="fragment"><span>For softmax + cross-entropy, \(\nabla_{\vz}L=\vp-\vy\). Output logits; let the loss apply the softmax</span></li>
+      <li class="fragment"><span>In PyTorch: <code>zero_grad</code>, <code>backward</code>, <code>step</code> in the loop; <code>eval()</code> and <code>no_grad()</code> to evaluate; validate on a split, test once</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:15.5px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Forget <code>optimizer.zero_grad()</code></td><td>Reset once per iteration, before <code>backward()</code></td><td>Loss explodes or oscillates; print <code>p.grad.norm()</code></td></tr>
+      <tr><td>Softmax, then <code>nn.CrossEntropyLoss</code></td><td>Feed raw logits</td><td>Loss stalls well above 0 on a batch it could memorise</td></tr>
+      <tr><td>Evaluate without <code>eval()</code> and <code>no_grad()</code></td><td>Use both for every validation, test or prediction pass</td><td>Two evaluations disagree, or memory runs out</td></tr>
+      <tr><td>Train without <code>shuffle=True</code></td><td>Shuffle the training loader every epoch</td><td>A saw-tooth loss repeating every epoch</td></tr>
+      <tr><td>Mix shapes \((N,1)\) and \((N,)\) in <code>MSELoss</code></td><td>Make prediction and target the same shape</td><td><code>assert pred.shape == target.shape</code></td></tr>
+      <tr><td>Call the model on one example without a batch axis</td><td><code>model(x.unsqueeze(0))</code></td><td>Output should be \((1,K)\)</td></tr>
+      <tr><td>Model on the GPU, data on the CPU</td><td><code>model.to(device)</code>; <code>X.to(device)</code> every batch</td><td>"Expected all tensors to be on the same device"</td></tr>
+      <tr><td>Guess the learning rate, never look at the curve</td><td>Plot the loss; try rates 3–10× apart</td><td>Grows or <code>nan</code>: too large; barely moves: too small</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class. (N,1) − (N,) broadcasts to an (N,N) matrix: a wrong loss with no error.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>\(\vx\to\) class or number, human labels, as in Chapter 1. FashionMNIST: 784 pixels → 10 classes.</div>
+      <div><h4>Model</h4>MLP: \(\vh^{(l)}=\varphi(\mW^{(l)}\vh^{(l-1)}+\vb^{(l)})\), ReLU hidden layers, logits out. No built-in assumption about images; features are learned.</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{cross-entropy on the softmax of the logits}}\) (gradient \(\vp-\vy\)); \(\dataterm{\text{MSE or Huber}}\) for regression. Regularisers come in Chapter 3.</div>
+      <div><h4>Evaluation</h4>accuracy and loss curves on a 6,000-image validation split; test set once (87.9%).</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Notice the model box says "no built-in assumption about images": Chapter 4 changes exactly that.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist" style="gap:9px">
+      <li><div><span class="pill blue">derive</span> Backpropagate by hand through the forward-pass example: \(\vx=(1,2)\), \(\mW^{(1)}=\left(\begin{smallmatrix}0.5&amp;-0.5\\0.25&amp;0.5\end{smallmatrix}\right)\), \(\vb^{(1)}=\vzero\), ReLU hidden units, \(z=\vw^{(2)\top}\vh+b^{(2)}\) with \(\vw^{(2)}=(1.0,0.8)\), \(b^{(2)}=-0.5\), sigmoid output, BCE with \(y=1\). Compute the loss and the gradient w.r.t. all nine parameters. Why does the first row of \(\mW^{(1)}\) get no gradient? Take one step with \(\lr=0.5\) and recompute the loss.</div></li>
+      <li><div><span class="pill green">compute</span> A 784-128-64-10 MLP receives a batch of 32 images. Give the shape of every weight matrix, bias and layer output, and the total number of parameters.</div></li>
+      <li><div><span class="pill blue">derive</span> Show that \(\sigma'=\sigma(1-\sigma)\), \(\tanh'=1-\tanh^2\) and \(\tanh(z)=2\sigma(2z)-1\). What are the largest values of \(\sigma'\) and \(\tanh'\), and what does that mean for a deep stack of such layers?</div></li>
+      <li><div><span class="pill green">compute</span> 50,000 examples, batch size 128, 10 epochs. Iterations per epoch, size of the last batch, total updates? How many updates per epoch with \(B=1\)?</div></li>
+      <li><div><span class="pill blue">derive</span> Sigmoid output, \(y=1\). Derive \(\frac{\dd}{\dd z}\) of the squared error \((p-y)^2\) and of the BCE, and evaluate both at \(z=-3\). Which loss learns faster from this mistake, and why?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: z⁽¹⁾ = (−0.5, 1.25), h = (0, 1.25), z = 0.5, p ≈ 0.622, L ≈ 0.474. δ = p − y ≈ −0.378; ∂L/∂w⁽²⁾ = (0, −0.472), ∂L/∂b⁽²⁾ = −0.378; ∂L/∂h = (−0.378, −0.302); δ⁽¹⁾ = (0, −0.302); ∂L/∂W⁽¹⁾ = [[0, 0], [−0.302, −0.604]], ∂L/∂b⁽¹⁾ = (0, −0.302). Unit 1's input is negative, ReLU slope 0, so its weights get 0 (a dead unit if this held for every example). Step η = 0.5: W⁽¹⁾ row 2 = (0.401, 0.802), b⁽¹⁾ = (0, 0.151), w⁽²⁾ = (1.0, 1.036), b⁽²⁾ = −0.311; h = (0, 2.156), z ≈ 1.922, p ≈ 0.872, loss 0.474 → 0.136. E2: weights (128,784), (64,128), (10,64); biases 128, 64, 10; outputs (32,128), (32,64), (32,10); 100,480 + 8,256 + 650 = 109,386. E3: σ′ = e⁻ᶻ/(1+e⁻ᶻ)² = σ(1−σ); tanh = u/v with u′ = v, v′ = u gives 1 − tanh²; max σ′ = 0.25, max tanh′ = 1, both vanish for large |z|: through L sigmoid layers the gradient shrinks by at least 0.25ᴸ. E4: 391 iterations (390 full + last batch of 80); 3,910 updates; B = 1: 50,000 per epoch. E5: d/dz (p−y)² = 2(p−y)p(1−p); BCE gives p − y. At z = −3, p ≈ 0.0474: squared error ≈ −0.086, BCE ≈ −0.953, about 11× larger; the log cancels the sigmoid's small slope.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist" style="gap:8px;counter-reset:ex 5">
+      <li><div><span class="pill pink">design a loss</span> A network predicts delivery times in minutes; about 2% of the logged times are wrong by hours. Which data term would you choose, in the template? Prior or fix? What happens as \(\delta\to0\) and \(\delta\to\infty\)? Which metric would you report, and how would you split the data?</div></li>
+      <li><div><span class="pill yellow">concept</span> Verify the XOR network on all four inputs. Then prove that no single neuron \(\mathbb 1[w_1x_1+w_2x_2+b&gt;0]\) computes XOR.</div></li>
+      <li><div><span class="pill yellow">concept</span> Find four bugs, and say what each does to training or evaluation:
+<pre class="code" style="font-size:13.5px;margin-top:6px;padding:8px 14px">model = nn.<span class="f">Sequential</span>(nn.<span class="f">Flatten</span>(), nn.<span class="f">Linear</span>(<span class="n">784</span>, <span class="n">10</span>), nn.<span class="f">Softmax</span>(dim=<span class="n">1</span>))
+optimizer = torch.optim.<span class="f">SGD</span>(model.<span class="f">parameters</span>(), lr=<span class="n">0.1</span>)
+loader = <span class="f">DataLoader</span>(train_set, batch_size=<span class="n">64</span>)
+<span class="k">for</span> X, y <span class="k">in</span> loader:
+    loss = nn.<span class="f">CrossEntropyLoss</span>()(<span class="f">model</span>(X), y); loss.<span class="f">backward</span>(); optimizer.<span class="f">step</span>()
+pred = <span class="f">model</span>(test_set[<span class="n">0</span>][<span class="n">0</span>]).<span class="f">argmax</span>()</pre></div></li>
+      <li><div><span class="pill green">compute</span> <span class="pill">optional</span> For 784-512-512-10, count the multiply–adds of one forward pass per image, estimate one training step on a batch of 64, and compare with central finite differences.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E6: Huber data term with δ of a few minutes, a fix (move 1, heavier-tailed noise). δ → ∞: MSE, the corrupted times dominate; δ → 0: MAE-like, robust but slow and noisy near the optimum. Report MAE in minutes on validation; split by time. Or drop detectable corrupted rows from training. E7: h = (0,0), (1,0), (1,0), (2,1) → 0, 1, 1, 0. One neuron needs b ≤ 0, w₂+b &gt; 0, w₁+b &gt; 0, w₁+w₂+b ≤ 0; adding the middle two gives w₁+w₂+b &gt; −b ≥ 0, a contradiction. E8: (1) Softmax before CrossEntropyLoss, (2) no shuffle=True, (3) no zero_grad(), (4) prediction without a batch axis (unsqueeze(0)), and without eval()/no_grad(). E9: 668,672 multiply–adds per image; one step ≈ 3·668,672·64 ≈ 1.28×10⁸; finite differences ≈ 2·669,706·668,672·64 ≈ 5.7×10¹³, about 450,000× more.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="sliders"></i></div><h3>Chapter 3: Training deep networks in practice</h3><p>Today we chose by feel: η = 0.1, plain SGD, default initial weights, 10 epochs, no regulariser. Change one and training can stall, diverge or overfit. Chapter 3: initialisation, normalisation, better optimisers, regularisation, and a debugging recipe.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 2 scripts from the course site (Code &amp; labs): <code>ch02_autograd.py</code> and <code>ch02_train_mlp.py</code>. Change the learning rate to 1.0 and 0.001 and look at the loss. Try exercises E1–E8.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

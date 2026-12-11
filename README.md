@@ -5,17 +5,21 @@ HTML slides with live demos that run in the browser. The site is hosted with Git
 ```
 index.html                  course homepage: about, chapter cards, code & labs, keys
 ch01-foundations.html       Chapter 1 slides
+ch02-neural-networks.html   Chapter 2 slides
+ch03-training-practice.html Chapter 3 slides
 chapter-template.html       copy this to start a new chapter
 assets/css/theme.css        the ONE shared theme (colours, layouts, components, demos)
 assets/js/slides.js         slide engine (navigation, steps, footer, dividers, timers)
 assets/js/math.js           KaTeX set-up + the book's notation macros (\vx, \vw, \mX, \T, \norm …)
-assets/js/demos.js          live demos: poly-fit, gd, threshold, softmax, l1l2
+assets/js/demos.js          live demos (the full list is at the top of the file)
 assets/js/icons.js          shared line icons:  <i data-icon="code"></i>
 assets/vendor/katex/        KaTeX 0.16.22 (MIT licence), stored here so slides work offline
 assets/fig/chNN/            figures exported as SVG from the book's figure scripts
 code/chNN/                  the book's runnable scripts for each chapter
 pdf/                        ready-made PDFs for students
 tools/export_ch01_figs.py   re-exports the Chapter 1 book figures as SVG
+tools/export_ch02_figs.py   re-exports the Chapter 2 book figures as SVG
+tools/export_ch03_figs.py   re-exports the Chapter 3 book figures as SVG
 make-pdf.sh                 rebuilds the PDFs with headless Chrome
 ```
 

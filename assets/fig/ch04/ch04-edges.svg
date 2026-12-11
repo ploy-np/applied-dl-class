@@ -1,0 +1,690 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="322.190555pt" height="117.000555pt" viewBox="0 0 322.190555 117.000555" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-11T04:06:58.800268</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 117.000555 
+L 322.190555 117.000555 
+L 322.190555 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 1.44 115.560555 
+L 101.550555 115.560555 
+L 101.550555 15.45 
+L 1.44 15.45 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#pbb4a62b96b)">
+    <image xlink:href="data:image/png;base64,
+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" id="image02ddeeb583" transform="scale(1 -1) translate(0 -100.32)" x="1.44" y="-15.240555" width="100.32" height="100.32"/>
+   </g>
+   <g id="matplotlib.axis_1"/>
+   <g id="matplotlib.axis_2"/>
+   <g id="text_1">
+    <!-- input (28×28) -->
+    <g style="fill: #202124" transform="translate(28.245278 9.45) scale(0.075 -0.075)">
+     <defs>
+      <path id="Sarabun-Bold-11b" d="M 870 3571 
+Q 634 3571 493 3702 
+Q 352 3834 352 4051 
+Q 352 4269 493 4400 
+Q 634 4531 870 4531 
+Q 1107 4531 1251 4400 
+Q 1395 4269 1395 4051 
+Q 1395 3834 1254 3702 
+Q 1114 3571 870 3571 
+z
+M 467 3200 
+L 1280 3200 
+L 1280 0 
+L 467 0 
+L 467 3200 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-13a" d="M 301 2355 
+Q 301 2938 275 3200 
+L 1043 3200 
+Q 1075 2931 1075 2643 
+L 1094 2643 
+Q 1210 2925 1501 3094 
+Q 1792 3264 2150 3264 
+Q 2701 3264 2982 2893 
+Q 3264 2522 3264 1798 
+L 3264 0 
+L 2451 0 
+L 2451 1805 
+Q 2451 2221 2316 2413 
+Q 2182 2605 1888 2605 
+Q 1549 2605 1334 2365 
+Q 1120 2125 1120 1747 
+L 1120 0 
+L 301 0 
+L 301 2355 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-15e" d="M 339 2349 
+Q 339 2867 314 3200 
+L 1082 3200 
+Q 1101 3008 1101 2778 
+L 1114 2778 
+Q 1274 3008 1530 3136 
+Q 1786 3264 2099 3264 
+Q 2707 3264 3059 2816 
+Q 3411 2368 3411 1594 
+Q 3411 819 3056 377 
+Q 2701 -64 2074 -64 
+Q 1766 -64 1529 38 
+Q 1293 141 1178 326 
+L 1158 326 
+L 1158 -1549 
+L 339 -1549 
+L 339 2349 
+z
+M 1894 544 
+Q 2234 544 2413 822 
+Q 2592 1101 2592 1619 
+Q 2592 2637 1907 2637 
+Q 1574 2637 1366 2441 
+Q 1158 2246 1158 1926 
+L 1158 1267 
+Q 1158 960 1369 752 
+Q 1581 544 1894 544 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-179" d="M 1427 -64 
+Q 877 -64 592 307 
+Q 307 678 307 1395 
+L 307 3200 
+L 1126 3200 
+L 1126 1389 
+Q 1126 979 1260 787 
+Q 1395 595 1677 595 
+Q 2016 595 2233 854 
+Q 2451 1114 2451 1498 
+L 2451 3200 
+L 3270 3200 
+L 3270 813 
+Q 3270 486 3322 0 
+L 2547 0 
+Q 2496 288 2490 563 
+L 2477 563 
+Q 2362 275 2077 105 
+Q 1792 -64 1427 -64 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-171" d="M 1702 -64 
+Q 1210 -64 934 205 
+Q 659 474 659 960 
+L 659 2592 
+L 77 2592 
+L 77 3200 
+L 659 3200 
+L 659 4026 
+L 1453 4256 
+L 1478 4256 
+L 1478 3200 
+L 2406 3200 
+L 2406 2592 
+L 1478 2592 
+L 1478 1082 
+Q 1478 806 1606 678 
+Q 1734 550 1997 550 
+Q 2246 550 2464 627 
+L 2502 70 
+Q 2214 -64 1702 -64 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-3" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-234" d="M 1280 -390 
+Q 774 38 515 700 
+Q 256 1363 256 2202 
+Q 256 3046 515 3705 
+Q 774 4365 1280 4800 
+L 2118 4800 
+Q 1670 4422 1414 3724 
+Q 1158 3027 1158 2202 
+Q 1158 1376 1417 681 
+Q 1677 -13 2118 -390 
+L 1280 -390 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-1f3" d="M 358 666 
+Q 787 966 1228 1385 
+Q 1670 1805 1984 2291 
+Q 2298 2778 2298 3219 
+Q 2298 3494 2144 3654 
+Q 1990 3814 1722 3814 
+Q 1427 3814 1161 3657 
+Q 896 3501 730 3238 
+L 237 3750 
+Q 461 4128 854 4336 
+Q 1248 4544 1728 4544 
+Q 2426 4544 2826 4201 
+Q 3226 3859 3226 3251 
+Q 3226 2688 2784 2041 
+Q 2342 1395 1581 685 
+L 3379 685 
+L 3379 0 
+L 358 0 
+L 358 666 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-1f9" d="M 1811 -64 
+Q 1325 -64 963 102 
+Q 602 269 403 569 
+Q 205 870 205 1274 
+Q 205 1632 403 1936 
+Q 602 2240 934 2374 
+Q 678 2477 515 2755 
+Q 352 3034 352 3328 
+Q 352 3693 534 3968 
+Q 717 4243 1046 4393 
+Q 1376 4544 1811 4544 
+Q 2246 4544 2576 4393 
+Q 2906 4243 3085 3968 
+Q 3264 3693 3264 3328 
+Q 3264 3034 3101 2755 
+Q 2938 2477 2688 2374 
+Q 3021 2240 3216 1936 
+Q 3411 1632 3411 1274 
+Q 3411 877 3212 573 
+Q 3014 269 2652 102 
+Q 2291 -64 1811 -64 
+z
+M 1811 2694 
+Q 2054 2694 2204 2848 
+Q 2355 3002 2355 3251 
+Q 2355 3507 2204 3660 
+Q 2054 3814 1811 3814 
+Q 1562 3814 1411 3660 
+Q 1261 3507 1261 3251 
+Q 1261 3002 1411 2848 
+Q 1562 2694 1811 2694 
+z
+M 1811 666 
+Q 2125 666 2310 858 
+Q 2496 1050 2496 1370 
+Q 2496 1683 2310 1872 
+Q 2125 2061 1811 2061 
+Q 1498 2061 1309 1875 
+Q 1120 1690 1120 1370 
+Q 1120 1050 1309 858 
+Q 1498 666 1811 666 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-26e" d="M 1965 1184 
+L 858 13 
+L 346 474 
+L 1478 1683 
+L 346 2880 
+L 851 3347 
+L 1965 2182 
+L 3085 3347 
+L 3603 2880 
+L 2464 1683 
+L 3603 474 
+L 3085 13 
+L 1965 1184 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-235" d="M 147 -390 
+Q 589 -13 848 681 
+Q 1107 1376 1107 2202 
+Q 1107 3027 851 3724 
+Q 595 4422 147 4800 
+L 986 4800 
+Q 1491 4365 1750 3705 
+Q 2010 3046 2010 2202 
+Q 2010 1363 1750 700 
+Q 1491 38 986 -390 
+L 147 -390 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Sarabun-Bold-11b"/>
+     <use xlink:href="#Sarabun-Bold-13a" transform="translate(27.296875 0)"/>
+     <use xlink:href="#Sarabun-Bold-15e" transform="translate(83.59375 0)"/>
+     <use xlink:href="#Sarabun-Bold-179" transform="translate(140.09375 0)"/>
+     <use xlink:href="#Sarabun-Bold-171" transform="translate(196.1875 0)"/>
+     <use xlink:href="#Sarabun-Bold-3" transform="translate(238.1875 0)"/>
+     <use xlink:href="#Sarabun-Bold-234" transform="translate(261.484375 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f3" transform="translate(296.890625 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f9" transform="translate(353.390625 0)"/>
+     <use xlink:href="#Sarabun-Bold-26e" transform="translate(409.890625 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f3" transform="translate(471.59375 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f9" transform="translate(528.09375 0)"/>
+     <use xlink:href="#Sarabun-Bold-235" transform="translate(584.59375 0)"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_3">
+    <path d="M 111.04 115.560555 
+L 211.150555 115.560555 
+L 211.150555 15.45 
+L 111.04 15.45 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#pd8cd9c3983)">
+    <image xlink:href="data:image/png;base64,
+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" id="image7111511e21" transform="scale(1 -1) translate(0 -100.32)" x="110.88" y="-15.240555" width="100.32" height="100.32"/>
+   </g>
+   <g id="matplotlib.axis_3"/>
+   <g id="matplotlib.axis_4"/>
+   <g id="text_2">
+    <!-- vertical edges (26×26) -->
+    <g style="fill: #202124" transform="translate(122.953676 9.45) scale(0.075 -0.075)">
+     <defs>
+      <path id="Sarabun-Bold-191" d="M 3296 3200 
+L 2042 0 
+L 1338 0 
+L 83 3200 
+L 928 3200 
+L 1690 998 
+L 2451 3200 
+L 3296 3200 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-fb" d="M 3270 1299 
+L 1043 1299 
+Q 1146 621 1830 621 
+Q 2112 621 2320 717 
+Q 2528 813 2726 1037 
+L 3168 614 
+Q 2982 307 2608 121 
+Q 2234 -64 1786 -64 
+Q 1037 -64 621 374 
+Q 205 813 205 1587 
+Q 205 2368 624 2816 
+Q 1043 3264 1779 3264 
+Q 2483 3264 2876 2822 
+Q 3270 2381 3270 1594 
+L 3270 1299 
+z
+M 2470 1894 
+Q 2470 2221 2281 2409 
+Q 2093 2598 1760 2598 
+Q 1459 2598 1273 2403 
+Q 1088 2208 1037 1856 
+L 2470 1856 
+L 2470 1894 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-161" d="M 346 2419 
+Q 346 2963 326 3200 
+L 1101 3200 
+Q 1126 2950 1126 2637 
+L 1126 2573 
+L 1152 2573 
+Q 1274 2886 1581 3075 
+Q 1888 3264 2285 3264 
+Q 2362 3264 2477 3245 
+L 2477 2598 
+Q 2451 2611 2323 2611 
+Q 2016 2611 1750 2444 
+Q 1485 2278 1325 2000 
+Q 1165 1722 1165 1402 
+L 1165 0 
+L 346 0 
+L 346 2419 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-ef" d="M 1766 -64 
+Q 1024 -64 598 381 
+Q 173 826 173 1600 
+Q 173 2381 598 2822 
+Q 1024 3264 1766 3264 
+Q 2214 3264 2547 3097 
+Q 2880 2931 3059 2624 
+L 2566 2195 
+Q 2445 2406 2243 2521 
+Q 2042 2637 1805 2637 
+Q 1421 2637 1203 2361 
+Q 986 2086 986 1600 
+Q 986 1114 1203 838 
+Q 1421 563 1805 563 
+Q 2042 563 2240 681 
+Q 2438 800 2566 1005 
+L 3059 576 
+Q 2880 269 2547 102 
+Q 2214 -64 1766 -64 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-d3" d="M 1286 -64 
+Q 973 -64 723 67 
+Q 474 198 333 432 
+Q 192 666 192 954 
+Q 192 1446 582 1708 
+Q 973 1971 1696 1971 
+L 2195 1971 
+L 2195 2106 
+Q 2195 2362 2044 2499 
+Q 1894 2637 1619 2637 
+Q 1331 2637 1068 2534 
+Q 806 2432 640 2253 
+L 282 2726 
+Q 544 2976 902 3120 
+Q 1261 3264 1645 3264 
+Q 2285 3264 2649 2963 
+Q 3014 2662 3014 2131 
+L 3014 672 
+Q 3014 525 3036 326 
+Q 3059 128 3091 0 
+L 2368 0 
+Q 2330 83 2310 163 
+Q 2291 243 2278 384 
+L 2266 384 
+Q 1901 -64 1286 -64 
+z
+M 1485 550 
+Q 1792 550 1993 707 
+Q 2195 864 2195 1107 
+L 2195 1427 
+L 1670 1427 
+Q 1344 1427 1168 1305 
+Q 992 1184 992 954 
+Q 992 762 1123 656 
+Q 1254 550 1485 550 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-12f" d="M 1203 -64 
+Q 794 -64 579 157 
+Q 365 378 365 794 
+L 365 4749 
+L 1178 4749 
+L 1178 781 
+Q 1178 640 1251 573 
+Q 1325 506 1472 506 
+Q 1619 506 1837 589 
+L 1958 154 
+Q 1670 -64 1203 -64 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-f5" d="M 1523 -64 
+Q 896 -64 534 393 
+Q 173 851 173 1651 
+Q 173 2138 339 2502 
+Q 506 2867 816 3065 
+Q 1126 3264 1542 3264 
+Q 1824 3264 2038 3168 
+Q 2253 3072 2413 2874 
+L 2426 2874 
+L 2426 4749 
+L 3238 4749 
+L 3238 851 
+Q 3238 186 3258 0 
+L 2490 0 
+Q 2483 109 2483 422 
+L 2470 422 
+Q 2323 205 2064 70 
+Q 1805 -64 1523 -64 
+z
+M 1683 563 
+Q 2022 563 2224 758 
+Q 2426 954 2426 1274 
+L 2426 1933 
+Q 2426 2246 2214 2451 
+Q 2003 2656 1683 2656 
+Q 1344 2656 1165 2393 
+Q 986 2131 986 1638 
+Q 986 1120 1165 841 
+Q 1344 563 1683 563 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-10f" d="M 3238 3200 
+L 3238 128 
+Q 3238 -685 2835 -1097 
+Q 2432 -1510 1638 -1510 
+Q 1267 -1510 937 -1420 
+Q 608 -1331 352 -1165 
+L 627 -608 
+Q 858 -723 1114 -790 
+Q 1370 -858 1600 -858 
+Q 2035 -858 2246 -586 
+Q 2458 -314 2458 237 
+L 2458 339 
+Q 2330 166 2106 73 
+Q 1882 -19 1574 -19 
+Q 909 -19 541 416 
+Q 173 851 173 1645 
+Q 173 2413 525 2838 
+Q 877 3264 1517 3264 
+Q 2182 3264 2483 2797 
+L 2496 2797 
+L 2560 3200 
+L 3238 3200 
+z
+M 2426 1798 
+Q 2426 2214 2246 2435 
+Q 2067 2656 1728 2656 
+Q 1370 2656 1178 2390 
+Q 986 2125 986 1626 
+Q 986 1126 1174 870 
+Q 1363 614 1728 614 
+Q 2067 614 2246 816 
+Q 2426 1018 2426 1389 
+L 2426 1798 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-168" d="M 1350 -64 
+Q 934 -64 617 102 
+Q 301 269 173 544 
+L 678 896 
+Q 794 736 973 640 
+Q 1152 544 1338 544 
+Q 1555 544 1696 656 
+Q 1837 768 1837 934 
+Q 1837 1069 1734 1149 
+Q 1632 1229 1299 1357 
+Q 717 1581 480 1811 
+Q 243 2042 243 2381 
+Q 243 2778 566 3021 
+Q 890 3264 1427 3264 
+Q 1786 3264 2074 3126 
+Q 2362 2989 2541 2733 
+L 2067 2381 
+Q 1843 2656 1459 2656 
+Q 1267 2656 1161 2589 
+Q 1056 2522 1056 2394 
+Q 1056 2304 1101 2246 
+Q 1146 2189 1274 2125 
+Q 1402 2061 1683 1952 
+Q 2061 1805 2269 1667 
+Q 2477 1530 2563 1366 
+Q 2650 1203 2650 973 
+Q 2650 666 2486 432 
+Q 2323 198 2028 67 
+Q 1734 -64 1350 -64 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-1f7" d="M 1843 -64 
+Q 1363 -64 998 150 
+Q 634 365 435 758 
+Q 237 1152 237 1664 
+Q 237 2394 605 3040 
+Q 973 3686 1603 4099 
+Q 2234 4512 2995 4576 
+L 3085 3885 
+Q 2579 3802 2160 3542 
+Q 1741 3283 1504 2874 
+Q 1683 2963 1888 2963 
+Q 2586 2963 2986 2553 
+Q 3386 2144 3386 1446 
+Q 3386 998 3194 656 
+Q 3002 314 2653 125 
+Q 2304 -64 1843 -64 
+z
+M 1837 672 
+Q 2131 672 2307 886 
+Q 2483 1101 2483 1453 
+Q 2483 1805 2307 2016 
+Q 2131 2227 1837 2227 
+Q 1542 2227 1363 2016 
+Q 1184 1805 1184 1453 
+Q 1184 1094 1363 883 
+Q 1542 672 1837 672 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Sarabun-Bold-191"/>
+     <use xlink:href="#Sarabun-Bold-fb" transform="translate(50.796875 0)"/>
+     <use xlink:href="#Sarabun-Bold-161" transform="translate(105 0)"/>
+     <use xlink:href="#Sarabun-Bold-171" transform="translate(144.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-11b" transform="translate(186.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-ef" transform="translate(214 0)"/>
+     <use xlink:href="#Sarabun-Bold-d3" transform="translate(263.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-12f" transform="translate(316.109375 0)"/>
+     <use xlink:href="#Sarabun-Bold-3" transform="translate(346.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-fb" transform="translate(369.5 0)"/>
+     <use xlink:href="#Sarabun-Bold-f5" transform="translate(423.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-10f" transform="translate(479.5 0)"/>
+     <use xlink:href="#Sarabun-Bold-fb" transform="translate(535 0)"/>
+     <use xlink:href="#Sarabun-Bold-168" transform="translate(591.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-3" transform="translate(635.296875 0)"/>
+     <use xlink:href="#Sarabun-Bold-234" transform="translate(658.59375 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f3" transform="translate(694 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f7" transform="translate(750.5 0)"/>
+     <use xlink:href="#Sarabun-Bold-26e" transform="translate(807 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f3" transform="translate(868.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f7" transform="translate(925.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-235" transform="translate(981.703125 0)"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_4">
+    <path d="M 220.64 115.560555 
+L 320.750555 115.560555 
+L 320.750555 15.45 
+L 220.64 15.45 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#p086d51e9eb)">
+    <image xlink:href="data:image/png;base64,
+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" id="image6cd4cdbfdb" transform="scale(1 -1) translate(0 -100.32)" x="220.8" y="-15.240555" width="99.84" height="100.32"/>
+   </g>
+   <g id="matplotlib.axis_5"/>
+   <g id="matplotlib.axis_6"/>
+   <g id="text_3">
+    <!-- horizontal edges (26×26) -->
+    <g style="fill: #202124" transform="translate(227.971059 9.45) scale(0.075 -0.075)">
+     <defs>
+      <path id="Sarabun-Bold-116" d="M 307 4749 
+L 1126 4749 
+L 1126 2822 
+Q 1274 3027 1539 3145 
+Q 1805 3264 2118 3264 
+Q 2662 3264 2992 2905 
+Q 3322 2547 3322 1920 
+L 3322 0 
+L 2502 0 
+L 2502 1862 
+Q 2502 2234 2342 2445 
+Q 2182 2656 1901 2656 
+Q 1549 2656 1337 2409 
+Q 1126 2163 1126 1741 
+L 1126 0 
+L 307 0 
+L 307 4749 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-144" d="M 1850 -64 
+Q 1075 -64 640 377 
+Q 205 819 205 1600 
+Q 205 2381 640 2822 
+Q 1075 3264 1850 3264 
+Q 2624 3264 3062 2822 
+Q 3501 2381 3501 1600 
+Q 3501 819 3062 377 
+Q 2624 -64 1850 -64 
+z
+M 1850 544 
+Q 2240 544 2464 825 
+Q 2688 1107 2688 1600 
+Q 2688 2093 2464 2374 
+Q 2240 2656 1850 2656 
+Q 1459 2656 1238 2374 
+Q 1018 2093 1018 1600 
+Q 1018 1107 1238 825 
+Q 1459 544 1850 544 
+z
+" transform="scale(0.015625)"/>
+      <path id="Sarabun-Bold-1a1" d="M 134 435 
+L 1850 2586 
+L 224 2586 
+L 224 3200 
+L 2842 3200 
+L 2842 2803 
+L 1152 614 
+L 2912 614 
+L 2912 0 
+L 134 0 
+L 134 435 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Sarabun-Bold-116"/>
+     <use xlink:href="#Sarabun-Bold-144" transform="translate(56.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-161" transform="translate(114.609375 0)"/>
+     <use xlink:href="#Sarabun-Bold-11b" transform="translate(154.3125 0)"/>
+     <use xlink:href="#Sarabun-Bold-1a1" transform="translate(181.609375 0)"/>
+     <use xlink:href="#Sarabun-Bold-144" transform="translate(229.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-13a" transform="translate(287.109375 0)"/>
+     <use xlink:href="#Sarabun-Bold-171" transform="translate(343.40625 0)"/>
+     <use xlink:href="#Sarabun-Bold-d3" transform="translate(385.40625 0)"/>
+     <use xlink:href="#Sarabun-Bold-12f" transform="translate(438.3125 0)"/>
+     <use xlink:href="#Sarabun-Bold-3" transform="translate(468.40625 0)"/>
+     <use xlink:href="#Sarabun-Bold-fb" transform="translate(491.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-f5" transform="translate(545.90625 0)"/>
+     <use xlink:href="#Sarabun-Bold-10f" transform="translate(601.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-fb" transform="translate(657.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-168" transform="translate(713.40625 0)"/>
+     <use xlink:href="#Sarabun-Bold-3" transform="translate(757.5 0)"/>
+     <use xlink:href="#Sarabun-Bold-234" transform="translate(780.796875 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f3" transform="translate(816.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f7" transform="translate(872.703125 0)"/>
+     <use xlink:href="#Sarabun-Bold-26e" transform="translate(929.203125 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f3" transform="translate(990.90625 0)"/>
+     <use xlink:href="#Sarabun-Bold-1f7" transform="translate(1047.40625 0)"/>
+     <use xlink:href="#Sarabun-Bold-235" transform="translate(1103.90625 0)"/>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pbb4a62b96b">
+   <rect x="1.44" y="15.45" width="100.110555" height="100.110555"/>
+  </clipPath>
+  <clipPath id="pd8cd9c3983">
+   <rect x="111.04" y="15.45" width="100.110555" height="100.110555"/>
+  </clipPath>
+  <clipPath id="p086d51e9eb">
+   <rect x="220.64" y="15.45" width="100.110555" height="100.110555"/>
+  </clipPath>
+ </defs>
+</svg>

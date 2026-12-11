@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 3 · Training Deep Networks in Practice · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 3"
+      data-pdf="pdf/ch03-training-practice.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 3</div>
+    <h1>Training Deep Networks in Practice</h1>
+    <div class="subtitle">Optimization, normalization, regularization, and debugging</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 3 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 20 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 (initialisation, normalisation) 28 · Part 2 (optimisers, schedules) 28 · break 10 · Part 3 (regularisation) 22 · Part 4 (debugging) 22 · Part 5 (tuning) 15 · wrap-up and exercises 7. Six live demos: present from the browser, not the PDF. Book-only material (§3.6 batch size, gradient accumulation, mixed precision, seeds; the LSTM case study) gets one slide each near the end.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with a puzzle</h2>
+  <div class="content">
+    <p class="lead">Take the Chapter 2 MLP for FashionMNIST, make it <b>20 layers</b> deep, and train it for one epoch with plain SGD. Only the random starting weights change:</p>
+    <table class="dt compare" style="margin:14px auto 0;font-size:22px">
+      <tr><th>initial weights</th><th>validation accuracy after 1 epoch</th></tr>
+      <tr><td>\(w\sim\Normal(0,\,0.01^2)\)</td><td class="bad">9.5% <span class="small">(chance for 10 classes)</span></td></tr>
+      <tr><td>\(w\sim\Normal(0,\,0.1^2)\)</td><td class="bad">loss = <code>nan</code></td></tr>
+      <tr><td>He initialisation (today)</td><td class="good">79.8%</td></tr>
+    </table>
+    <div class="think mt-lg fragment">
+      <div class="label"><i data-icon="chat"></i> THINK · 1 MIN</div>
+      <p>Same data, same network, same optimiser. How can a <em>tiny</em> change in the starting weights decide between chance, <code>nan</code> and 80%?</p>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Collect guesses ("too small to learn", "numbers blow up"). Both are right, and Part 1 makes them precise. Today's big question: we can write a training loop; why does it so often fail on a deeper network, and how do we find out what went wrong?</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>derive <b>Xavier and He initialisation</b> from variance preservation</span></li>
+      <li><span>explain what <b>BatchNorm</b> and <b>LayerNorm</b> compute, in training and in evaluation mode</span></li>
+      <li><span>write <b>momentum</b> as a moving average, and explain <b>Adam, AdamW</b> and a <b>warmup + cosine</b> schedule</span></li>
+      <li><span>regularise with <b>weight decay, dropout, label smoothing</b> and <b>early stopping</b></span></li>
+      <li><span><b>debug</b> a run: initial loss, overfit one batch, read learning curves, find the source of a <code>nan</code></span></li>
+      <li><span><b>tune</b> with random search on a log scale, using the validation set only</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min. We tick these off at the end.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Every serious training run uses today's tools</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="chat"></i></div><h3>BERT's recipe</h3><p>Adam, learning rate 10⁻⁴, weight decay 0.01, warmup over 10,000 steps, then linear decay. Today in one line.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="translate"></i></div><h3>WangchanBERTa (Thai)</h3><p>Pre-trained on 78.5 GB of Thai text with the same ingredients: Adam, 24,000 warmup steps, weight decay 0.01, 16-bit mixed precision.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="image"></i></div><h3>ImageNet in one hour</h3><p>ResNet-50 on 256 GPUs, by scaling the learning rate with the batch size and warming it up.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="gear"></i></div><h3>Google Vizier</h3><p>A black-box tuning service with automatic early stopping became Google's standard way to tune models.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="thermo"></i></div><h3>The cost of tuning</h3><p>One NLP model took 4789 training jobs over 172 days, almost all of them tuning runs.</p></div>
+      <div class="card red"><div class="icon-lg"><i data-icon="health"></i></div><h3>A warning: health ML</h3><p>Only about 20% of ML-for-health papers release code (38–48% in vision and NLP), so results are hard to reproduce.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The second card is Thai. The last card motivates seeds, logging and checkpoints (end of the lecture).</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, at depth 20 <span class="sub">Same picture as Chapter 1. Today is about making it beat reliably.</span></h2>
+  <div class="content">
+    <div class="cols wide-right">
+      <svg viewBox="0 0 600 500" width="430" aria-label="The ML Heartbeat: x maps to y; a model M with parameters theta predicts y-hat; the loss l compares y-hat with y">
+        <defs>
+          <marker id="hs-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hs-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hs-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6B8174"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hs-b)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hs-n)"/>
+        <text x="282" y="300" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;fill:#6B8174">M</text>
+        <line x1="215" y1="335" x2="262" y2="305" stroke="#6B8174" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hs-g)"/>
+        <line x1="305" y1="275" x2="350" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li class="fragment"><b>θ at step 0</b>: where do the weights start? → <span class="em">initialisation</span> (Part 1)</li>
+        <li class="fragment"><b>Inside M</b>: keep every layer's signal on scale → <span class="em">normalisation</span> (Part 1), <span class="em">dropout</span> (Part 3)</li>
+        <li class="fragment"><b>The update</b> θ ← θ − η·∇ℓ → <span class="em">optimisers and schedules</span> (Part 2)</li>
+        <li class="fragment"><b>ℓ and its priors</b> → <span class="em">weight decay, label smoothing, early stopping</span> (Part 3)</li>
+        <li class="fragment"><b>An irregular beat</b> → <span class="em">debugging</span> (Part 4); <b>choosing η, λ, p</b> → <span class="em">tuning</span> (Part 5)</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Call back to Ch 1 slide 9. Nothing in the heart changes today: we add the practical decisions around it. None of them is folklore: each has a reason we can write down.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">No new task today: this chapter changes how we train, not what</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>FashionMNIST classification: 784 pixels → 10 classes, human labels, as in Chapter 2</div>
+      <div><h4>Model</h4>the Chapter 2 MLP at half the width (784-256-256-10), now with an initialisation matched to ReLU, normalisation layers and dropout</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{cross-entropy}}\) (maybe with \(\regterm{\text{smoothed targets}}\)) \(+\ \lambda\cdot\regterm{\text{weight decay}}\), plus implicit regularisers: dropout, early stopping</div>
+      <div><h4>Evaluation</h4>training vs validation curves to diagnose and tune; the test set used once; several seeds</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~28 min) -->
+<section class="slide divider" data-title="Initialization and normalization">
+  <p class="tagline">The signal must survive the trip through every layer, at step 0 and at every step after.</p>
+  <aside class="notes">Part 1 · ~28 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The signal must survive the trip</h2>
+  <div class="content">
+    <p style="margin:0 0 8px">Every layer computes \(\vz^{(l)}=\mW^{(l)}\vh^{(l-1)}+\vb^{(l)}\), then \(\vh^{(l)}=\mathrm{ReLU}(\vz^{(l)})\). Push 1000 real images through 20 layers of width 256 and measure how much \(\vz^{(l)}\) varies from image to image:</p>
+    <figure class="fig"><img src="assets/fig/ch03/ch03-init-depth.svg" alt="Spread of the pre-activations per layer for five initialisations" style="width:1000px"><figcaption>Small weights kill the signal (10⁻¹⁹ by layer 20, so every image looks the same); large ones inflate it. Only He stays roughly flat.</figcaption></figure>
+  </div>
+  <aside class="notes">~2 min. The backward pass multiplies by the same weight matrices (transposed, Ch 2), so gradients shrink or grow the same way, and the early layers can't learn. That is the 9.5% and the nan of the puzzle.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: send a signal through 20 layers</h2>
+  <div class="content top">
+    <div class="demo" data-demo="init-depth" data-scheme="small"></div>
+  </div>
+  <aside class="notes">~3 min. (1) N(0, 0.01²): the spread falls about tenfold per layer; the histogram at layer 20 is a spike (range 10⁻¹⁹). (2) N(0, 0.1²): grows. (3) PyTorch default: falls ×0.41 per layer, 7+ orders over 20 layers. (4) Xavier: falls slowly with ReLU. (5) He: flat. Then switch the activation to tanh: now Xavier is the flat one. Ask: why does the constant depend on the activation? That is the next two slides. Width 128 here (the book's 256 would be slower in the browser); the per-layer factors are the same.</aside>
+</section>
+
+<section class="slide">
+  <h2>Variance of one unit, one step at a time <span class="sub">\(z=\sum_{i=1}^{n}w_ix_i\); \(w_i\) independent of each other and of the inputs, \(\E[w_i]=0\)</span></h2>
+  <div class="content">
+    <p class="small" style="margin:0 0 4px"><b>We know:</b> the variance of a sum of independent terms is the sum of the variances, and \(\Var(A)=\E[A^2]-\E[A]^2\).</p>
+    <div class="derive tight">
+      <div>\[\Var(z)=\Var\Big(\hero{\textstyle\sum_{i=1}^{n}} w_ix_i\Big)\]</div><div class="why">definition of \(z\)</div>
+      <div class="fragment" data-step="1">\[=\hero{\textstyle\sum_{i=1}^{n}}\Var(w_ix_i)\]</div><div class="why fragment" data-step="1">independent terms</div>
+      <div class="fragment" data-step="2">\[=\textstyle\sum_{i=1}^{n}\Big(\hero{\E[w_i^2]\,\E[x_i^2]-\E[w_i]^2\,\E[x_i]^2}\Big)\]</div><div class="why fragment" data-step="2">\(w_i\), \(x_i\) independent</div>
+      <div class="fragment" data-step="3">\[=\textstyle\sum_{i=1}^{n}\hero{\Var(w)}\,\E[x^2]\]</div><div class="why fragment" data-step="3">\(\E[w_i]=0\), so \(\E[w_i^2]=\Var(w)\)</div>
+      <div class="fragment" data-step="4">\[=\hero{n}\,\Var(w)\,\E[x^2]\]</div><div class="why fragment" data-step="4">\(n\) equal terms</div>
+    </div>
+    <p class="fragment" data-step="5" style="margin:10px 0 0"><span class="em">So</span> each layer multiplies the signal's size by \(n\Var(w)\). To keep it at 1 we need \(\Var(w)=1/n\): <b>the more inputs a unit adds up, the smaller each weight must be.</b></p>
+  </div>
+  <aside class="notes">~4 min. Ask for each next line before revealing it. Bias starts at 0. For inputs with mean zero, E[x²] = Var(x).</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: the first layer of our MLP</h2>
+  <div class="content">
+    <p>A standardised FashionMNIST image: \(n=784\) pixels with \(\E[x^2]=1\).</p>
+    <div class="cols stretch mt">
+      <div class="card red fragment"><h3>\(w\sim\Normal(0,1)\)</h3><p>\(\Var(z)=784\cdot1\cdot1=784\), so \(z\) has standard deviation <b>28</b>. Every unit starts deep in a saturated or exploding regime.</p></div>
+      <div class="card green fragment"><h3>\(\Var(w)=1/784\)</h3><p>Standard deviation 0.0357. \(\Var(z)=784\cdot\frac{1}{784}\cdot1=\mathbf{1}\).</p></div>
+    </div>
+    <p class="fragment mt">A Monte-Carlo check over 20,000 random draws measures <b>788.9</b> and <b>1.01</b> (<code>code/ch03/ch03_init_variance.py</code>).</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Xavier and He initialisation</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue">
+        <h3>Xavier (Glorot &amp; Bengio, 2010)</h3>
+        <p>Backward pass: a gradient is a sum over the \(n_{\text{out}}\) units a layer feeds, so it needs \(\Var(w)=1/n_{\text{out}}\). Compromise:</p>
+        \[\Var(w)=\frac{2}{n_{\text{in}}+n_{\text{out}}}\]
+        <p class="small muted">Derived for sigmoid/tanh, roughly linear near 0.</p>
+      </div>
+      <div class="card pink fragment">
+        <h3>He (He et al., 2015)</h3>
+        <p>ReLU zeroes the negative half: if \(z\) is symmetric, \(\E[\mathrm{ReLU}(z)^2]=\tfrac12\Var(z)\). The signal halves every layer, so double the variance:</p>
+        \[\Var(w)=\frac{2}{n_{\text{in}}}\]
+        <p class="small">Each layer: \(n\cdot\frac{2}{n}\cdot\frac12=1\).</p>
+      </div>
+    </div>
+    <p class="fragment mt">He et al.: a 30-layer ReLU net with He init converged; with Xavier it "completely stalls". Our 20-layer MLP after one epoch: <b>He 79.8%</b>, Xavier 25.1%.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="pen"></i> DERIVE · 3 MIN</div>
+      <p>Show that \(\E[\mathrm{ReLU}(z)^2]=\tfrac12\Var(z)\) when \(z\) has a density symmetric around 0.</p>
+      <p class="hint">Hint: \(\mathrm{ReLU}(z)^2=z^2\) for \(z&gt;0\) and 0 otherwise; by symmetry, half of \(\E[z^2]\) comes from \(z&gt;0\).</p>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="3"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">\(\E[\mathrm{ReLU}(z)^2]=\int_0^\infty u^2f(u)\,\dd u=\tfrac12\int_{-\infty}^{\infty}u^2f(u)\,\dd u=\tfrac12\E[z^2]=\tfrac12\Var(z)\), since \(\E[z]=0\) by symmetry. The script measures 2.000 for \(\Var(z)=4\).</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. This is the first half of Exercise E1.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: scale by fan-in</h2>
+  <div class="content">
+    <div class="block info">
+      <div class="block-title">The maths forces the scale</div>
+      <div class="block-body">A unit adds up \(n\) products, and the variance of a sum grows like \(n\), so each weight's variance must shrink like \(1/n\). The constant depends on the activation: 1 for tanh near 0, <b>2 for ReLU</b> because ReLU discards half the signal. Biases start at 0: they shift every input equally and carry no information.</div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">PyTorch's default is <em>not</em> He</div>
+      <div class="block-body"><code>nn.Linear</code> draws from \(U(-1/\sqrt n,\,1/\sqrt n)\), variance \(1/(3n)\). Through ReLU the second moment is multiplied by \(n\cdot\frac{1}{3n}\cdot\frac12=\frac16\) per layer: more than 7 orders of magnitude over 20 layers. Harmless in a shallow net or one with normalisation layers; for a deep plain ReLU stack, initialise yourself:</div>
+    </div>
+<pre class="code mt fragment">nn.init.<span class="f">kaiming_normal_</span>(layer.weight, nonlinearity=<span class="s">"relu"</span>)   <span class="c"># He: std = sqrt(2 / fan_in)</span>
+nn.init.<span class="f">zeros_</span>(layer.bias)</pre>
+  </div>
+  <aside class="notes">~2 min. That's why kaiming_normal_ takes a nonlinearity argument.</aside>
+</section>
+
+<section class="slide">
+  <h2>Batch normalization <span class="sub">Ioffe &amp; Szegedy (Google), 2015</span></h2>
+  <div class="content">
+    <p style="margin:0 0 6px">Weights change during training, and with them each layer's input distribution. BatchNorm fixes the scale <b>by force, at every step</b>. For one unit's values \(z_1,\dots,z_m\) in a mini-batch:</p>
+    <div class="eq">\[\mu_B=\frac1m\sum_{i=1}^{m}z_i,\qquad \sigma_B^2=\frac1m\sum_{i=1}^{m}(z_i-\mu_B)^2,\qquad \hat z_i=\frac{z_i-\mu_B}{\sqrt{\sigma_B^2+\epsilon}},\qquad y_i=\gamma\,\hat z_i+\beta\]</div>
+    <div class="block info mt fragment">
+      <div class="block-title">What the equation says</div>
+      <div class="block-body">Centre each unit on its batch mean and divide by its batch standard deviation: mean 0, variance 1 on this batch. Then a <b>learned</b> scale \(\gamma\) and shift \(\beta\) let the network choose another mean and variance. With \(\gamma=\sigma_B\), \(\beta=\mu_B\) it can undo the normalisation completely.</div>
+    </div>
+    <p class="small muted fragment">For a layer, \(\mathbf{Z}\in\R^{m\times d}\): one \(\mu_B,\sigma_B^2,\gamma,\beta\) per unit, computed down each column. \(\epsilon=10^{-5}\) in PyTorch prevents division by zero.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: BatchNorm on a batch of four</h2>
+  <div class="content">
+    <p>One unit sees \(z=(1,\,2,\,3,\,6)\); \(\gamma=2\), \(\beta=0.5\).</p>
+    <div class="eq">
+      <div class="fragment">\[\mu_B=12/4=3,\qquad \sigma_B^2=(4+1+0+9)/4=3.5,\qquad \sigma_B\approx1.871\]</div>
+      <div class="fragment">\[\hat z\approx(-1.069,\,-0.535,\,0,\,1.604)\]</div>
+      <div class="fragment">\[y=2\hat z+0.5\approx(-1.638,\,-0.569,\,0.5,\,3.707)\]</div>
+    </div>
+    <p class="fragment">Exactly what <code>nn.BatchNorm1d</code> returns.</p>
+  </div>
+  <aside class="notes">~2 min. Ask the class to compute μ and σ² before revealing.</aside>
+</section>
+
+<section class="slide">
+  <h2>Training vs evaluation mode</h2>
+  <div class="content">
+    <p style="margin:0 0 6px">At test time we may predict <b>one image</b>: no batch to average over. So BN keeps <b>running</b> estimates during training:</p>
+    <div class="eq">\[\hat\mu\leftarrow(1-\alpha)\,\hat\mu+\alpha\,\mu_B,\qquad \hat\sigma^2\leftarrow(1-\alpha)\,\hat\sigma^2+\alpha\,\tfrac{m}{m-1}\sigma_B^2,\qquad \alpha=0.1\]</div>
+    <ul class="clean small mt">
+      <li class="fragment">PyTorch calls \(\alpha\) <code>momentum</code>, although it's the weight on the <em>new</em> value; \(\frac{m}{m-1}\) makes the variance unbiased</li>
+      <li class="fragment">In evaluation mode BN uses \(\hat\mu,\hat\sigma^2\) instead of the batch statistics</li>
+      <li class="fragment">After the batch above, from \(\hat\mu=0,\ \hat\sigma^2=1\): \(\hat\mu=0.3\), \(\hat\sigma^2=0.9+0.1\cdot\frac{14}{3}\approx1.367\)</li>
+      <li class="fragment">Eval mode, input \(z=6\): \(y=2\cdot(6-0.3)/\sqrt{1.367}+0.5\approx\mathbf{10.25}\), not 3.707. The running averages need <b>many</b> steps to describe the data.</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: BatchNorm, one unit</h2>
+  <div class="content top">
+    <div class="demo" data-demo="batchnorm" data-m="4" data-gamma="2" data-beta="0.5"></div>
+  </div>
+  <aside class="notes">~3 min. (1) The default batch is the worked example: read off −1.638, −0.569, 0.5, 3.707. (2) Switch to model.eval() before training: outputs use μ̂ = 0, σ̂² = 1, and z = 6 → 12.5. (3) Train 1 step: 10.25, as on the slide. Train 100 steps: the running stats settle near the data's mean 3 and variance 3.6. (4) Batch size 2: in training mode, any two different values become −1 and +1 (with γ=1, β=0) whatever they were. Batch size 1: PyTorch refuses to train.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: <code>model.eval()</code> switches BatchNorm and dropout</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Evaluating or deploying a model left in training mode.</div>
+        <div class="cline fragment">Call <code>model.eval()</code> before validation and inference, and <code>model.train()</code> before training.</div>
+        <div class="cline fragment">In training mode, BN normalises with the current batch, so a prediction depends on <b>which other images share the batch</b>, and the running statistics keep drifting. Dropout (Part 3) also stays on.</div>
+      </div>
+    </div>
+<pre class="code mt fragment">model.<span class="f">eval</span>()                  <span class="c"># BN uses running stats; dropout off</span>
+<span class="k">with</span> torch.<span class="f">no_grad</span>():
+    val_logits = <span class="f">model</span>(X_val)
+model.<span class="f">train</span>()                 <span class="c"># back to batch stats before the next step</span></pre>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>BatchNorm vs LayerNorm</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <svg viewBox="0 0 560 270" width="560" aria-label="BatchNorm shares statistics down a column (one feature over the batch); LayerNorm along a row (one example over its features)">
+        <g style="font-family:Sarabun,Arial,sans-serif">
+          <text x="125" y="22" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#1A2B4C">BatchNorm</text>
+          <text x="415" y="22" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#1A2B4C">LayerNorm</text>
+          <g fill="#C6F6D5" stroke="#fff" stroke-width="3">
+            <rect x="50" y="50" width="30" height="30" rx="3"/><rect x="80" y="50" width="30" height="30" rx="3"/><rect x="110" y="50" width="30" height="30" rx="3"/><rect x="140" y="50" width="30" height="30" rx="3"/><rect x="170" y="50" width="30" height="30" rx="3"/>
+            <rect x="50" y="80" width="30" height="30" rx="3"/><rect x="80" y="80" width="30" height="30" rx="3"/><rect x="110" y="80" width="30" height="30" rx="3"/><rect x="140" y="80" width="30" height="30" rx="3"/><rect x="170" y="80" width="30" height="30" rx="3"/>
+            <rect x="50" y="110" width="30" height="30" rx="3"/><rect x="80" y="110" width="30" height="30" rx="3"/><rect x="110" y="110" width="30" height="30" rx="3"/><rect x="140" y="110" width="30" height="30" rx="3"/><rect x="170" y="110" width="30" height="30" rx="3"/>
+            <rect x="50" y="140" width="30" height="30" rx="3"/><rect x="80" y="140" width="30" height="30" rx="3"/><rect x="110" y="140" width="30" height="30" rx="3"/><rect x="140" y="140" width="30" height="30" rx="3"/><rect x="170" y="140" width="30" height="30" rx="3"/>
+            <rect x="340" y="50" width="30" height="30" rx="3"/><rect x="370" y="50" width="30" height="30" rx="3"/><rect x="400" y="50" width="30" height="30" rx="3"/><rect x="430" y="50" width="30" height="30" rx="3"/><rect x="460" y="50" width="30" height="30" rx="3"/>
+            <rect x="340" y="80" width="30" height="30" rx="3"/><rect x="370" y="80" width="30" height="30" rx="3"/><rect x="400" y="80" width="30" height="30" rx="3"/><rect x="430" y="80" width="30" height="30" rx="3"/><rect x="460" y="80" width="30" height="30" rx="3"/>
+            <rect x="340" y="110" width="30" height="30" rx="3"/><rect x="370" y="110" width="30" height="30" rx="3"/><rect x="400" y="110" width="30" height="30" rx="3"/><rect x="430" y="110" width="30" height="30" rx="3"/><rect x="460" y="110" width="30" height="30" rx="3"/>
+            <rect x="340" y="140" width="30" height="30" rx="3"/><rect x="370" y="140" width="30" height="30" rx="3"/><rect x="400" y="140" width="30" height="30" rx="3"/><rect x="430" y="140" width="30" height="30" rx="3"/><rect x="460" y="140" width="30" height="30" rx="3"/>
+          </g>
+          <rect x="81" y="51" width="28" height="118" rx="4" fill="none" stroke="#1E7B3C" stroke-width="3.5"/>
+          <rect x="341" y="111" width="148" height="28" rx="4" fill="none" stroke="#1E7B3C" stroke-width="3.5"/>
+          <g fill="#5F6368" style="font-size:17px;font-style:italic">
+            <text x="30" y="116" text-anchor="middle">N</text><text x="125" y="44" text-anchor="middle">d</text>
+            <text x="320" y="116" text-anchor="middle">N</text><text x="415" y="44" text-anchor="middle">d</text>
+          </g>
+          <g fill="#202124" style="font-size:16px" text-anchor="middle">
+            <text x="125" y="200">statistics of one feature,</text><text x="125" y="222">over the N examples</text>
+            <text x="415" y="200">statistics of one example,</text><text x="415" y="222">over its d features</text>
+          </g>
+        </g>
+      </svg>
+      <ul class="clean small">
+        <li class="fragment"><b>Small batches hurt BN</b>: with \(m=2\) any two values become \((-1,+1)\); with \(m=1\) PyTorch refuses. On ImageNet at batch 2 per GPU, Group Normalization had 10.6% lower error.</li>
+        <li class="fragment"><b>LayerNorm</b> (Ba, Kiros &amp; Hinton, 2016): same formula across one example's units. Same in train and eval, works with a batch of one: the norm inside every <b>Transformer</b> (Ch 8).</li>
+        <li class="fragment">MLPs and CNNs with reasonable batches: BN is the traditional choice.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Activations of one layer for a batch: N rows (examples) × d columns (units). BN: one mean/variance per column. LN: one per row.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight: BatchNorm, and why it really works</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Claim (2015)</h3><p>Deep nets were slow because each layer's input distribution keeps changing: "internal covariate shift". Normalise inside the architecture and backpropagate through the statistics.</p></div>
+      <div class="card green fragment"><h3>Result</h3><p>Same ImageNet accuracy with <b>14× fewer</b> training steps; higher learning rates; less need for careful init and dropout. A standard CNN layer since (Ch 5).</p></div>
+      <div class="card yellow fragment"><h3>Twist (2018)</h3><p>Santurkar et al.: BN helps by making the loss landscape <b>smoother</b>; internal covariate shift has little to do with it.</p></div>
+    </div>
+    <p class="lead center mt-lg fragment">A method can work for a different reason than the one its authors gave.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~28 min) -->
+<section class="slide divider" data-title="Optimizers and learning-rate schedules">
+  <p class="tagline">Same gradient descent as Chapter 1, with an average for the direction and a per-weight scale for the step.</p>
+  <aside class="notes">Part 2 · ~28 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two things make plain SGD slow</h2>
+  <div class="content">
+    <p>Chapter 2's update: \(\vtheta\leftarrow\vtheta-\eta\,\vg_t\), where \(\vg_t\) is the mini-batch gradient at step \(t\) (Robbins &amp; Monro, 1951).</p>
+    <div class="cols stretch mt">
+      <div class="card blue fragment"><div class="icon-lg"><i data-icon="stream"></i></div><h3>The gradient is noisy</h3><p>Each mini-batch gives a different estimate of the true gradient.</p></div>
+      <div class="card red fragment"><div class="icon-lg"><i data-icon="map"></i></div><h3>The surface is a narrow valley</h3><p>Steep across, shallow along. A learning rate big enough to make progress along the floor makes the iterate <b>bounce from wall to wall</b>.</p></div>
+    </div>
+    <p class="lead center mt-lg fragment">Fix: step along an <span class="em">average</span> of recent gradients. Flip-flopping directions cancel; consistent ones add up.</p>
+  </div>
+  <aside class="notes">~2 min. You saw the zigzag in Ch 1's gradient-descent demo before standardising x.</aside>
+</section>
+
+<section class="slide">
+  <h2>Momentum is a moving average <span class="sub">Polyak's "heavy ball", 1964</span></h2>
+  <div class="content">
+    <div class="eq">\[\vv_t=\beta\,\vv_{t-1}+(1-\beta)\,\vg_t,\qquad \vv_0=\vzero,\qquad \vtheta_t=\vtheta_{t-1}-\eta\,\vv_t\]</div>
+    <p class="small" style="margin:10px 0 4px"><b>We know</b> the recursion holds at every step, so substitute it into itself:</p>
+    <div class="derive tight">
+      <div>\[\vv_t=\beta\,\hero{\vv_{t-1}}+(1-\beta)\,\vg_t\]</div><div class="why">definition</div>
+      <div class="fragment" data-step="1">\[=\beta\,\hero{\big(\beta\,\vv_{t-2}+(1-\beta)\,\vg_{t-1}\big)}+(1-\beta)\,\vg_t\]</div><div class="why fragment" data-step="1">substitute \(\vv_{t-1}\)</div>
+      <div class="fragment" data-step="2">\[=\hero{\beta^2}\,\vv_{t-2}+(1-\beta)\big(\vg_t+\hero{\beta\,\vg_{t-1}}\big)\]</div><div class="why fragment" data-step="2">expand</div>
+      <div class="fragment" data-step="3">\[=\beta^t\,\vv_0+(1-\beta)\hero{\textstyle\sum_{k=0}^{t-1}\beta^k\,\vg_{t-k}}\]</div><div class="why fragment" data-step="3">repeat down to \(\vv_0\)</div>
+      <div class="fragment" data-step="4">\[=(1-\beta)\textstyle\sum_{k=0}^{t-1}\beta^k\,\vg_{t-k}\]</div><div class="why fragment" data-step="4">\(\vv_0=\vzero\)</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Ask: how many steps does it remember? Next slide.</aside>
+</section>
+
+<section class="slide">
+  <h2>What the unrolled sum says</h2>
+  <div class="content">
+    <ul class="clean">
+      <li>The gradient from \(k\) steps ago gets weight \((1-\beta)\beta^k\): newest counts most, older ones fade geometrically</li>
+      <li class="fragment">The weights add up to \((1-\beta)\sum_{k=0}^{t-1}\beta^k=1-\beta^t\to1\): an <span class="em">exponential moving average</span> (EMA)</li>
+      <li class="fragment">\(\beta^k=e^{k\ln\beta}\approx e^{-k(1-\beta)}\): the weights fall by a factor \(e\) every \(1/(1-\beta)\) steps, the <b>effective window</b></li>
+    </ul>
+    <div class="block example mt fragment">
+      <div class="block-title">With numbers</div>
+      <div class="block-body">\(\beta=0.9\): weights \(0.1,\,0.09,\,0.081,\dots\); window = 10 steps, and the last 10 carry \(1-0.9^{10}\approx0.651\) of the weight. \(\beta=0.99\): window 100.<br>
+      <span class="fragment">Constant \(g=1\): \(v_1=0.1\), \(v_2=0.19\), \(v_3=0.271\). <b>Too small at the start</b>, because \(v_0=0\) counts as a gradient of 0. Adam fixes this.</span></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. ln β ≈ β − 1 for β close to 1.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: a zigzag gradient</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="pen"></i> COMPUTE · 2 MIN</div>
+      <p>Across the valley the gradient flips: \(g=+1,-1,+1\). Compute \(v_3\) with \(\beta=0.9\) and compare with \(0.271\) for a steady \(g=1\).</p>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="2"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">\(v_1=0.1\), \(v_2=0.09-0.1=-0.01\), \(v_3=-0.009+0.1=\mathbf{0.091}\). The zigzag mostly cancels; the steady direction doesn't.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the moving average</h2>
+  <div class="content top">
+    <div class="demo" data-demo="ema" data-beta="0.9" data-pattern="steady"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Steady, β = 0.9: v₁, v₂, v₃ = 0.100, 0.190, 0.271, and the average creeps up to 1. (2) Turn on bias correction: it's right from step 1. (3) Zigzag: the average sits near 0. (4) Noisy: the average smooths the noise; raise β to 0.99 and it's smoother but slower. (5) "Mean flips at t = 30": a large β reacts late. The window 1/(1−β) is the trade-off.</aside>
+</section>
+
+<section class="slide">
+  <h2>Momentum in the narrow valley</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch03/ch03-momentum.svg" alt="Gradient descent zigzags; momentum swings but reaches the minimum; EMA weights" style="width:760px"><figcaption>Left: curvature 100× larger across than along, same η = 0.018. After 40 steps momentum (β = 0.9) is 0.03 from the minimum; gradient descent is still 1.93 away. Right: the weight \((1-\beta)\beta^k\) of each past gradient.</figcaption></figure>
+    <div class="block info mt fragment">
+      <div class="block-title">Note: PyTorch writes momentum without the 1 − β</div>
+      <div class="block-body small"><code>SGD(momentum=0.9)</code> computes \(\vv_t=\mu\vv_{t-1}+\vg_t\): the same average × 10. Switching from plain SGD to momentum 0.9? <b>Divide η by about 10.</b> (The figure and demo use this form.)</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Sutskever et al. (2013) showed how much momentum and initialisation together matter, and popularised Nesterov's look-ahead variant.</aside>
+</section>
+
+<section class="slide">
+  <h2>Adam: a step size per parameter <span class="sub">Kingma &amp; Ba, 2015</span></h2>
+  <div class="content">
+    <p style="margin:0 0 6px">Some weights get large gradients, others tiny ones; one \(\eta\) can't suit both. AdaGrad and RMSProp divide each step by a running size of that weight's gradients. Adam adds momentum (operations elementwise):</p>
+    <div class="eq">\[\vm_t=\beta_1\vm_{t-1}+(1-\beta_1)\,\vg_t,\qquad \vs_t=\beta_2\vs_{t-1}+(1-\beta_2)\,\vg_t^2\]
+    \[\hat\vm_t=\frac{\vm_t}{1-\beta_1^t},\qquad \hat\vs_t=\frac{\vs_t}{1-\beta_2^t},\qquad \vtheta_t=\vtheta_{t-1}-\eta\,\frac{\hat\vm_t}{\sqrt{\hat\vs_t}+\epsilon}\]</div>
+    <p class="small muted" style="margin:4px 0 0">Defaults: \(\eta=10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.999\), \(\epsilon=10^{-8}\). The paper writes \(\vv_t\) for our \(\vs_t\).</p>
+    <div class="block info mt fragment">
+      <div class="block-title">What the equation says</div>
+      <div class="block-body">Each weight steps by \(\eta\) times "average gradient ÷ typical gradient size". That ratio has no units and is at most about 1, so \(\eta\) sets the step length directly, whatever the scale of the gradients.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: Adam's first step</h2>
+  <div class="content">
+    <p>One weight with \(g_1=0.5\):</p>
+    <div class="eq">
+      <div class="fragment">\[m_1=0.1\cdot0.5=0.05,\qquad s_1=0.001\cdot0.25=0.00025\]</div>
+      <div class="fragment">\[\hat m_1=0.05/0.1=0.5,\qquad \hat s_1=0.00025/0.001=0.25\]</div>
+      <div class="fragment">\[\text{step}=\eta\cdot0.5/\sqrt{0.25}=1.000\,\eta\]</div>
+    </div>
+    <ul class="clean small mt">
+      <li class="fragment">A weight with \(g_1=0.005\) also steps by exactly \(\eta\): <b>the first Adam step has length \(\eta\) for every weight</b></li>
+      <li class="fragment">Without bias correction: \(0.05/\sqrt{0.00025}\approx3.16\,\eta\), because \(\vs_t\) (\(\beta_2=0.999\)) is far more biased than \(\vm_t\). If \(\E[\vg_k]=\bar\vg\), then \(\E[\vm_t]=(1-\beta_1^t)\,\bar\vg\): dividing removes the bias exactly.</li>
+      <li class="fragment">The script checks a hand-written Adam step against <code>torch.optim.Adam</code>: identical to the last bit</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Going Further (book): the bias-correction derivation, and Reddi et al. (2018), who built a simple problem on which Adam fails to converge. In practice Adam (and AdamW) trains almost every Transformer in the course.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: GD vs momentum vs Adam</h2>
+  <div class="content top">
+    <div class="demo" data-demo="optim" data-eta="0.018" data-beta="0.9" data-adam="0.1"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Defaults reproduce the figure: after 40 steps GD 1.934, momentum 0.032. (2) Push η above 0.020 (= 2/curvature): GD diverges across the valley. (3) Momentum β = 0: identical to GD. β = 0.99: big swings. (4) Adam: the first steps go diagonally (both coordinates step by ≈ η, whatever their gradient size): the per-parameter scale. (5) Click to start somewhere else.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning-rate schedules: warm up, then decay</h2>
+  <div class="content">
+    <div class="eq">\[\eta_t=\begin{cases}\eta_{\max}\,\dfrac{t}{T_w}, & t&lt;T_w\ \ \text{(linear warmup)}\\[8pt] \eta_{\min}+\tfrac12(\eta_{\max}-\eta_{\min})\Big(1+\cos\Big(\pi\,\dfrac{t-T_w}{T-T_w}\Big)\Big), & t\ge T_w\ \ \text{(cosine decay)}\end{cases}\]</div>
+    <div class="block example mt fragment">
+      <div class="block-title">The schedule at four steps: \(\eta_{\max}=10^{-3}\), \(\eta_{\min}=0\), \(T=1000\), \(T_w=100\)</div>
+      <div class="block-body">\(t=50\): halfway through warmup, \(5\times10^{-4}\). &nbsp; \(t=100\): the peak, \(10^{-3}\). &nbsp; <span class="fragment">\(t=550\): \(\cos(\pi/2)=0\), so \(5\times10^{-4}\). &nbsp; \(t=1000\): \(\cos\pi=-1\), so 0.</span></div>
+    </div>
+    <div class="cols stretch mt fragment">
+      <div class="card blue"><h3>Why warm up</h3><p>The first steps are the least reliable: random weights, and Adam's \(\hat\vs_t\) estimated from a handful of samples.</p></div>
+      <div class="card pink"><h3>Why decay</h3><p>Mini-batch noise keeps the iterate jumping around the minimum by an amount \(\propto\eta\). Shrinking \(\eta\) lets it settle.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Cosine is just a smooth way to do both without choosing the epochs at which to drop.</aside>
+</section>
+
+<section class="slide">
+  <h2>The common shapes</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch03/ch03-schedules.svg" alt="Step decay, cosine, warmup plus cosine, and SGDR restarts" style="width:1040px"><figcaption>Left: step decay, cosine, warmup + cosine (\(T_w=100\)). Right: SGDR restarts the cosine with periods 125, 250, 500.</figcaption></figure>
+    <ul class="clean small mt">
+      <li><b>Step decay</b> divides \(\eta\) by 10 at fixed epochs; <b>reduce-on-plateau</b> divides it when the validation loss stops improving</li>
+      <li class="fragment"><b>SGDR</b> (Loshchilov &amp; Hutter, 2017) popularised cosine; each restart cycle ends with a good model</li>
+      <li class="fragment">Warmup became standard with large-batch training (Goyal et al., 2017) and Transformers (4000 warmup steps in the original)</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Putting it together on our MLP</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch03/ch03-optimizers.svg" alt="Training loss and validation accuracy for four optimisers" style="width:1000px"><figcaption>784-256-256-10 MLP on FashionMNIST, same starting weights, same mini-batches, 10 epochs.</figcaption></figure>
+    <table class="dt compare mt fragment" style="margin-left:auto;margin-right:auto">
+      <tr><th>SGD</th><th>SGD + momentum</th><th>Adam</th><th>AdamW + warmup/cosine</th></tr>
+      <tr><td>85.8%</td><td>87.9%</td><td>88.8%</td><td class="good">89.6%</td></tr>
+    </table>
+    <p class="small muted center fragment">One seed. Seeds alone move this number by about half a point: read the <b>ranking</b>, not the decimals.</p>
+  </div>
+  <aside class="notes">~2 min. SGD lr 0.05, momentum lr 0.005 (the factor 10 from PyTorch's form).</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>(a)</h3><p>A layer has 512 inputs and is followed by ReLU. What standard deviation should its weights have under He initialisation?</p>
+        <p class="answer fragment" data-step="2">\(\sqrt{2/512}=1/16=0.0625\)</p></div>
+      <div class="card"><h3>(b)</h3><p>You train with SGD and momentum \(\beta=0.99\). Roughly how many past steps does the update average over?</p>
+        <p class="answer fragment" data-step="2">About \(1/(1-0.99)=100\) steps.</p></div>
+      <div class="card"><h3>(c)</h3><p>Your deployed model has BatchNorm. Its prediction for an image depends on which other images arrive in the same batch. What's the bug?</p>
+        <p class="answer fragment" data-step="2">It's still in training mode: BN uses each batch's statistics (and keeps updating its running averages). Call <code>model.eval()</code> before serving.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="3"></span> <span class="small muted">&nbsp;Discuss with your neighbour, then vote.</span></div>
+  </div>
+  <aside class="notes">~4 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: networks that can memorise anything, and how to stop them.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~22 min) -->
+<section class="slide divider" data-title="Regularizing deep networks">
+  <p class="tagline">Standard image networks can fit a training set whose labels were assigned <b>at random</b>.</p>
+  <aside class="notes">Part 3 · ~22 min. Zhang et al. (2017): deep nets have the capacity to memorise anything. Regularisation still helps them generalise, but it isn't the only reason they do; the optimiser and architecture carry priors too.</aside>
+</section>
+
+<section class="slide">
+  <h2>Weight decay is not L2 inside Adam</h2>
+  <div class="content">
+    <p style="margin:0 0 6px"><b>With SGD</b>, adding \(\frac{\lambda}{2}\norm{\vtheta}^2\) to the loss adds \(\lambda\vtheta\) to the gradient:</p>
+    <div class="eq">\[\vtheta\leftarrow\vtheta-\eta(\vg+\lambda\vtheta)=\hero{(1-\eta\lambda)}\,\vtheta-\eta\,\vg\]</div>
+    <p class="small">Every step first shrinks the weights by \(1-\eta\lambda\): <b>weight decay</b>, identical to L2.</p>
+    <p class="fragment" style="margin:10px 0 6px"><b>With Adam</b>, \(\lambda\vtheta\) becomes part of \(\vg_t\) and is divided by \(\sqrt{\hat\vs_t}\): weights with large gradients are barely decayed, weights with small gradients decayed hard. <b>AdamW</b> (Loshchilov &amp; Hutter, 2019) decouples it:</p>
+    <div class="eq fragment">\[\vtheta_t=\vtheta_{t-1}-\eta\Big(\frac{\hat\vm_t}{\sqrt{\hat\vs_t}+\epsilon}+\regterm{\lambda\,\vtheta_{t-1}}\Big)\qquad(\hat\vm_t,\hat\vs_t\text{ from the data gradient only})\]</div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: L2 inside Adam ignores λ</h2>
+  <div class="content">
+    <p>One weight \(w=1\) whose <b>data gradient is 0</b>, so the regulariser is the only force. 100 steps with \(\eta=0.01\):</p>
+    <table class="dt compare mt" style="margin-left:auto;margin-right:auto;font-size:21px">
+      <tr><th></th><th>\(\lambda=0.01\)</th><th>\(\lambda=0.1\)</th></tr>
+      <tr class="fragment"><td class="rowhead">AdamW: \(w\times(1-\eta\lambda)\) each step</td><td>\((1-0.0001)^{100}\approx0.990\)</td><td>\((1-0.001)^{100}\approx0.905\)</td></tr>
+      <tr class="fragment"><td class="rowhead"><code>Adam(weight_decay=λ)</code></td><td class="bad">0.224</td><td class="bad">0.224</td></tr>
+    </table>
+    <p class="lead center mt-lg fragment">Adam divides the gradient \(\lambda w\) by its own size, so the step is about \(\eta\) <b>whatever \(\lambda\) is</b>. The strength you set does nothing.</p>
+  </div>
+  <aside class="notes">~2 min. Detection: change λ by 10×; if nothing changes, the decay isn't working.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: weight decay, decoupled</h2>
+  <div class="content">
+    <div class="eq">\[\mathcal{L}=\dataterm{\text{CE}},\ \text{ and the optimiser applies }\lambda\cdot\regterm{\text{shrink }\vtheta\text{ towards }\vzero}\]</div>
+    <div class="cols mt" style="align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px">
+      <div>
+        <ul class="clean small">
+          <li><span class="pill pink">prior</span> small weights: the Gaussian prior behind ridge in Chapter 1</li>
+          <li><span class="pill red">fix</span> overfitting. With SGD the prior can sit in the loss; with Adam it must sit in the <b>optimiser</b></li>
+          <li>\(\lambda\to0\): plain Adam. \(\lambda\to\infty\): weights collapse, the net predicts a constant. Typical AdamW: 0.01–0.1</li>
+          <li>Choose \(\lambda\) by <b>validation accuracy</b>, never by training loss (which a larger \(\lambda\) always worsens)</li>
+        </ul>
+      </div>
+      <div>
+<pre class="code" style="font-size:13.5px">decay, no_decay = [], []
+<span class="k">for</span> name, p <span class="k">in</span> model.<span class="f">named_parameters</span>():
+    <span class="c"># PITFALL: decaying biases and BN gamma/beta only hurts</span>
+    (no_decay <span class="k">if</span> p.ndim == <span class="n">1</span> <span class="k">else</span> decay).<span class="f">append</span>(p)
+opt = torch.optim.<span class="f">AdamW</span>(
+    [{<span class="s">"params"</span>: decay, <span class="s">"weight_decay"</span>: <span class="n">0.05</span>},
+     {<span class="s">"params"</span>: no_decay, <span class="s">"weight_decay"</span>: <span class="n">0.0</span>}], lr=<span class="n">1e-3</span>)
+sched = torch.optim.lr_scheduler.<span class="f">LambdaLR</span>(
+    opt, <span class="k">lambda</span> t: <span class="f">warmup_cosine</span>(t, T, T_w))
+<span class="c"># inside the loop, after opt.step():  sched.step()</span></pre>
+        <div class="code-cap">code/ch03/ch03_optimizers.py (trimmed)</div>
+        <p class="small fragment">Biases and BN's \(\gamma,\beta\) don't make the function more complex: shrinking a bias just shifts outputs; shrinking \(\gamma\) fights the normalisation. They're the 1-D parameters.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Same template as Ch 1: navy data term, pink regulariser. Notice where the prior lives: the second of Ch 1's four places (the optimiser).</aside>
+</section>
+
+<section class="slide">
+  <h2>Dropout <span class="sub">Srivastava, Hinton et al., 2014</span></h2>
+  <div class="content">
+    <p style="margin:0 0 6px">At every training step, switch off each hidden unit independently with probability \(p\). With a mask \(r_j\sim\text{Bernoulli}(1-p)\):</p>
+    <div class="eq">\[\tilde\vh=\frac{\vr\odot\vh}{1-p}\quad\text{(training)},\qquad \tilde\vh=\vh\quad\text{(evaluation)}\]</div>
+    <ul class="clean small mt">
+      <li class="fragment"><b>Inverted dropout</b>: dividing by \(1-p\) keeps the mean, \(\E[\tilde h_j]=\frac{(1-p)\,h_j+p\cdot0}{1-p}=h_j\), so the network is used as is at test time</li>
+      <li class="fragment"><b>Example</b>: \(\vh=(2,1,4,3)\), \(p=0.5\), mask \((1,0,0,1)\) → training output \((4,0,0,6)\); evaluation \((2,1,4,3)\). Averaged over all 16 masks, each unit's training output equals its evaluation output.</li>
+      <li class="fragment"><b>Why it regularises</b>: a unit can't rely on any particular other unit being present. Each step trains one of \(2^n\) <em>thinned</em> networks that share weights; at test time the full network acts like their average. On MNIST: error 1.60% → 0.95%.</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: dropout masks</h2>
+  <div class="content top">
+    <div class="demo" data-demo="dropout" data-p="0.5"></div>
+  </div>
+  <aside class="notes">~3 min. (1) The default mask on hidden layer 1 is the book's example (plus two extra units): kept units are doubled. (2) "New mask" a few times: a different thinned network each step. (3) "Average 1000 masks": the green average lands on h, the evaluation output. (4) Turn rescaling off and average again: the average is (1 − p)·h, so at test time the next layer would see inputs 2× larger than in training (Exercise E4). (5) model.eval(): every unit on, no scaling.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: which \(p\)?</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Reading \(p=0.8\) in a paper and writing <code>nn.Dropout(0.8)</code>.</div>
+        <div class="cline fragment">The dropout paper's \(p\) is the probability of <b>keeping</b> a unit (0.5 for hidden units, 0.8 for inputs). PyTorch's \(p\) is the probability of <b>dropping</b> it. <code>nn.Dropout(0.8)</code> discards 80% and usually underfits.</div>
+      </div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Practice today</div>
+      <div class="block-body">Dropout was essential for the big fully connected layers of 2012-era networks. Modern CNNs with BatchNorm use little or none. A practical rule: <b>train without dropout first</b>, and add it only if the validation curve shows overfitting.</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Label smoothing <span class="sub">Szegedy et al., 2016</span></h2>
+  <div class="content">
+    <p style="margin:0 0 6px">With a one-hot target, cross-entropy is minimised only as \(p_{\text{true}}\to1\): the logit gap must grow without bound, even on mislabelled or ambiguous images. Soften the target:</p>
+    <div class="eq">\[\vy^{\text{LS}}=(1-\varepsilon)\,\vy+\frac{\varepsilon}{C}\,\mathbf{1},\qquad \mathcal{L}_{\text{LS}}=-\sum_{k=1}^{C}y^{\text{LS}}_k\log p_k\]</div>
+    <div class="block example mt fragment">
+      <div class="block-title">\(C=10\), \(\varepsilon=0.1\): target 0.91 for the true class, 0.01 for each other</div>
+      <div class="block-body small">A model with \(p=0.99\) on the true class (0.00111 on each other): plain CE \(-\log0.99\approx0.010\), but smoothed loss \(-0.91\log0.99-9\cdot0.01\log0.00111\approx\mathbf{0.621}\). The smoothed loss is lowest when \(\vp\) equals the target: \(\mathbf{0.500}\). So 99% confidence is now penalised against 91%.</div>
+    </div>
+    <p class="fragment small" style="margin-top:10px">PyTorch: <code>nn.CrossEntropyLoss(label_smoothing=0.1)</code></p>
+  </div>
+  <aside class="notes">~3 min. 0.500 is the entropy of the target.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: label smoothing</h2>
+  <div class="content">
+    <div class="eq">\[\mathcal{L}_{\text{LS}}=\dataterm{-\textstyle\sum_k y^{\text{LS}}_k\log p_k}=(1-\varepsilon)\,\dataterm{\text{CE}(\vy,\vp)}+\varepsilon\,\regterm{\text{CE}(\mathbf{u},\vp)},\quad \mathbf{u}\text{ uniform}\]</div>
+    <div class="cols c3 stretch mt">
+      <div class="card fragment"><h3>Which move?</h3><p>A <b>reshape</b> of the data term (same loss, softer target), or equivalently an <b>added</b> term pulling towards uniform.</p></div>
+      <div class="card fragment"><h3>Fix and prior</h3><p><span class="pill red">fix</span> overconfidence. <span class="pill pink">prior</span> "don't be 100% sure": some labels are wrong.</p></div>
+      <div class="card fragment"><h3>Limits</h3><p>\(\varepsilon\to0\): plain CE. \(\varepsilon\to1\): uniform target, learns nothing. \(\varepsilon=0.1\) is common: about 0.2% better ImageNet error for Inception.</p></div>
+    </div>
+    <p class="small muted mt fragment">Judge it on validation <b>accuracy and calibration</b>, not on the loss, which it raises by design. Price: teachers trained with it distil worse (Müller et al., 2019).</p>
+  </div>
+  <aside class="notes">~2 min. Transformers use it too (Ch 8). Exercise E6 is a design question on exactly this.</aside>
+</section>
+
+<section class="slide">
+  <h2>Early stopping, checkpoints, and where the priors live</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <ul class="clean small">
+        <li><b>Early stopping</b>: deep-net curves look like Chapter 1's degree curve, with epochs in place of degree. Keep the weights from the best validation epoch; wait a <b>patience</b> of a few epochs, then restore the best checkpoint.</li>
+        <li class="fragment"><b>A checkpoint</b> = everything needed to resume or reproduce: model <code>state_dict</code>, optimiser state (Adam's \(\vm\), \(\vs\)), scheduler, epoch, RNG states. Save the <b>best</b> (by validation) and the <b>latest</b> (in case the job dies).</li>
+      </ul>
+      <div>
+        <p class="small" style="margin:0 0 8px"><b>Chapter 1's four places for a prior, filled in:</b></p>
+        <div class="cols stretch" style="grid-template-columns:1fr 1fr;gap:10px">
+          <div class="card pink fragment"><h3>Loss</h3><p>label smoothing (and L2 with SGD)</p></div>
+          <div class="card blue fragment"><h3>Optimiser</h3><p>AdamW weight decay; early stopping</p></div>
+          <div class="card yellow fragment"><h3>Architecture</h3><p>dropout: "no unit is indispensable"</p></div>
+          <div class="card green fragment"><h3>Data</h3><p>Mixup, augmentation (Ch 5)</p></div>
+        </div>
+      </div>
+    </div>
+    <p class="lead center mt fragment">Each has a knob from "off" to "underfit", <span class="em">tuned on validation</span>.</p>
+  </div>
+  <aside class="notes">~3 min. Early stopping limits how far the weights travel from their small initial values: for simple models it is equivalent to an L2 penalty (Ch 1). Its strength is the number of epochs.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~22 min) -->
+<section class="slide divider" data-title="A debugging recipe">
+  <p class="tagline">A bug in a training pipeline usually doesn't crash. The loss still goes down a bit; the accuracy is just worse.</p>
+  <aside class="notes">Part 4 · ~22 min. Karpathy: neural network training "fails silently". A wrong label permutation, a missing model.eval(), a broadcast shape, augmentation on the test set. So we debug with checks whose answer we know in advance, from cheap to expensive.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two checks before any real training</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <div class="card blue"><h3>1. The loss at initialisation ≈ ln C</h3><p>A fresh classifier should have no opinion: \(p_k\approx1/C\), so CE \(=\ln C\). FashionMNIST: \(\ln10\approx2.303\); our MLP measures <b>2.314</b>.</p>
+          <p class="small fragment">4 or 20 instead? A head initialised too large (head weights \(\Normal(0,1)\): <b>4.02</b>), wrong labels, or probabilities passed as logits.</p></div>
+        <div class="card green mt fragment"><h3>2. Overfit one batch</h3><p>269,322 parameters must memorise 32 images. Ours: loss <b>0.0033</b> after 25 steps, <b>0.0000</b> after 200, 100% batch accuracy.</p>
+          <p class="small fragment">Broken pipeline (labels shuffled afresh every step): loss stalls at <b>2.1</b>, batch accuracy <b>19%</b>.</p></div>
+      </div>
+      <div>
+<pre class="code" style="font-size:15.5px"><span class="k">with</span> torch.<span class="f">no_grad</span>():                      <span class="c"># 1. loss at init</span>
+    loss0 = F.<span class="f">cross_entropy</span>(<span class="f">model</span>(X[:<span class="n">1000</span>]), y[:<span class="n">1000</span>])
+<span class="f">print</span>(loss0, math.<span class="f">log</span>(<span class="n">10</span>))                 <span class="c"># 2.314 vs 2.303</span>
+xb, yb = X[:<span class="n">32</span>], y[:<span class="n">32</span>]                    <span class="c"># 2. one batch</span>
+<span class="k">for</span> step <span class="k">in</span> <span class="f">range</span>(<span class="n">201</span>):
+    loss = F.<span class="f">cross_entropy</span>(<span class="f">model</span>(xb), yb)  <span class="c"># logits, not softmax</span>
+    opt.<span class="f">zero_grad</span>(); loss.<span class="f">backward</span>(); opt.<span class="f">step</span>()
+<span class="f">print</span>(loss.<span class="f">item</span>())                         <span class="c"># 0.0000</span></pre>
+        <div class="code-cap">code/ch03/ch03_debug_recipe.py (trimmed)</div>
+        <div class="block alert mt fragment">
+          <div class="block-title">Pitfall: skipping the one-batch test</div>
+          <div class="block-body small">Don't launch a 10-hour run to see whether the code works. A pipeline that can't drive 32 examples to zero loss has a bug in the data, labels, loss or update, and no hyperparameter will save it.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~5 min. The two checks take seconds.</aside>
+</section>
+
+<section class="slide">
+  <h2>Reading learning curves: diagnose each run</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:560px 1fr;gap:30px;align-items:center">
+      <figure class="fig"><img src="assets/fig/ch03/ch03-curve-gallery.svg" alt="Six real training runs, each with one thing wrong" style="height:540px"></figure>
+      <div>
+        <p class="small" style="margin-top:0">Six real runs of our MLP. Navy = training loss, pink dashed = validation loss. What went wrong in each?</p>
+        <ol class="clean small" style="list-style:none;padding:0">
+          <li class="fragment"><b>(a)</b> healthy: both fall and level off, small gap</li>
+          <li class="fragment"><b>(b)</b> Adam with \(\eta=0.02\): validation jumps around → <b>η too high</b></li>
+          <li class="fragment"><b>(c)</b> SGD with \(\eta=5\times10^{-4}\): still falling steeply at epoch 15 → <b>η too low</b></li>
+          <li class="fragment"><b>(d)</b> 2000 images: validation lowest at epoch 7, then climbs → <b>overfitting</b></li>
+          <li class="fragment"><b>(e)</b> 3 hidden units: both plateau high and close → <b>underfitting</b></li>
+          <li class="fragment"><b>(f)</b> data sorted by class, never shuffled: per-step spikes whenever a new class begins → <b>data order</b></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~5 min. Cover the right column and let students diagnose each panel first. (d) is Ch 1's degree curve with epochs on the x-axis.</aside>
+</section>
+
+<section class="slide">
+  <h2>From symptom to first fix</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:18px">
+      <tr><th>Symptom</th><th>Likely cause</th><th>First fix</th></tr>
+      <tr><td>loss jumps, spikes, or <code>nan</code></td><td>learning rate too high</td><td>divide η by 3–10; add warmup</td></tr>
+      <tr><td>slow, steady decline</td><td>learning rate too low</td><td>multiply η by 3–10</td></tr>
+      <tr><td>train ↓, validation ↑</td><td>overfitting</td><td>early stopping, weight decay, dropout, more data</td></tr>
+      <tr><td>both high and close</td><td>underfitting: model too small or too regularised</td><td>bigger model, less regularisation, train longer</td></tr>
+      <tr><td>spikes at a regular period</td><td>data order: not shuffled</td><td><code>shuffle=True</code></td></tr>
+      <tr><td>validation better than training</td><td>dropout or augmentation on in training only</td><td>usually fine; compare in eval mode</td></tr>
+      <tr><td>flat from the start</td><td>dead signal: init, a bug, or a frozen graph</td><td>check init, run the two checks</td></tr>
+    </table>
+    <p class="small mt fragment">Two habits: if the loss has several terms, <b>log each term</b> (a fine-looking total can hide one term that never moves); and compare the loss with the <b>metric</b> you care about.</p>
+  </div>
+  <aside class="notes">~2 min. Reference slide. In GANs or reinforcement learning the loss isn't a progress measure at all.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where <code>nan</code> comes from</h2>
+  <div class="content">
+    <p style="margin:0 0 8px">One <code>nan</code> in the loss spreads through every gradient and ruins the weights in one step. The usual sources, each reproduced in the script:</p>
+    <div class="cols stretch" style="grid-template-columns:1fr 1fr;gap:14px">
+      <div class="card fragment"><h3>\(\log 0\)</h3><p>Softmax, then \(-\log p\): logits \((0,120)\), true class 0, \(e^{-120}\) underflows to 0 in float32 and \(-\log0=\infty\). <code>F.cross_entropy</code> on the logits (log-sum-exp) returns <b>120.0</b>. Also \(0\cdot\log0=\) <code>nan</code>.</p></div>
+      <div class="card fragment"><h3>Division by (almost) zero</h3><p>A standard deviation, norm or count that can be 0. Add an \(\epsilon\), as BN does.</p></div>
+      <div class="card fragment"><h3>float16 overflow</h3><p>Largest float16 is 65,504, so \(300^2\) is already <code>inf</code>, and \(\infty-\infty=\) <code>nan</code>.</p></div>
+      <div class="card fragment"><h3>Exploding updates; bad data</h3><p>Too-large η or init (our 20-layer MLP with \(\Normal(0,0.1^2)\) hit <code>nan</code> within one epoch); gradient clipping guards RNNs (Ch 7). Check <code>torch.isfinite(x).all()</code> once on the data.</p></div>
+    </div>
+    <p class="small mt fragment">To find the <b>first</b> operation that produced a <code>nan</code>: run a few steps inside <code>torch.autograd.detect_anomaly()</code> (slow: only while debugging).</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Shape bugs are semantic, not syntactic</h2>
+  <div class="content">
+    <p>The dangerous shape bugs don't crash: the code runs and computes something else.</p>
+<pre class="code mt" style="font-size:17px">y_hat = <span class="f">model</span>(X)                  <span class="c"># (N, 1)  regression head</span>
+loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()   <span class="c"># y: (N,)  →  broadcasts to (N, N)!</span>
+<span class="c"># every prediction minus every target: N = 4 gives "MSE" 2.375; the real MSE is 0.025</span>
+<span class="k">assert</span> y_hat.shape == y.shape     <span class="c"># assert the shapes you expect, at every boundary</span></pre>
+    <p class="fragment mt">Training still runs, and the loss still falls. Only an assertion, or a number that looks wrong, will tell you.</p>
+  </div>
+  <aside class="notes">~2 min. Ch 1 already said: always check the shapes.</aside>
+</section>
+
+<section class="slide">
+  <h2>Change one thing at a time</h2>
+  <div class="content">
+    <div class="flow" style="gap:16px">
+      <div class="node blue" style="min-width:210px">Baseline<small>a published model with its published settings</small></div><div class="arrow"></div>
+      <div class="node green fragment" style="min-width:210px">Reproduce<small>its number, first</small></div><div class="arrow fragment"></div>
+      <div class="node yellow fragment" style="min-width:210px">Change ONE thing<small>measure on validation</small></div><div class="arrow fragment"></div>
+      <div class="node hero fragment" style="min-width:150px">Keep or revert</div>
+    </div>
+    <div class="block example mt-lg fragment">
+      <div class="block-title">Example: a CoordConv-UNet paper for organ segmentation</div>
+      <div class="block-body">It adds coordinate channels to a U-Net (Ch 6) and trains with extra loss terms. Without the authors' code, don't build it all at once: reproduce the plain U-Net with the paper's optimiser, batch size and learning-rate rule; then add the coordinate layers; then the losses, checking validation after each.</div>
+    </div>
+    <p class="lead center mt fragment">When something doesn't work, <span class="em">simplify towards the baseline</span>. Every extra component is one more place for a silent bug.</p>
+  </div>
+  <aside class="notes">~2 min. The lecture's best advice is about method, not code.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>(a)</h3><p>A 100-class classifier starts with a loss of 9.2. Plausible? What do you check first?</p>
+        <p class="answer fragment" data-step="2">No: uniform gives \(\ln100\approx4.61\). 9.2 means a confident, wrong head. Check the head's init, and that the loss gets logits and the right labels.</p></div>
+      <div class="card"><h3>(b)</h3><p>Your net overfits one batch perfectly, but on the full data both losses stay at 2.30 for 5 epochs. Two likely causes?</p>
+        <p class="answer fragment" data-step="2">η too high (collapsed to class frequencies) or far too low; a loader that pairs images with wrong labels on the full data; a dead signal from init in a deep net.</p></div>
+      <div class="card"><h3>(c)</h3><p>Training loss falls smoothly; validation falls until epoch 6, then rises. What do you do?</p>
+        <p class="answer fragment" data-step="2">Keep the epoch-6 checkpoint (early stopping), then try more regularisation (weight decay, dropout) or more data.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="3"></span></div>
+  </div>
+  <aside class="notes">~4 min.</aside>
+</section>
+
+<!-- ===================================================== PART 5 (~15 min) -->
+<section class="slide divider" data-title="Hyperparameter tuning">
+  <p class="tagline">Tune on validation, report on test. Sample on a log scale. Trust nothing measured on one seed.</p>
+  <aside class="notes">Part 5 · ~15 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>What to tune, and in what order</h2>
+  <div class="content">
+    <p>Knobs: learning rate, schedule, batch size, weight decay, dropout, width, depth. They don't matter equally.</p>
+    <div class="flow mt" style="gap:12px">
+      <div class="node hero">Data quality</div><div class="arrow"></div>
+      <div class="node green">Architecture &amp; pre-training</div><div class="arrow"></div>
+      <div class="node blue">Loss</div><div class="arrow"></div>
+      <div class="node gray">Optimiser settings</div>
+    </div>
+    <p class="small muted center" style="margin-top:4px">roughly where improvements come from, biggest first</p>
+    <div class="cols stretch mt">
+      <div class="card yellow fragment"><h3>1. Make it work</h3><p>Adjust the knobs you're least sure of, one at a time, on a <b>multiplicative</b> scale: guess \(\eta=0.2\)? Try 0.1, 0.2, 0.5; if 0.5 wins, try 1.0…</p></div>
+      <div class="card pink fragment"><h3>2. Make it the best</h3><p>Search several hyperparameters jointly and systematically. Within the optimiser, <b>η matters most</b>: with fewer than 10 trials, tune only η (Tuning Playbook).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Grid search vs random search <span class="sub">Bergstra &amp; Bengio, 2012</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <figure class="fig"><img src="assets/fig/ch03/ch03-grid-random.svg" alt="Nine trials: the grid tests 3 values of the important hyperparameter and misses the peak; random search tests 9" style="width:720px"></figure>
+      <ul class="clean small">
+        <li>Usually only a few hyperparameters matter: <b>low effective dimensionality</b></li>
+        <li class="fragment">A 3×3 grid spends 9 runs on only <b>3</b> values of the one that matters (best found: 0.24 of the peak)</li>
+        <li class="fragment">9 random trials try <b>9</b> values of each (best: 0.98)</li>
+        <li class="fragment">You don't know in advance which one is important, and random search doesn't need to</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Random search found models as good as or better than grid search "within a small fraction of the computation time".</aside>
+</section>
+
+<section class="slide">
+  <h2>Sample on a log scale</h2>
+  <div class="content">
+    <p>A learning rate in \([10^{-5},10^{-1}]\) spans four orders of magnitude; \(10^{-4}\to10^{-3}\) matters as much as \(10^{-3}\to10^{-2}\).</p>
+    <div class="cols stretch mt">
+      <div class="card red fragment"><h3>Uniform on \([10^{-5},10^{-1}]\)</h3><p>\(P(\eta&lt;10^{-2})=\frac{10^{-2}-10^{-5}}{10^{-1}-10^{-5}}\approx0.100\): <b>90%</b> of the draws land in the top decade.</p></div>
+      <div class="card green fragment"><h3>Log-uniform: \(\eta=10^{u}\), \(u\sim U(-5,-1)\)</h3><p>Each decade gets <b>25%</b> of the draws. Same for weight decay; width and dropout are fine on a linear scale.</p></div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: a linear grid on a log-scale hyperparameter</div>
+      <div class="block-body">
+        <div class="xline"><code>lr in [0.001, 0.034, 0.067, 0.1]</code>, or <code>uniform(1e-5, 1e-1)</code></div>
+        <div class="cline"><code>lr = 10 ** rng.uniform(-5, -1)</code>, or <code>[1e-4, 3e-4, 1e-3, 3e-3]</code>. Optuna: <code>trial.suggest_float("lr", 1e-5, 1e-1, log=True)</code></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: grid vs random, linear vs log</h2>
+  <div class="content top">
+    <div class="demo" data-demo="search" data-n="9"></div>
+  </div>
+  <aside class="notes">~3 min. (1) 9 runs: the grid tests 3 learning rates and misses the narrow peak near 2.4×10⁻³; random search tests 9. Press "New random draw" several times: random usually lands near the peak; the grid never changes. (2) 25 runs: the grid still tests only 5 values. (3) Switch random search to uniform sampling: almost every draw piles up in [10⁻², 10⁻¹], far from the peak. Dropout barely matters here, on purpose.</aside>
+</section>
+
+<section class="slide">
+  <h2>Smarter search: the idea behind Optuna</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <svg viewBox="0 0 640 260" width="640" aria-label="The tuning loop: sampler proposes hyperparameters, train one epoch, report the validation score, the pruner continues or prunes, the study records every trial and teaches the sampler">
+        <defs><marker id="op-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+        <g style="font-family:Sarabun,Arial,sans-serif;font-size:16px" text-anchor="middle">
+          <rect x="10" y="20" width="170" height="64" rx="10" fill="#E8EAED"/><text x="95" y="48">sampler</text><text x="95" y="70" style="font-size:14px">(e.g. TPE)</text>
+          <rect x="235" y="20" width="170" height="64" rx="10" fill="#AECBFA"/><text x="320" y="48">hyperparameters</text><text x="320" y="70" style="font-size:14px">of one trial</text>
+          <rect x="460" y="20" width="170" height="64" rx="10" fill="#C6F6D5"/><text x="545" y="48">train for</text><text x="545" y="70" style="font-size:14px">one more epoch</text>
+          <rect x="460" y="170" width="170" height="64" rx="10" fill="#FFE8A3"/><text x="545" y="198">validation score</text><text x="545" y="220" style="font-size:14px">so far</text>
+          <rect x="235" y="170" width="170" height="64" rx="10" fill="#E8EAED"/><text x="320" y="198">pruner: worse than</text><text x="320" y="220" style="font-size:14px">the median at this epoch?</text>
+          <rect x="10" y="170" width="170" height="64" rx="10" fill="#E8EAED"/><text x="95" y="198">study</text><text x="95" y="220" style="font-size:14px">record of all trials</text>
+          <g stroke="#5F6368" stroke-width="2" fill="none" marker-end="url(#op-a)">
+            <line x1="182" y1="52" x2="231" y2="52"/><line x1="407" y1="52" x2="456" y2="52"/>
+            <line x1="545" y1="86" x2="545" y2="166"/><line x1="458" y1="202" x2="409" y2="202"/>
+            <line x1="233" y1="202" x2="184" y2="202"/><line x1="95" y1="168" x2="95" y2="88"/>
+            <path d="M380 168 C 420 130, 470 120, 500 90"/>
+          </g>
+          <g style="font-size:13px;fill:#5F6368"><text x="206" y="44">proposes</text><text x="433" y="194">report</text><text x="208" y="194">prune</text><text x="60" y="132">learns</text><text x="470" y="140">continue</text></g>
+        </g>
+      </svg>
+      <ul class="clean small">
+        <li><b>Trial</b>: one configuration trained and scored on validation; <b>study</b>: all trials</li>
+        <li class="fragment"><b>Sampler</b> (TPE by default): models which regions scored well and samples more there</li>
+        <li class="fragment"><b>Pruner</b>: stops a trial whose score after a few epochs is below the median of earlier trials. Most bad configurations are bad from the start. Hyperband takes this furthest.</li>
+      </ul>
+    </div>
+    <p class="small muted mt fragment">Lab I puts Chapters 2–3 together on FashionMNIST: a validation split, logging of every loss term, best and latest checkpoints, and an Optuna study over η, weight decay and dropout with a median pruner.</p>
+  </div>
+  <aside class="notes">~2 min. Akiba et al. (2019). Every trial, finished or pruned, teaches the sampler.</aside>
+</section>
+
+<section class="slide">
+  <h2>Tune on validation, report on test, and count the seeds</h2>
+  <div class="content">
+    <ul class="clean">
+      <li>The more configurations you try, the more the best validation score is <b>inflated by luck</b>: you picked the winner by that very score. A 200-trial study has fitted the validation set a little.</li>
+      <li class="fragment">So keep a test set that <b>no tuning decision</b> has seen, evaluate the final configuration on it <b>once</b>, and report that number</li>
+    </ul>
+    <div class="block example mt fragment">
+      <div class="block-title">How big is seed noise? (book §3.6)</div>
+      <div class="block-body">Five seeds, nothing else changed, 3 epochs of AdamW on our MLP: validation accuracy from <b>86.71%</b> to <b>88.03%</b>, mean 87.23%, std 0.58 points. A "gain" of half a point from a new trick, on one seed, is indistinguishable from this noise. <b>Report mean ± std over at least 3 seeds.</b></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Henderson et al. (2018), deep RL: the same algorithm and hyperparameters on 10 seeds, split into two groups of 5, gave two learning curves whose difference was statistically significant.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: a well-tuned baseline beats newer models</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Problem</h3><p>By 2017 language modelling had a stream of new recurrent architectures, each with lower perplexity. The plain LSTM was "outdated".</p></div>
+      <div class="card fragment"><h3>What they did</h3><p>Melis, Dyer &amp; Blunsom (DeepMind) gave the <b>old</b> models the same treatment: large-scale automatic tuning (Vizier) for every architecture, on validation only. ~1500 trials for the best LSTM.</p></div>
+      <div class="card hero fragment"><h3>Result</h3><p>Tuned LSTM: test perplexity <b>58.3</b> on Penn Treebank, below 62.4 (architecture search) and 65.4 (recurrent highway nets). Seeds alone moved it by ~0.4.</p></div>
+    </div>
+    <p class="lead center mt-lg fragment">Much of the "progress" was <span class="em">tuning budget</span>. Tune both sides equally, report seeds, and treat a gap below the seed noise as a tie.</p>
+  </div>
+  <aside class="notes">~2 min. Book-only section. On WikiText-2: 65.9 vs a previous best of 87.7. AWD-LSTM, published at the same time, reached 57.3: the old architecture had plenty left in it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Read in the book: training faster and reproducibly (§3.6)</h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="scale"></i></div><h3>Batch size &amp; η</h3><p>Batch × k → η × k for SGD (linear scaling, with warmup); about η × √k for Adam. Starting points, not laws.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="layers"></i></div><h3>Gradient accumulation</h3><p>4 micro-batches of 32, each loss ÷ 4, one step = a batch of 128 (gradients agree to 7.5×10⁻⁹). BN still sees 32.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="chip"></i></div><h3>Mixed precision</h3><p>float16 needs <b>loss scaling</b> (gradients below 6×10⁻⁸ round to 0); bfloat16 has float32's range and needs none.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="lock"></i></div><h3>Seeds &amp; tracking</h3><p>Seed every RNG and the DataLoader; one config object per run; log every term; scripts, not notebooks.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Not covered in the lecture: read §3.6 before Lab I. code/ch03/ch03_reproducibility.py runs all four.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~7 min) -->
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:21px">
+      <li class="fragment"><span>Initialise so the signal keeps its variance: \(\Var(z)=n\Var(w)\E[x^2]\) gives \(2/n_{\text{in}}\) for ReLU (He), \(2/(n_{\text{in}}+n_{\text{out}})\) for tanh (Xavier)</span></li>
+      <li class="fragment"><span>BatchNorm standardises each unit over the batch and uses running averages in eval mode; LayerNorm standardises each example</span></li>
+      <li class="fragment"><span>Momentum = EMA of gradients, window \(1/(1-\beta)\); Adam divides by a moving gradient size; AdamW decouples weight decay; warm up, then decay</span></li>
+      <li class="fragment"><span>Regularisers live in the loss (label smoothing), the optimiser (weight decay, early stopping) or the architecture (dropout)</span></li>
+      <li class="fragment"><span>Debug with checks whose answer you know: initial loss ≈ ln C, overfit one batch, read both curves, find the first <code>nan</code>, assert shapes</span></li>
+      <li class="fragment"><span>Random search on a log scale, on validation only; test once; several seeds</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:15.5px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Launch the full run without overfitting one batch</td><td>Overfit 32 examples to ≈ 0 loss in seconds, then scale up</td><td>Loss on the fixed batch after 200 steps ≫ 0</td></tr>
+      <tr><td>Ignore an initial loss far from ln C</td><td>Check it before training: ln 10 = 2.303</td><td>Print the untrained model's loss on one batch</td></tr>
+      <tr><td>BatchNorm with a tiny batch, or no <code>model.eval()</code></td><td>Batches of 16+, or LayerNorm/GroupNorm; always <code>eval()</code> for inference</td><td>Predictions change with the batch</td></tr>
+      <tr><td><code>Adam(weight_decay=λ)</code> called weight decay</td><td>AdamW; exclude biases and norm parameters</td><td>Change λ 10×: nothing changes</td></tr>
+      <tr><td>A linear grid on a log-scale hyperparameter</td><td>Sample log η uniformly; grids like 10⁻⁴, 3·10⁻⁴, 10⁻³</td><td>Histogram the samples on a log axis</td></tr>
+      <tr><td>Change several things at once, or report one seed</td><td>One change per run; mean ± std over ≥ 3 seeds</td><td>Rerun the baseline with another seed</td></tr>
+      <tr><td>log of a softmax; float16 without loss scaling</td><td>Logits into <code>cross_entropy</code>; <code>GradScaler</code> or bfloat16</td><td><code>torch.isfinite(loss)</code>; <code>detect_anomaly()</code></td></tr>
+      <tr><td>Watch only the training loss</td><td>Plot train and validation loss and the metric, every epoch</td><td>A training curve with nothing next to it</td></tr>
+      <tr><td>Add loss terms on very different scales</td><td>Log each term; set each \(\lambda_i\) against its term's size</td><td>One term's curve is flat while the total falls</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>FashionMNIST, 784 pixels → 10 classes, human labels. No new task: this chapter changes how we train, not what.</div>
+      <div><h4>Model</h4>the 784-256-256-10 MLP with He initialisation, optional BatchNorm (or LayerNorm) and dropout; still no assumption about the input's structure</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{cross-entropy}}\), reshaped by \(\regterm{\text{label smoothing}}\) (fix: overconfidence), \(+\ \lambda\,\regterm{\text{decoupled weight decay}}\) (prior: small weights), plus early stopping and dropout as implicit regularisers</div>
+      <div><h4>Evaluation</h4>train vs validation curves for diagnosis and tuning; random search on validation only; test set once; mean ± std over seeds</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's Appendix F. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill blue">derive</span> Let \(z\) have a density symmetric around 0 with \(\Var(z)=\sigma^2\). Show \(\E[\mathrm{ReLU}(z)^2]=\sigma^2/2\). Then use \(\Var(z)=n\Var(w)\E[x^2]\) to show that \(\Var(w)=2/n_{\text{in}}\) keeps the second moment constant from one ReLU layer to the next.</div></li>
+      <li><div><span class="pill green">compute</span> With \(\beta=0.8\) and gradients \(g=(2,\,2,\,-1)\), compute \(v_1,v_2,v_3\), the bias-corrected \(v_3/(1-\beta^3)\), and the effective window. Then Adam's first step for one weight with \(g_1=-4\) (defaults).</div></li>
+      <li><div><span class="pill green">compute</span> One unit sees \(z=(0,\,4,\,8,\,4)\); \(\gamma=1\), \(\beta=0\), \(\epsilon=0\). Compute the BatchNorm outputs. From running mean 0 and variance 1 with \(\alpha=0.1\), compute the running statistics after this batch and the eval-mode output for \(z=4\).</div></li>
+      <li><div><span class="pill green">compute</span> \(\vh=(1,\,3,\,2,\,6,\,4)\), inverted dropout with PyTorch's \(p=0.4\), mask \((1,1,0,1,0)\). Training output? Show \(\E[\tilde h_j]=h_j\) for any \(p&lt;1\). What goes wrong at test time without rescaling?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: E[ReLU(z)²] = ∫₀^∞ u²f(u)du = ½E[z²] = σ²/2; then Var(z⁺) = n·(2/n)·½·Var(z) = Var(z). E2: v = 0.4, 0.72, 0.376; corrected 0.376/0.488 ≈ 0.770; window 5 steps. Adam: m₁ = −0.4, s₁ = 0.016, m̂ = −4, ŝ = 16, step +η (exactly η against the gradient). E3: μ = 4, σ² = 8, σ ≈ 2.828, outputs ≈ (−1.414, 0, 1.414, 0); running μ̂ = 0.4, unbiased var 32/3 ≈ 10.667, σ̂² ≈ 1.967; eval z = 4 → (4 − 0.4)/√1.967 ≈ 2.567, not 0. E4: (1, 3, 0, 6, 0)/0.6 ≈ (1.667, 5, 0, 10, 0); E = (1−p)·h/(1−p) + p·0 = h; without rescaling the training inputs average 0.6h, so at test time the next layer sees inputs 1/0.6 ≈ 1.67× larger than anything it saw (the original paper rescaled weights at test time instead).</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist start5">
+      <li><div><span class="pill yellow">concept</span> Name the likely problem and one fix: (a) loss 2.30 at step 0 and still 2.30 after 3 epochs; (b) training loss → 0.05, validation bottoms at 0.40 at epoch 8 and is 0.90 at epoch 40; (c) the loss becomes <code>nan</code> at step 1200; (d) a spike at the start of every epoch.</div></li>
+      <li><div><span class="pill pink">design a loss</span> Your model is 89% accurate, but when it says "99% sure" it's right only 93% of the time, and ~2% of training labels look wrong. Which change to the loss? Write it in the template, say which move it is, tag it prior or fix, give the limits, and say which metric you'd watch and on which split you'd choose its strength.</div></li>
+      <li><div><span class="pill green">compute</span> Learning rates in \([10^{-6},10^{-1}]\): (a) what fraction of uniform samples falls below \(10^{-3}\)? Of log-uniform? (b) 16 runs over 2 hyperparameters: distinct values per hyperparameter for a square grid vs random search?</div></li>
+      <li><div><span class="pill yellow">concept</span> <span class="pill">optional</span> SGD, Adam and AdamW all get <code>weight_decay=0.01</code>. Why do Adam and AdamW differ, while for SGD it's plain L2? Which parameters do you exclude? Batch 256 → 512: how would you change η for SGD and for Adam?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: (a) no learning (2.30 = ln 10): run the two checks, then suspect η, a dead init, or parameters not attached to the optimiser; (b) overfitting: keep the epoch-8 checkpoint, add weight decay/dropout, more data; (c) divergence: lower η or add warmup, check log 0, division by zero, fp16 overflow, clip gradients for RNNs; (d) not shuffled: shuffle=True. E6: label smoothing, (1−ε)·CE(y, p) + ε·CE(u, p): a reshape (or an added term towards uniform), a fix for overconfidence with the prior "some labels are wrong"; ε→0 plain CE, ε→1 uniform target; watch calibration (accuracy among ~99%-confident predictions, or ECE) with accuracy; choose ε on validation, report test once. E7: (a) uniform ≈ 0.010; log-uniform 3/5 = 60%; (b) 4×4 grid: 4 values each; random: 16 each. E8: Adam adds λθ to the gradient, so decay is divided by √ŝ; AdamW subtracts ηλθ outside the adaptive scaling; for SGD they coincide. Exclude biases and γ, β. Doubling the batch: SGD η × 2 (with warmup); Adam η × √2 ≈ 1.414; then check on validation.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="grid"></i></div><h3>Chapter 4: Convolutional neural networks</h3><p>Our MLP flattens 784 pixels, so its first layer alone has 784 × 256 weights; a 224 × 224 colour photo would need 38.5 million per 256 units. Worse, a T-shirt shifted by two pixels is a completely different input. Convolution builds both facts into the architecture.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 3 scripts from the course site (Code &amp; labs): <code>ch03_init_variance.py</code> and <code>ch03_debug_recipe.py</code>. Read §3.6 and try exercises E1–E7.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

@@ -705,3 +705,26 @@ pre.code { margin: 0; font-size: 17px; line-height: 1.5; overflow: hidden; }
 .splits .sbar em { flex: none; width: 70px; font-style: normal; font-size: 14px; color: var(--muted); padding-left: 6px; }
 .derive.tight .katex-display { margin: 0; }
 .derive.tight .katex { font-size: 1em; }
+
+/* ---------- number grids (feature maps, kernels, pooling): <table class="mgrid"> ---------- */
+table.mgrid { border-collapse: collapse; }
+table.mgrid td { width: 46px; height: 42px; text-align: center; font-family: var(--mono); font-weight: 600; font-size: 18px;
+  border: 2px solid #fff; background: var(--pastel-green-soft); }
+table.mgrid td.b { background: var(--pastel-blue-soft); } table.mgrid td.bb { background: var(--pastel-blue); }
+table.mgrid td.g { background: var(--pastel-green); } table.mgrid td.y { background: var(--pastel-yellow); }
+table.mgrid td.ys { background: var(--pastel-yellow-soft); } table.mgrid td.pk { background: var(--chula-pink-soft); }
+table.mgrid td.ring { outline: 3px solid var(--chula-pink); outline-offset: -3px; }
+table.mgrid.sm td { width: 38px; height: 34px; font-size: 16px; }
+/* Grad-CAM demo: six step panels */
+.demo .gc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.demo .gc .pan { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; box-shadow: var(--shadow); transition: opacity .2s; min-height: 170px; }
+.demo .gc .pan.off { opacity: .2; }
+.demo .gc h4 { margin: 0 0 8px; font-size: 15px; color: var(--navy); font-weight: 700; }
+.demo .gc .gcn { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--chula-pink); color: #fff; font-size: 13px; margin-right: 8px; }
+.demo .gc .gcb { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.demo .gc .gcm { text-align: center; }
+.demo .gc .cap { font-size: 14px; color: var(--muted); margin-top: 3px; }
+.demo .gc .gca { font-family: var(--mono); font-weight: 700; font-size: 20px; background: var(--chula-pink-soft); padding: 10px 14px; border-radius: 8px; }
+.demo .gc canvas { box-shadow: none; }
+@media print { .demo .gc .pan.off { opacity: 1; } }
+.demo .gc table.mgrid td { width: 62px; }

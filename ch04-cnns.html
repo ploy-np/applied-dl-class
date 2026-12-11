@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 4 · Convolutional Neural Networks · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 4"
+      data-pdf="pdf/ch04-cnns.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 4</div>
+    <h1>Convolutional Neural Networks</h1>
+    <div class="subtitle">Convolution, pooling, and classic architectures</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 4 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 20 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 25 · Part 2 30 · break 10 · Part 3 20 · Part 4 15 · Part 5 22 · case study and wrap-up 10. Five live demos (convolution, output size, receptive field, shift test, Grad-CAM): present from the browser, not the PDF. Students should know the MLP and the FashionMNIST pipeline from Chapters 2–3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 2 MIN</div>
+      <p>In Chapter 3 our MLP flattened each 28×28 FashionMNIST image into 784 numbers. Two experiments:</p>
+      <p>(1) Shuffle all the pixels with <em>one fixed</em> permutation, for training and test images alike. Does the MLP do worse?<br>(2) Shift every test image 3 pixels to the right. What happens to its accuracy?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How can a network recognise a pattern <b>wherever it appears</b> in an image, without learning it again at every position?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. (1) No: the MLP never knew which pixels were neighbours, so a fixed shuffle changes nothing for it. (2) It collapses: 88.9% → 32.6% for a 3-pixel shift (we measure this in Part 4). Two facts the flattening threw away: neighbourhood and position-independence. Today puts both back into the architecture.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>explain why an <b>MLP on raw pixels</b> scales badly and ignores the image's structure</span></li>
+      <li><span>compute a <b>convolution</b> by hand, and derive the output size \(\lfloor(n+2p-f)/s\rfloor+1\)</span></li>
+      <li><span>count the <b>parameters and multiply–adds</b> of a convolutional layer, with channels and bias</span></li>
+      <li><span>explain <b>padding, stride, pooling, receptive fields</b>, and equivariance versus invariance</span></li>
+      <li><span>read <b>LeNet, AlexNet and VGG</b>, and say why global average pooling replaced big dense heads</span></li>
+      <li><span>build a <b>CNN in PyTorch</b>, and check what it looks at with <b>CAM and Grad-CAM</b></span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">An image, or anything laid out on a grid like one, goes into a CNN</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="eye"></i></div><h3>Eye screening</h3><p>Grading diabetic retinopathy from retinal photos at specialist level.</p></div>
+      <div class="card pink"><div class="icon-lg"><i data-icon="health"></i></div><h3>Thai clinics</h3><p>Validated on Thailand's national screening programme, then deployed: today's case study.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="sun"></i></div><h3>Agriculture</h3><p>Plant disease from leaf photos: 14 crops, 26 diseases.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="globe"></i></div><h3>Land use</h3><p>Sentinel-2 satellite patches → forest, river, residential…</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="tool"></i></div><h3>Manufacturing</h3><p>Scratches, cracks and missing parts (MVTec AD).</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="mic"></i></div><h3>Audio</h3><p>A log-mel spectrogram <em>is</em> an image: run an image CNN on it.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="search"></i></div><h3>Astronomy</h3><p>Galaxy shapes, with the sky's rotation symmetry built in.</p></div>
+      <div class="card hero"><div class="icon-lg"><i data-icon="box"></i></div><h3>Running example</h3><p>A camera over a conveyor belt; a CNN picks one of 7 bins for each item.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The waste sorter is the same running example as Chapter 1 (paper, metal, plastic, glass, fabric, electronics, general), now from camera images instead of features.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today only the model M changes</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the model M highlighted: today M is a CNN">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hb-b)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;font-weight:700;fill:#E0006C">M</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-p)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: an image, a tensor \(C\times H\times W\); <span style="color:#3B5BA9;font-weight:700">y</span>: one of 7 bins</li>
+        <li class="fragment"><b class="pink">M</b>: a <b>CNN</b>, built from the structure of images (today's change)</li>
+        <li class="fragment">\(\vtheta\): small kernels, <b>shared</b> across all positions</li>
+        <li class="fragment">\(\ell\): cross-entropy, exactly as in Chapters 1–3</li>
+        <li class="fragment">Learning: the same loop as before. Predict → compare with \(\ell\) → update \(\vtheta\) by backprop</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Call back to slide 9 of Chapter 1. Nothing about training changes today: the same loss, optimiser and loop from Chapters 2–3. What changes is the shape of M, and that is where a new prior lives.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Today we change the model box</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>an image \(\vx\in\R^{C\times H\times W}\) → one of \(K\) classes; human labels. Multiclass classification (Ch 1) on features the network learns itself</div>
+      <div><h4>Model</h4>pixels on a grid → <b>locality</b> and <b>translation equivariance</b> → convolution layers with shared kernels, pooling, then a small classifier head</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{cross-entropy}}+\reg\cdot\regterm{\norm{\mW}_2^2}\) as before; the new prior lives in the architecture: weight sharing is a <b>hard</b> prior</div>
+      <div><h4>Evaluation</h4>top-1 and top-5 accuracy on a held-out test set; near-duplicate photos (same item, same session) must not straddle the split</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~25 min) -->
+<section class="slide divider" data-title="Why convolution">
+  <p class="tagline">Two facts about images, built into the layer: look locally, and use the same detector everywhere.</p>
+  <aside class="notes">Part 1 · ~25 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The MLP-on-pixels problem</h2>
+  <div class="content">
+    <p>Put a dense layer with 1000 units on one photo from the waste-sorting camera, \(1000\times1000\) RGB:</p>
+    <div class="eq">\[\underbrace{1000\cdot1000\cdot3}_{3\text{ million inputs}}\times\underbrace{1000}_{\text{units}} = 3\times10^{9}\ \text{weights, in the first layer alone}\]</div>
+    <div class="cols mt">
+      <table class="dt compare fragment">
+        <tr><th>image</th><th>first-layer weights \(3n^2\cdot1000\)</th></tr>
+        <tr><td>28×28 grey (FashionMNIST)</td><td>784,000</td></tr>
+        <tr><td>224×224 colour</td><td>≈ 150 million</td></tr>
+        <tr><td>1000×1000 colour</td><td>3 billion</td></tr>
+      </table>
+      <div>
+        <div class="card red fragment"><h3>Problem 1: size</h3><p>Grows <b>quadratically</b> in the side length: double the resolution, four times the weights.</p></div>
+        <div class="card red mt fragment"><h3>Problem 2: position</h3><p>Each weight belongs to one pixel. A unit that fires on a bottle neck at the top left knows nothing about one at the bottom right.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. (The grey 28×28 row is 784·1000 because there is one channel.) Problem 2 costs data, since every position must be learned from its own examples, and it means a shifted image can be classified differently. We measure exactly that in Part 4.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two assumptions about images</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>Locality</h3><p>The pixels that matter for a local pattern (an edge, a corner, a bottle cap) are close together. An edge detector only needs a <b>small window</b>.</p></div>
+      <div class="card green"><h3>Translation equivariance</h3><p>A pattern means the same thing wherever it appears. A detector useful at one position is useful <b>everywhere</b>.</p></div>
+    </div>
+    <svg viewBox="0 0 1040 250" width="1000" class="chart mt fragment" aria-label="A dense layer connects 6 pixels to 4 outputs with 24 weights; a convolution connects each output to 3 neighbours with the same 3 weights">
+      <g stroke="#9AA0A6" stroke-width="1.2">
+        <line x1="60" y1="190" x2="115" y2="60"/><line x1="60" y1="190" x2="170" y2="60"/><line x1="60" y1="190" x2="225" y2="60"/><line x1="60" y1="190" x2="280" y2="60"/>
+        <line x1="115" y1="190" x2="115" y2="60"/><line x1="115" y1="190" x2="170" y2="60"/><line x1="115" y1="190" x2="225" y2="60"/><line x1="115" y1="190" x2="280" y2="60"/>
+        <line x1="170" y1="190" x2="115" y2="60"/><line x1="170" y1="190" x2="170" y2="60"/><line x1="170" y1="190" x2="225" y2="60"/><line x1="170" y1="190" x2="280" y2="60"/>
+        <line x1="225" y1="190" x2="115" y2="60"/><line x1="225" y1="190" x2="170" y2="60"/><line x1="225" y1="190" x2="225" y2="60"/><line x1="225" y1="190" x2="280" y2="60"/>
+        <line x1="280" y1="190" x2="115" y2="60"/><line x1="280" y1="190" x2="170" y2="60"/><line x1="280" y1="190" x2="225" y2="60"/><line x1="280" y1="190" x2="280" y2="60"/>
+        <line x1="335" y1="190" x2="115" y2="60"/><line x1="335" y1="190" x2="170" y2="60"/><line x1="335" y1="190" x2="225" y2="60"/><line x1="335" y1="190" x2="280" y2="60"/>
+      </g>
+      <g fill="#AECBFA"><circle cx="60" cy="190" r="15"/><circle cx="115" cy="190" r="15"/><circle cx="170" cy="190" r="15"/><circle cx="225" cy="190" r="15"/><circle cx="280" cy="190" r="15"/><circle cx="335" cy="190" r="15"/></g>
+      <g fill="#C6F6D5" stroke="#6B8174"><circle cx="115" cy="60" r="15"/><circle cx="170" cy="60" r="15"/><circle cx="225" cy="60" r="15"/><circle cx="280" cy="60" r="15"/></g>
+      <text x="197" y="236" text-anchor="middle" style="font-size:19px;font-weight:600">fully connected: 6 × 4 = 24 weights</text>
+      <g transform="translate(560,0)">
+        <g stroke-width="2.6">
+          <line x1="60" y1="190" x2="115" y2="60" stroke="#1A2B4C"/><line x1="115" y1="190" x2="115" y2="60" stroke="#E0006C" stroke-dasharray="7 5"/><line x1="170" y1="190" x2="115" y2="60" stroke="#6B8174" stroke-dasharray="2 4"/>
+          <line x1="115" y1="190" x2="170" y2="60" stroke="#1A2B4C"/><line x1="170" y1="190" x2="170" y2="60" stroke="#E0006C" stroke-dasharray="7 5"/><line x1="225" y1="190" x2="170" y2="60" stroke="#6B8174" stroke-dasharray="2 4"/>
+          <line x1="170" y1="190" x2="225" y2="60" stroke="#1A2B4C"/><line x1="225" y1="190" x2="225" y2="60" stroke="#E0006C" stroke-dasharray="7 5"/><line x1="280" y1="190" x2="225" y2="60" stroke="#6B8174" stroke-dasharray="2 4"/>
+          <line x1="225" y1="190" x2="280" y2="60" stroke="#1A2B4C"/><line x1="280" y1="190" x2="280" y2="60" stroke="#E0006C" stroke-dasharray="7 5"/><line x1="335" y1="190" x2="280" y2="60" stroke="#6B8174" stroke-dasharray="2 4"/>
+        </g>
+        <g fill="#AECBFA"><circle cx="60" cy="190" r="15"/><circle cx="115" cy="190" r="15"/><circle cx="170" cy="190" r="15"/><circle cx="225" cy="190" r="15"/><circle cx="280" cy="190" r="15"/><circle cx="335" cy="190" r="15"/></g>
+        <g fill="#C6F6D5" stroke="#6B8174"><circle cx="115" cy="60" r="15"/><circle cx="170" cy="60" r="15"/><circle cx="225" cy="60" r="15"/><circle cx="280" cy="60" r="15"/></g>
+        <g style="font-size:20px;font-style:italic"><line x1="380" y1="50" x2="420" y2="50" stroke="#1A2B4C" stroke-width="2.6"/><text x="428" y="57">w₁</text>
+          <line x1="380" y1="85" x2="420" y2="85" stroke="#E0006C" stroke-width="2.6" stroke-dasharray="7 5"/><text x="428" y="92">w₂</text>
+          <line x1="380" y1="120" x2="420" y2="120" stroke="#6B8174" stroke-width="2.6" stroke-dasharray="2 4"/><text x="428" y="127">w₃</text></g>
+        <text x="197" y="236" text-anchor="middle" style="font-size:19px;font-weight:600">convolution: 3 weights, shared by all 4 outputs</text>
+      </g>
+    </svg>
+  </div>
+  <aside class="notes">~3 min. Locality removes almost all the connections (each output sees a small window); weight sharing removes almost all the remaining weights (every window uses the same weights). The shared set of weights is called the kernel or filter.</aside>
+</section>
+
+<section class="slide">
+  <h2>An old idea <span class="sub">From the cat's visual cortex to reading ZIP codes</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="eye"></i></div><h3>1962 · Hubel &amp; Wiesel</h3><p>Neurons in the cat's visual cortex fire only for an edge at one orientation inside a small patch: their <b>receptive field</b>. Cells are arranged in layers of growing complexity.</p></div>
+      <div class="card fragment"><div class="icon-lg"><i data-icon="layers"></i></div><h3>1980 · Fukushima</h3><p>The <b>Neocognitron</b>: alternating feature-detecting and pooling layers.</p></div>
+      <div class="card hero fragment"><div class="icon-lg"><i data-icon="mail"></i></div><h3>1989 · LeCun et al.</h3><p>Such a network trained <b>end to end by backpropagation</b> to read handwritten ZIP codes. That's the CNN.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The convolution operation</h2>
+  <div class="content">
+    <p>Image \(\mX\in\R^{H\times W}\), kernel \(\mathbf{K}\in\R^{f\times f}\). Place the kernel on a window, multiply element by element, add up, add a bias. Slide and repeat:</p>
+    <div class="eq"><div class="eq-label">Convolution (Eq. 4.1)</div>\[Y_{ij}\;=\;b+\sum_{u=0}^{f-1}\sum_{v=0}^{f-1}K_{uv}\,X_{i+u,\,j+v}\]</div>
+    <ul class="clean mt">
+      <li class="fragment">\(Y_{ij}\) is the <b>dot product</b> of the kernel with the \(f\times f\) patch whose top-left corner is \((i,j)\), plus \(b\)</li>
+      <li class="fragment">From Chapter 1: \(\vw\T\vx\) is large when \(\vx\) points the same way as \(\vw\). So convolution is <span class="em">template matching</span>: \(Y_{ij}\) is large where the patch looks like the kernel</li>
+    </ul>
+    <p class="small muted fragment">Strictly this is a <b>cross-correlation</b>; signal processing flips the kernel first. The kernel is learned, so the flip changes nothing a network can represent, and PyTorch's <code>Conv2d</code> computes exactly Eq. 4.1.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: a vertical-edge kernel</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:auto auto auto;justify-content:center;gap:34px;align-items:center">
+      <div class="center"><table class="mgrid">
+        <tr><td class="pk">3</td><td class="pk">0</td><td class="pk">1</td><td class="b">2</td><td class="b">7</td><td class="b">4</td></tr>
+        <tr><td class="pk">1</td><td class="pk">5</td><td class="pk">8</td><td class="b">9</td><td class="b">3</td><td class="b">1</td></tr>
+        <tr><td class="pk">2</td><td class="pk">7</td><td class="pk">2</td><td class="b">5</td><td class="b">1</td><td class="b">3</td></tr>
+        <tr><td class="b">0</td><td class="b">1</td><td class="b">3</td><td class="b">1</td><td class="b">7</td><td class="b">8</td></tr>
+        <tr><td class="b">4</td><td class="b">2</td><td class="b">1</td><td class="b">6</td><td class="b">2</td><td class="b">8</td></tr>
+        <tr><td class="b">2</td><td class="b">4</td><td class="b">5</td><td class="b">2</td><td class="b">3</td><td class="b">9</td></tr>
+      </table><p class="small muted">image (6×6), first window in pink</p></div>
+      <div class="center"><table class="mgrid"><tr><td>1</td><td>0</td><td>−1</td></tr><tr><td>1</td><td>0</td><td>−1</td></tr><tr><td>1</td><td>0</td><td>−1</td></tr></table><p class="small muted">kernel K, b = 0</p></div>
+      <div class="center fragment" data-step="3"><table class="mgrid">
+        <tr><td class="g ring">−5</td><td class="g">−4</td><td>0</td><td>8</td></tr>
+        <tr><td>−10</td><td>−2</td><td>2</td><td>3</td></tr>
+        <tr><td>0</td><td>−2</td><td>−4</td><td>−7</td></tr>
+        <tr><td>−3</td><td>−2</td><td>−3</td><td>−16</td></tr>
+      </table><p class="small muted">feature map (4×4)</p></div>
+    </div>
+    <div class="eq mt fragment" data-step="1">\[\underbrace{(3+1+2)}_{\text{left column}}\cdot1+\underbrace{(0+5+7)}_{\text{middle}}\cdot0+\underbrace{(1+8+2)}_{\text{right column}}\cdot(-1)=6-11=\mathbf{-5}\]</div>
+    <p class="fragment" data-step="2" style="margin:8px 0 0">Slide one pixel right: \((0+5+7)-(2+9+5)=\mathbf{-4}\). <span class="fragment" data-step="3">A 3×3 window fits in 4 positions per row: the output is <b>4×4</b>.</span></p>
+  </div>
+  <aside class="notes">~3 min. Ask for the first number before revealing it. The kernel subtracts the right column of a window from its left column.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: slide the kernel</h2>
+  <div class="content top">
+    <div class="demo" data-demo="conv" data-image="book" data-kernel="vertical"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Step ▶ through the first few windows of the book example: each output = sum of the 9 products. (2) Image "bright | dark": every row becomes (0, 30, 30, 0): a stripe exactly on the edge. (3) "dark | bright": −30, the sign gives the direction. (4) "bright above dark" with the vertical kernel: all zeros; switch to the horizontal kernel and the stripe returns. (5) Box blur and identity, to show a kernel is just a template.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why it's called an edge detector</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch04/ch04-edges.svg" style="width:800px" alt="An ankle boot and its vertical- and horizontal-edge maps"><figcaption>The vertical-edge kernel and its transpose on a FashionMNIST ankle boot. Green: positive response; navy: negative. Each kernel responds only where the brightness changes along its own direction.</figcaption></figure>
+    <div class="block alert mt fragment">
+      <div class="block-title">Orientation is easy to get backwards</div>
+      <div class="block-body small">Kernel sizes are rows × columns. A \(1\times3\) kernel \((1,0,-1)\) spans three <b>columns</b>, so it measures change from left to right and responds to <b>vertical</b> edges. A \(3\times1\) kernel responds to horizontal edges.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The vertical kernel lights up on the boot's vertical outline; the horizontal kernel on the sole and the top.</aside>
+</section>
+
+<section class="slide">
+  <h2>Stop designing kernels: learn them</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>Image processing, for decades</h3><p>Hand-designed kernels: edges, Sobel and Scharr, blur, sharpen. An expert picks the numbers.</p></div>
+      <div class="card hero fragment"><h3>The step that makes a CNN</h3><p>The entries \(K_{uv}\) are <b>parameters</b>, learned by gradient descent like any other weight (Ch 2). The network finds edge detectors at every angle it needs, plus colour blobs and textures nobody would design by hand.</p></div>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Why this design: weight sharing</div>
+      <div class="block-body">A \(3\times3\) kernel has <b>9 weights and 1 bias, whatever the image size</b>; the dense layer had \(3n^2\cdot1000\). And every position of every training image is a training example for the same 10 numbers, so a CNN needs far less data to learn a local pattern.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Krizhevsky et al. (2012) and Zeiler &amp; Fergus (2014) show learned first-layer kernels: oriented edges and colour blobs. We see ours in Part 4.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: weight sharing is a hard prior</h2>
+  <div class="content">
+    <p>In Chapter 1 the prior "weights are small" went into the <b>loss</b>. We could put "use the same weights everywhere" in the loss too. Give the output at position \(i\) its own weights \(\vw_i\) on a window around \(i\), and add:</p>
+    <div class="eq">\[\loss=\dataterm{\text{CE}}+\reg\,\regterm{\textstyle\sum_{i}\norm{\vw_i-\vw_{i+1}}_2^2}\]</div>
+    <p class="small muted" style="margin:6px 0 0">Move 3 of the template: add a term. Prior: the same pattern means the same thing at neighbouring positions.</p>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>\(\reg\to0\)</h3><p>A <b>locally connected</b> layer: independent weights at every position.</p></div>
+      <div class="card fragment"><h3>\(\reg\to\infty\)</h3><p>All \(\vw_i\) forced equal: exactly a <b>convolution</b>.</p></div>
+      <div class="card hero fragment"><h3>A CNN takes the limit</h3><p>Built into the architecture: a <b>hard</b> prior no data can override, with far fewer parameters. L2 weight decay stays on top as a <b>soft</b> prior.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Recall Ch 1's "four places to put a prior": loss, optimiser, data, architecture. Today is the architecture. λ for the weight decay is still chosen on validation accuracy, the metric we report. Exercise E7 asks for the soft version when the camera angle drifts.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">"An edge detector that is useful at the top left of the belt image is useful at the bottom right too." Which assumption is this?</div>
+      <ol class="options" style="max-width:760px">
+        <li><b>A</b>Locality</li>
+        <li class="correct fragment"><b>B</b>Translation equivariance</li>
+        <li><b>C</b>Small weights (L2)</li>
+        <li><b>D</b>Independent examples</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Locality is about the window being small; this is about the same detector at every position, which is what weight sharing implements.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~30 min) -->
+<section class="slide divider" data-title="Padding, stride, channels, pooling">
+  <p class="tagline">The arithmetic of a CNN: output sizes, parameter counts, and what one unit can see.</p>
+  <aside class="notes">Part 2 · ~30 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two knobs: padding and stride</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>Padding \(p\)</h3><p>Add \(p\) rings of zeros around the image. The kernel can sit on the border pixels too, and the output doesn't shrink layer after layer.</p></div>
+      <div class="card green"><h3>Stride \(s\)</h3><p>Move the window \(s\) pixels at a time instead of 1. This <b>downsamples</b> the output.</p></div>
+    </div>
+    <div class="think mt-lg fragment">
+      <div class="label"><i data-icon="chat"></i> THINK</div>
+      <p>An \(n\times n\) input, an \(f\times f\) kernel, padding \(p\), stride \(s\). How many windows fit along one row?</p>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Let them try a couple of cases (n = 6, f = 3: 4 windows) before the derivation.</aside>
+</section>
+
+<section class="slide">
+  <h2>Deriving the output size <span class="sub">We know: the padded input has \(n+2p\) positions, \(0,\dots,n+2p-1\); window \(k=0,1,2,\dots\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\text{start of window } k = \hero{ks}\]</div><div class="why">stride \(s\)</div>
+      <div class="fragment" data-step="1">\[\text{last position it covers} = ks+\hero{f-1}\]</div><div class="why fragment" data-step="1">a window is \(f\) wide</div>
+      <div class="fragment" data-step="2">\[ks+f-1 \le \hero{n+2p-1}\]</div><div class="why fragment" data-step="2">it must fit in the padded input</div>
+      <div class="fragment" data-step="3">\[k \le \hero{\tfrac{n+2p-f}{s}}\]</div><div class="why fragment" data-step="3">subtract \(f-1\), divide by \(s>0\)</div>
+      <div class="fragment" data-step="4">\[k_{\max} = \hero{\Big\lfloor}\tfrac{n+2p-f}{s}\hero{\Big\rfloor}\]</div><div class="why fragment" data-step="4">\(k\) is an integer</div>
+      <div class="fragment" data-step="5">\[\text{number of windows} = k_{\max}\hero{{}+1}\]</div><div class="why fragment" data-step="5">\(k\) starts at 0</div>
+    </div>
+    <div class="eq mt fragment" data-step="6"><div class="eq-label">So: the output size (Eq. 4.3), for height and width separately</div>\[n_{\text{out}}=\Big\lfloor\frac{n+2p-f}{s}\Big\rfloor+1\]</div>
+  </div>
+  <aside class="notes">~4 min. Ask for each next line before revealing it.</aside>
+</section>
+
+<section class="slide">
+  <h2>The formula with numbers</h2>
+  <div class="content">
+    <table class="dt compare" style="margin:0 auto">
+      <tr><th>case</th><th>\(n,\ f,\ p,\ s\)</th><th>\(\lfloor(n+2p-f)/s\rfloor+1\)</th></tr>
+      <tr><td>the edge example</td><td>6, 3, 0, 1</td><td>\(\lfloor3/1\rfloor+1=\mathbf{4}\)</td></tr>
+      <tr class="fragment"><td>one ring of padding</td><td>6, 3, 1, 1</td><td>\(\lfloor5/1\rfloor+1=\mathbf{6}\): same as the input</td></tr>
+      <tr class="fragment"><td>stride 2</td><td>7, 3, 0, 2</td><td>\(\lfloor4/2\rfloor+1=\mathbf{3}\)</td></tr>
+      <tr class="fragment"><td>AlexNet's first layer</td><td>227, 11, 0, 4</td><td>\(\lfloor216/4\rfloor+1=\mathbf{55}\)</td></tr>
+    </table>
+    <div class="think mt fragment">
+      <div class="label"><i data-icon="pen"></i> YOUR TURN · 2 MIN</div>
+      <p>With stride 1, which padding keeps the size unchanged? Solve \(n+2p-f+1=n\).</p>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body small">\(p=(f-1)/2\): \(p=1\) for \(f=3\), \(p=2\) for \(f=5\). It needs an <b>odd</b> \(f\), one reason kernels are almost always 3×3, 5×5 or 7×7. This is <b>same padding</b>; \(p=0\) is <b>valid padding</b>.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: one convolutional layer, by the numbers</h2>
+  <div class="content top">
+    <div class="demo" data-demo="conv-size" data-n="7" data-f="3" data-p="0" data-s="2" data-cin="3" data-cout="10"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Presets "edge example", "same padding", "stride 2". (2) "The floor bites": n = 8, s = 2 leaves the last row and column uncovered (red): the floor silently drops them. (3) Move C_in and C_out: parameters change, n doesn't appear in them. Move n: only the multiply–adds change. Set n = 32, f = 3, p = 1, s = 1, C_in = 3, C_out = 10: 280 parameters, 276,480 MACs (the example two slides ahead).</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: the floor hides a mismatch</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">"AlexNet takes 224×224 images, so its first layer outputs 55×55."</div>
+        <div class="cline fragment">\(\lfloor(224-11)/4\rfloor+1=53+1=\mathbf{54}\), not 55. The paper says 224, but the arithmetic only works for <b>227</b> (or 224 with 3 pixels of padding, as some implementations use).</div>
+        <div class="cline fragment">When the division isn't exact, the floor silently drops the last pixels. Always run the formula, or a dummy forward pass, rather than trusting a figure.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. The dummy forward pass appears in Part 4.</aside>
+</section>
+
+<section class="slide">
+  <h2>Convolution over volumes</h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <div>
+        <ul class="clean small">
+          <li>Input is a volume \(C_{\text{in}}\times H\times W\): RGB has 3 channels, later layers many more</li>
+          <li class="fragment">A kernel is as <b>deep as its input</b>, \(C_{\text{in}}\times f\times f\), and slides only in the two spatial directions</li>
+          <li class="fragment">One kernel → one map. \(C_{\text{out}}\) kernels → \(C_{\text{out}}\) maps, stacked</li>
+        </ul>
+      </div>
+      <svg viewBox="0 0 900 320" width="640" class="chart" aria-label="An RGB image 3x6x6 convolved with two 3x3x3 kernels gives two 4x4 maps, stacked into a 2x4x4 output">
+        <g stroke="#fff" stroke-width="1.2">
+          <polygon points="20,90 57,64 207,64 170,90" fill="#EEF4FE"/><polygon points="170,90 207,64 207,214 170,240" fill="#EEF4FE"/><rect x="20" y="90" width="150" height="150" fill="#AECBFA"/>
+          <polygon points="285,70 322,44 397,44 360,70" fill="#F0FDF4"/><polygon points="360,70 397,44 397,119 360,145" fill="#F0FDF4"/><rect x="285" y="70" width="75" height="75" fill="#C6F6D5"/>
+          <polygon points="285,180 322,154 397,154 360,180" fill="#F0FDF4"/><polygon points="360,180 397,154 397,229 360,255" fill="#F0FDF4"/><rect x="285" y="180" width="75" height="75" fill="#C6F6D5"/>
+          <rect x="490" y="60" width="95" height="95" fill="#F0FDF4" stroke="#6B8174"/>
+          <rect x="490" y="170" width="95" height="95" fill="#F0FDF4" stroke="#6B8174"/>
+          <polygon points="700,110 720,96 815,96 795,110" fill="#F0FDF4"/><polygon points="795,110 815,96 815,191 795,205" fill="#F0FDF4"/><rect x="700" y="110" width="95" height="95" fill="#C6F6D5"/>
+        </g>
+        <text x="235" y="172" text-anchor="middle" style="font-size:34px;font-weight:700">∗</text>
+        <text x="445" y="172" text-anchor="middle" style="font-size:30px;font-weight:700">=</text>
+        <line x1="610" y1="162" x2="680" y2="162" stroke="#5F6368" stroke-width="2.5" marker-end="url(#vol-a)"/>
+        <defs><marker id="vol-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+        <text x="645" y="150" text-anchor="middle" style="font-size:16px">stack</text>
+        <g text-anchor="middle" style="font-size:17px">
+          <text x="110" y="268">image</text><text x="110" y="290">3 × 6 × 6</text>
+          <text x="340" y="282">2 kernels</text><text x="340" y="304">each 3 × 3 × 3</text>
+          <text x="537" y="290">two maps, 4 × 4</text>
+          <text x="757" y="232">output</text><text x="757" y="254">2 × 4 × 4</text>
+        </g>
+      </svg>
+    </div>
+    <div class="eq mt fragment">\[Y_{k,i,j}=b_k+\sum_{c=1}^{C_{\text{in}}}\sum_{u=0}^{f-1}\sum_{v=0}^{f-1}K_{k,c,u,v}\,X_{c,\;is+u-p,\;js+v-p},\qquad \shaped{\mathsf{K}}{C_{\text{out}}\times C_{\text{in}}\times f\times f},\quad\shaped{\mathsf{Y}}{C_{\text{out}}\times H_{\text{out}}\times W_{\text{out}}}\]</div>
+  </div>
+  <aside class="notes">~3 min. Positions outside the image read as the padding zeros.</aside>
+</section>
+
+<section class="slide">
+  <h2>Note: tensor layouts \((N,C,H,W)\) versus \((H,W,C)\)</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start;grid-template-columns:1fr 1.45fr">
+      <ul class="clean small">
+        <li><b>PyTorch</b>: \((N,C,H,W)\), batch, channels, height, width</li>
+        <li><b>Image files, PIL, NumPy, matplotlib</b>: \((H,W,C)\), values 0–255 (TensorFlow/Keras also default to channels last)</li>
+        <li class="fragment">Convert explicitly, and write the shape in a comment</li>
+        <li class="fragment"><code>transforms.ToTensor()</code> does the permute and the division by 255 in one step</li>
+      </ul>
+<pre class="code" style="font-size:15px">img = np.<span class="f">asarray</span>(Image.<span class="f">open</span>(<span class="s">"bottle.jpg"</span>))  <span class="c"># (H, W, 3) uint8</span>
+x = torch.<span class="f">from_numpy</span>(img).<span class="f">permute</span>(<span class="n">2</span>, <span class="n">0</span>, <span class="n">1</span>)  <span class="c"># (3, H, W)</span>
+x = x.<span class="f">float</span>().<span class="f">div</span>(<span class="n">255</span>).<span class="f">unsqueeze</span>(<span class="n">0</span>)         <span class="c"># (1, 3, H, W)</span>
+show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">0</span>)                <span class="c"># back to (H, W, 3)</span></pre>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall</div>
+      <div class="block-body small"><div class="xline">Swap axes with <code>view</code> or <code>reshape</code>.</div><div class="cline">They keep the memory order: the shape looks right while the pixels are scrambled. Use <code>permute</code>, then plot the result.</div></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Exercise E8 practises this on a (480, 640, 3) camera frame.</aside>
+</section>
+
+<section class="slide">
+  <h2>Counting parameters and cost</h2>
+  <div class="content">
+    <div class="cols">
+      <div class="eq"><div class="eq-label">Parameters (Eq. 4.4)</div>\[\#\text{params}=(f\cdot f\cdot C_{\text{in}}+1)\cdot C_{\text{out}}\]</div>
+      <div class="eq fragment"><div class="eq-label">Multiply–adds (Eq. 4.5)</div>\[\#\text{MACs}=H_{\text{out}}\,W_{\text{out}}\,C_{\text{out}}\cdot f\cdot f\cdot C_{\text{in}}\]</div>
+    </div>
+    <p class="fragment">Notice what's missing from the parameters: \(H\) and \(W\). The cost does depend on them: every kernel visits every output position. (One MAC = 2 FLOPs, so papers that count FLOPs report about twice these numbers.)</p>
+    <div class="block example mt fragment">
+      <div class="block-title">One layer: 3×3 conv, RGB → 10 channels, same padding</div>
+      <div class="block-body small">Parameters \((3\cdot3\cdot3+1)\cdot10=\mathbf{280}\). On a 32×32 image: \(32\cdot32\cdot10\cdot27=\mathbf{276{,}480}\) MACs. The same 280 parameters on a 1000×1000 photo: about <b>270 million</b> MACs. Parameters stay; compute grows with the image.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>A LeNet-style network, layer by layer <span class="sub">Input \(3\times32\times32\); checked against PyTorch by ch04_param_counts.py</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:start">
+      <table class="dt full" style="font-size:16.5px">
+        <tr><th>layer</th><th>output \((C,H,W)\)</th><th>parameters</th></tr>
+        <tr><td>input</td><td>(3, 32, 32)</td><td>0</td></tr>
+        <tr><td>CONV1 (f=5, s=1, 6 filters)</td><td>(6, 28, 28)</td><td>(5·5·3+1)·6 = 456</td></tr>
+        <tr><td>POOL1 (max 2×2, s=2)</td><td>(6, 14, 14)</td><td>0</td></tr>
+        <tr><td>CONV2 (f=5, s=1, 16 filters)</td><td>(16, 10, 10)</td><td class="pk">(5·5·6+1)·16 = 2,416</td></tr>
+        <tr><td>POOL2 (max 2×2, s=2)</td><td>(16, 5, 5)</td><td>0</td></tr>
+        <tr><td>FC3</td><td>(120)</td><td>400·120+120 = 48,120</td></tr>
+        <tr><td>FC4</td><td>(84)</td><td>120·84+84 = 10,164</td></tr>
+        <tr><td>FC5 (logits)</td><td>(10)</td><td>84·10+10 = 850</td></tr>
+        <tr><td class="rowhead">total</td><td></td><td class="rowhead">62,006</td></tr>
+      </table>
+      <div>
+        <div class="block alert fragment">
+          <div class="block-title">Pitfall: no channels, no bias</div>
+          <div class="block-body small"><div class="xline">"CONV2: 16 filters of 5×5, so (25+1)·16 = 416."</div><div class="cline">Each filter is 5×5×<b>6</b>: (5·5·6+1)·16 = 2,416. Forgetting \(C_{\text{in}}\) undercounts by about \(C_{\text{in}}\).</div></div>
+        </div>
+        <div class="card hero mt fragment"><h3>Where are the parameters?</h3><p><b>59,134 of 62,006</b> sit in the three dense layers. Convolutions do most of the <em>computation</em>; the dense head holds most of the <em>parameters</em>. Remember this: it's why later networks dropped the head.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Ask students to fill in CONV2's output shape and parameters before revealing. Shapes: 32 − 5 + 1 = 28; pool halves; 14 − 5 + 1 = 10; pool to 5; flatten 16·5·5 = 400.</aside>
+</section>
+
+<section class="slide">
+  <h2>The same network as a picture</h2>
+  <div class="content">
+    <svg viewBox="0 0 1120 300" width="1120" class="chart" aria-label="LeNet-style network: volumes shrink in height and width and grow in channels, then a flatten hands 400 numbers to three dense layers">
+      <defs><marker id="ln-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <g stroke="#fff" stroke-width="1">
+        <polygon points="20,86 32,78 50,78 38,86" fill="#EEF4FE"/><polygon points="38,86 50,78 50,206 38,214" fill="#EEF4FE"/><rect x="20" y="86" width="18" height="128" fill="#AECBFA"/>
+        <polygon points="160,94 178,82 196,82 178,94" fill="#F0FDF4"/><polygon points="178,94 196,82 196,194 178,206" fill="#F0FDF4"/><rect x="160" y="94" width="18" height="112" fill="#C6F6D5"/>
+        <polygon points="300,122 318,110 336,110 318,122" fill="#F0FDF4"/><polygon points="318,122 336,110 336,166 318,178" fill="#F0FDF4"/><rect x="300" y="122" width="18" height="56" fill="#C6F6D5"/>
+        <polygon points="440,130 476,105 494,105 458,130" fill="#F0FDF4"/><polygon points="458,130 494,105 494,145 458,170" fill="#F0FDF4"/><rect x="440" y="130" width="18" height="40" fill="#C6F6D5"/>
+        <polygon points="600,140 636,115 654,115 618,140" fill="#F0FDF4"/><polygon points="618,140 654,115 654,135 618,160" fill="#F0FDF4"/><rect x="600" y="140" width="18" height="20" fill="#C6F6D5"/>
+      </g>
+      <rect x="770" y="90" width="16" height="120" rx="3" fill="#C6F6D5" stroke="#6B8174"/>
+      <rect x="860" y="115" width="16" height="70" rx="3" fill="#C6F6D5" stroke="#6B8174"/>
+      <rect x="950" y="125" width="16" height="50" rx="3" fill="#C6F6D5" stroke="#6B8174"/>
+      <rect x="1040" y="137" width="16" height="26" rx="3" fill="#FFE8A3" stroke="#C9A227"/>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#ln-a)">
+        <line x1="60" y1="150" x2="150" y2="150"/><line x1="205" y1="150" x2="290" y2="150"/><line x1="345" y1="150" x2="430" y2="150"/>
+        <line x1="503" y1="150" x2="590" y2="150"/><line x1="663" y1="150" x2="760" y2="150"/><line x1="790" y1="150" x2="852" y2="150"/>
+        <line x1="880" y1="150" x2="942" y2="150"/><line x1="970" y1="150" x2="1032" y2="150"/>
+      </g>
+      <g text-anchor="middle" style="font-size:16px;fill:#5F6368">
+        <text x="105" y="140">conv 5</text><text x="247" y="140">pool 2</text><text x="387" y="140">conv 5</text><text x="546" y="140">pool 2</text><text x="711" y="140">flatten</text>
+      </g>
+      <g text-anchor="middle" style="font-size:17px;font-weight:600">
+        <text x="35" y="245">3×32×32</text><text x="178" y="245">6×28×28</text><text x="318" y="245">6×14×14</text><text x="467" y="245">16×10×10</text><text x="627" y="245">16×5×5</text>
+        <text x="778" y="245">400</text><text x="868" y="245">120</text><text x="958" y="245">84</text><text x="1048" y="245">10</text>
+      </g>
+      <text x="913" y="70" text-anchor="middle" style="font-size:16px;fill:#5F6368">fully connected</text>
+    </svg>
+    <p class="lead center mt">Smaller in height and width, deeper in channels, then a small classifier: the shape of almost every classic CNN.</p>
+  </div>
+  <aside class="notes">~1 min. Blue = data in, green = inside the model, yellow = output, as in the book.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pooling</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <div style="display:flex;align-items:center;gap:26px;justify-content:center">
+        <table class="mgrid">
+          <tr><td class="g">1</td><td class="g">3</td><td>2</td><td>1</td></tr>
+          <tr><td class="g">4</td><td class="g">6</td><td>0</td><td>1</td></tr>
+          <tr><td>3</td><td>1</td><td class="g">1</td><td class="g">0</td></tr>
+          <tr><td>1</td><td>2</td><td class="g">2</td><td class="g">4</td></tr>
+        </table>
+        <div style="display:grid;gap:18px">
+          <div class="fragment"><p class="small muted" style="margin:0 0 4px">max, 2×2, stride 2</p><table class="mgrid"><tr><td class="g">6</td><td>2</td></tr><tr><td>3</td><td class="g">4</td></tr></table></div>
+          <div class="fragment"><p class="small muted" style="margin:0 0 4px">average, 2×2, stride 2</p><table class="mgrid"><tr><td class="g" style="width:64px">3.5</td><td style="width:64px">1</td></tr><tr><td style="width:64px">1.75</td><td class="g" style="width:64px">1.75</td></tr></table></div>
+        </div>
+      </div>
+      <ul class="clean small">
+        <li>Summarise each small window by one number: the <b>max</b> or the <b>mean</b>. Output size: Eq. 4.3 again</li>
+        <li class="fragment">Pooling has <span class="em">no parameters</span>: a fixed rule, not a learned layer</li>
+        <li class="fragment">Pooling is <span class="em">spatial only</span>: each channel on its own, \((N,C,H,W)\to(N,C,H/2,W/2)\)</li>
+        <li class="fragment">Max pooling asks "did this feature appear anywhere in the window?": a little robustness to small shifts</li>
+        <li class="fragment">Many modern networks downsample with a <b>stride-2 convolution</b> instead, which learns how to summarise</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Two properties students get wrong: pooling has weights (no) and pooling mixes channels (no).</aside>
+</section>
+
+<section class="slide">
+  <h2>Receptive fields</h2>
+  <div class="content">
+    <p>The <b>receptive field</b> of a unit is the set of input pixels that can change its value. One 3×3 layer sees 3×3 pixels; stack a second and each unit sees 5×5.</p>
+    <div class="eq"><div class="eq-label">Start with \(r_0=1,\ j_0=1\). Layer \(l\): kernel \(f_l\), stride \(s_l\) (Eq. 4.6)</div>\[r_l=r_{l-1}+(f_l-1)\,j_{l-1},\qquad j_l=j_{l-1}\,s_l\]</div>
+    <p class="small muted" style="margin:4px 0 0">\(j_l\) = distance in input pixels between neighbouring units of layer \(l\). Downsampling makes later layers grow faster.</p>
+    <div class="block example mt fragment">
+      <div class="block-title">Our FashionMNIST CNN: conv3, conv3, pool2, conv3, conv3, pool2</div>
+      <div class="block-body small">\(r=1\to3\to5\) (\(j=1\)); pool: \(r=5+1\cdot1=6\), \(j=2\); two convs add \(2\cdot2\) each: \(r=10\to14\); pool: \(r=14+1\cdot2=\mathbf{16}\), \(j=4\). One cell of the final 7×7 map sees a <b>16×16</b> patch of the 28×28 image.</div>
+    </div>
+    <p class="small fragment">The receptive field is an <b>upper bound</b>: the influence of input pixels is roughly Gaussian and concentrated in the middle (Luo et al., 2016), so the <em>effective</em> receptive field is much smaller.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: grow a receptive field</h2>
+  <div class="content top">
+    <div class="demo" data-demo="receptive" data-preset="three"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Three 3×3 convs: 7 pixels; compare "one 7×7 conv": the same view (VGG's argument, Part 3). (2) "Our FashionMNIST CNN": 16, neighbours 4 apart. (3) Add a few "+ pool 2" or stride-2 layers: each one doubles the jump j, so later layers grow the field much faster. This is Exercise E3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Equivariance and invariance <span class="sub">Two different things, both casually called "shift-invariance"</span></h2>
+  <div class="content">
+    <p>Let \(T\) shift an image by some number of pixels.</p>
+    <div class="eq">\[\underbrace{f(T\vx)=T f(\vx)}_{\text{equivariant: the output moves with the input}}\qquad\qquad\underbrace{g(T\vx)=g(\vx)}_{\text{invariant: the output doesn't change}}\]</div>
+    <div class="cols c3 mt">
+      <div class="card green fragment"><h3>Convolution + ReLU</h3><p><b>Equivariant</b>: shift the boot and its edge map shifts by the same amount (up to the borders).</p></div>
+      <div class="card yellow fragment"><h3>A classifier</h3><p>Must be <b>invariant</b>: a shifted boot is still a boot. Max pooling ignores small shifts; global pooling throws position away.</p></div>
+      <div class="card red fragment"><h3>Only approximately</h3><p>Strides and pooling sample on a coarse grid. And a CNN is <b>not</b> equivariant to rotation or scale: learn those from data (augmentation, Ch 5).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Proof sketch (book, Going Further): (w ⋆ Tx)_i = Σ_u w_u x_{i+u−t} = y_{i−t} = (Ty)_i. It uses only that the same w_u is applied at every position; a locally connected layer fails at that step. With stride s, only shifts by multiples of s are preserved.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: shift the shirt</h2>
+  <div class="content top">
+    <div class="demo" data-demo="shift" data-t="0"></div>
+  </div>
+  <aside class="notes">~3 min. Move the shift from 0 to 4. (1) The conv map moves with the input and is otherwise identical: equivariant. (2) The GAP features (one number per channel) barely change; odd shifts change the pooled map a little: approximately invariant. (3) The dense unit, one weight per pixel tuned to the centred shirt, loses most of its response after a few pixels. That is the MLP's problem, and what we measure on real data in Part 4.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: convolution is a sparse, weight-shared matrix</h2>
+  <div class="content">
+    <p>A convolution is linear, so it is a matrix product. For \(\vx\in\R^5\) and a 3-tap kernel \((w_1,w_2,w_3)\), no padding:</p>
+    <div class="eq">\[\shaped{\vy}{3\times1}=\begin{bmatrix}w_1&w_2&w_3&0&0\\0&w_1&w_2&w_3&0\\0&0&w_1&w_2&w_3\end{bmatrix}\shaped{\vx}{5\times1}\]</div>
+    <ul class="clean small mt">
+      <li class="fragment">A dense layer: 15 free entries. Here 6 are fixed at zero (<b>locality</b>) and 9 are copies of 3 numbers (<b>sharing</b>): a Toeplitz matrix</li>
+      <li class="fragment">Backprop (Ch 2): \(w_1\) is used in three places, so its gradient is the <b>sum</b> of three: \(\pd{\loss}{w_1}=\sum_i\pd{\loss}{y_i}\,x_i\)</li>
+      <li class="fragment">Libraries never build this matrix (mostly zeros), but it shows that <span class="em">a CNN is an MLP with a hard constraint on its weights</span></li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. Optional if short of time. \pd may not be defined: see the math.js macros.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) 32×32 input, kernel 5×5, padding 2, stride 2. Output size?</h3>
+        <p class="answer fragment" data-step="2">\(\lfloor(32+4-5)/2\rfloor+1=\lfloor15.5\rfloor+1=16\): 16×16</p></div>
+      <div class="card"><h3>(b) Parameters of a 3×3 conv from 64 to 128 channels?</h3>
+        <p class="answer fragment" data-step="2">\((3\cdot3\cdot64+1)\cdot128=73{,}856\)</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) A 2×2 max pool, stride 2, gets shape (8, 64, 32, 32). What comes out? How many parameters?</h3>
+        <p class="answer fragment" data-step="2">(8, 64, 16, 16); zero parameters, and the 64 channels are untouched.</p></div>
+      <div class="card"><h3>(d) True or false: a 3×3 conv followed by a ReLU is translation invariant.</h3>
+        <p class="answer fragment" data-step="2">False: it is <b>equivariant</b>. Shift the input and the output shifts with it; invariance needs pooling.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span> <span class="small muted">&nbsp;Work alone, then compare with your neighbour.</span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: the networks that made CNNs famous.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~20 min) -->
+<section class="slide divider" data-title="Classic architectures">
+  <p class="tagline">LeNet → AlexNet → VGG → global average pooling. What each added, and what survived.</p>
+  <aside class="notes">Part 3 · ~20 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>LeNet-5 (1998) <span class="sub">The first CNN to work at scale: it read bank cheques</span></h2>
+  <div class="content">
+    <p>A 32×32 grey image, two convolution–subsampling stages, fully connected layers, about <b>60,000</b> trainable parameters. Our table was a LeNet-<em>style</em> network. The original differs, and each difference was later replaced:</p>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Input and activation</h3><p>1 channel, not 3; a scaled <b>tanh</b>, not ReLU.</p></div>
+      <div class="card fragment"><h3>Subsampling S2, S4</h3><p>Average each 2×2 window, then a trainable coefficient and bias: 12 and 32 parameters.</p></div>
+      <div class="card fragment"><h3>C3 partly connected</h3><p>Each of its 16 maps sees a subset of the six S2 maps: 1,516 parameters.</p></div>
+    </div>
+    <div class="cols mt">
+      <div class="card fragment"><h3>RBF outputs</h3><p>Each class scores the squared distance between the 84-dim F6 vector and a fixed prototype. Today: linear + softmax + cross-entropy.</p></div>
+      <div class="card hero fragment"><h3>Count it with Eq. 4.4</h3><p>C1 156, S2 12, C3 1,516, S4 32, C5 48,120, F6 10,164: exactly <b>60,000</b>.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. LeCun et al. (1998), "Gradient-based learning applied to document recognition". The RBF prototypes are fixed, not trained, so they don't count.</aside>
+</section>
+
+<section class="slide">
+  <h2>ImageNet and the top-5 error</h2>
+  <div class="content">
+    <ul class="clean small">
+      <li><b>ImageNet</b> (Deng et al., 2009): labelled photos organised by WordNet; today over 14 million images in about 21,800 categories</li>
+      <li><b>ILSVRC</b> (2010–2017): 1000 classes, about 1.28 million training images, 100,000 test images</li>
+      <li class="fragment">With 1000 fine-grained classes, some photos are ambiguous (a desk, a monitor <em>and</em> a keyboard). So the ranking used the <b>top-5 error</b></li>
+    </ul>
+    <div class="eq fragment">\[\text{top-}k\ \text{accuracy}=\frac1N\sum_{i=1}^N\mathbb{1}\big[y_i\in\text{the }k\text{ classes with the largest }p_{i,c}\big]\]</div>
+    <div class="block example mt fragment">
+      <div class="block-title">Four test images: the true class is ranked 1st, 3rd, 7th and 2nd</div>
+      <div class="block-body small">Top-1 accuracy = <b>1/4 = 25%</b> (only the first is the argmax). <span class="fragment">Top-5 accuracy = <b>3/4 = 75%</b> (all except the 7th).</span></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Top-1 accuracy is ordinary accuracy; top-5 error = 1 − top-5 accuracy.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: top-5 is not a deployment metric</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Reporting top-5 accuracy for the waste sorter.</div>
+        <div class="cline fragment">The sorter drops each item into <b>one</b> bin: report top-1 accuracy, and the per-class recall of the costly mistakes (a battery in the general bin).</div>
+        <div class="cline fragment">Top-5 makes sense when a human picks from a shortlist, or when the label set is ambiguous by construction, as in ILSVRC. Choose the metric for the <b>decision</b> the model feeds (Ch 1).</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>AlexNet (2012) <span class="sub">Drawn as one network; the paper splits the channels over two GPUs</span></h2>
+  <div class="content">
+    <table class="dt full" style="font-size:16px">
+      <tr><th>layer</th><th>type</th><th>maps</th><th>size</th><th>kernel</th><th>stride</th><th>padding</th></tr>
+      <tr><td>In</td><td>input (RGB)</td><td>3</td><td>227×227</td><td>–</td><td>–</td><td>–</td></tr>
+      <tr><td>C1</td><td>conv + ReLU, LRN</td><td>96</td><td>55×55</td><td>11×11</td><td>4</td><td>valid</td></tr>
+      <tr><td>S2</td><td>max pool</td><td>96</td><td>27×27</td><td>3×3</td><td>2</td><td>valid</td></tr>
+      <tr><td>C3</td><td>conv + ReLU, LRN</td><td>256</td><td>27×27</td><td>5×5</td><td>1</td><td>same</td></tr>
+      <tr><td>S4</td><td>max pool</td><td>256</td><td>13×13</td><td>3×3</td><td>2</td><td>valid</td></tr>
+      <tr><td>C5</td><td>conv + ReLU</td><td>384</td><td>13×13</td><td>3×3</td><td>1</td><td>same</td></tr>
+      <tr><td>C6</td><td>conv + ReLU</td><td>384</td><td>13×13</td><td>3×3</td><td>1</td><td>same</td></tr>
+      <tr><td>C7</td><td>conv + ReLU</td><td>256</td><td>13×13</td><td>3×3</td><td>1</td><td>same</td></tr>
+      <tr><td>S8</td><td>max pool</td><td>256</td><td>6×6</td><td>3×3</td><td>2</td><td>valid</td></tr>
+      <tr><td>F9, F10</td><td>FC + ReLU, dropout</td><td>–</td><td>4096</td><td>–</td><td>–</td><td>–</td></tr>
+      <tr><td>out</td><td>FC + softmax</td><td>–</td><td>1000</td><td>–</td><td>–</td><td>–</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~2 min. Check two rows with Eq. 4.3 in class: C1 ⌊(227 − 11)/4⌋ + 1 = 55; S2 ⌊(55 − 3)/2⌋ + 1 = 27. The source slides had two typos (an "S6" that is the convolution C6, and "55×555"); fixed here.</aside>
+</section>
+
+<section class="slide">
+  <h2>What was new in AlexNet, and what survived</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card green"><h3>ReLU ✓</h3><p>Doesn't saturate for positive inputs: trained several times faster than tanh (Ch 2).</p></div>
+      <div class="card green fragment"><h3>Dropout ✓</h3><p>p = 0.5 in F9 and F10, against overfitting in the dense layers (Ch 3).</p></div>
+      <div class="card green fragment"><h3>Augmentation, GPUs ✓</h3><p>Random crops, flips, colour changes; two GPUs, channel halves meeting only at C5 and the dense layers.</p></div>
+      <div class="card fragment"><h3>Overlapping pooling</h3><p>3×3 windows with stride 2: neighbouring windows share a row.</p></div>
+      <div class="card red fragment"><h3>LRN ✗</h3><p>Local response normalisation across neighbouring channels. VGG found it didn't help; batch norm replaced it.</p></div>
+      <div class="card hero fragment"><h3>The parameters</h3><p>62.4 M as one network, 61.0 M with the GPU split (the paper's "60 million"). <b>96%</b> are in the three dense layers.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">ImageNet Classification with Deep Convolutional Neural Networks</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Alex Krizhevsky, Ilya Sutskever, Geoffrey Hinton. NeurIPS 2012.</p></div>
+      <div class="card"><h3>Problem</h3><p>Hand-made features + shallow classifiers had plateaued. A large CNN on 1.2 M high-resolution images looked too expensive to train and too likely to overfit.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Go big and make it trainable: eight learned layers, ReLU, dropout and augmentation, a hand-written GPU convolution.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>Top-5 test error <b>15.3%</b> at ILSVRC-2012, against <b>26.2%</b> for the second-best entry (an ensemble of seven CNNs; 16.4% with the competition data alone).</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>A gap of almost 11 points convinced the field. Within a few years every entry was a CNN, and "train a deep network on a GPU" became the default recipe for vision, speech, then language.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>VGG (2014): depth from small kernels</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <ul class="clean small">
+        <li>Every conv is <b>3×3, stride 1, same padding</b>: it never changes \(H\) and \(W\)</li>
+        <li>Every downsampling is a <b>2×2 max pool</b>, stride 2</li>
+        <li>Channels double after each pool: \(64\to128\to256\to512\), until \(512\times7\times7\) meets three dense layers</li>
+        <li class="fragment">VGG-16: <b>138,357,544</b> parameters, 15.5 billion MACs per 224×224 image; 2nd in 2014 with 7.3% top-5</li>
+      </ul>
+      <div class="block info fragment">
+        <div class="block-title">Why this design: two 3×3 instead of one 5×5</div>
+        <div class="block-body small">By Eq. 4.6, two stacked 3×3 layers see <b>5×5</b> pixels, three see <b>7×7</b>. With \(C\) channels in and out:<br>\(2\cdot9C^2=18C^2\) weights instead of \(25C^2\); \(27C^2\) instead of \(49C^2\).<br>And each layer adds a <b>ReLU</b>. Fewer parameters <em>and</em> more nonlinearity: that's why 3×3 became the default.</div>
+      </div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">The weakness is the head again</div>
+      <div class="block-body small">VGG-16's first dense layer maps \(512\cdot7\cdot7=25{,}088\) values to 4096 units: <b>102.8 million</b> parameters, three quarters of the network, in one layer.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Our layer-by-layer build matches torchvision.models.vgg16(weights=None) exactly (ch04_param_counts.py). Exercise E3 does the 7×7 comparison for C = 256.</aside>
+</section>
+
+<section class="slide">
+  <h2>Global average pooling (GAP)</h2>
+  <div class="content">
+    <p>Lin, Chen &amp; Yan (2014): drop the flatten and the big dense layers. Average each of the last \(K\) maps over all its positions, one number per channel:</p>
+    <div class="eq"><div class="eq-label">Eq. 4.8</div>\[\bar A^k=\frac1Z\sum_{i=1}^{h}\sum_{j=1}^{w}A^k_{ij},\quad Z=h\cdot w,\qquad\shaped{\mathsf{A}}{K\times h\times w}\;\to\;\shaped{\bar{\mathbf{A}}}{K}\]</div>
+    <div class="cols c3 mt">
+      <div class="card hero fragment"><h3>Tiny head</h3><p>One linear layer on the \(K\) averages. 512 channels, 1000 classes: <b>513,000</b> parameters instead of VGG's <b>123.6 million</b>.</p></div>
+      <div class="card fragment"><h3>Any input size</h3><p>Every map is averaged, whatever its \(h\times w\).</p></div>
+      <div class="card fragment"><h3>Invariance, and a bonus</h3><p>Position is averaged away. And GAP is exactly what makes <b>class activation maps</b> possible (Part 5).</p></div>
+    </div>
+    <p class="center small muted fragment">Almost every CNN since 2015 ends this way, and so does ours.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: the ImageNet years <span class="sub">ILSVRC winning top-5 error</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <svg viewBox="0 0 640 360" width="640" class="chart" aria-label="Winning top-5 error: 28.2% in 2010, 25.8% 2011, 15.3% AlexNet 2012, 11.7% 2013, 6.7% GoogLeNet 2014, 3.57% ResNet 2015; one human annotator 5.1%">
+        <line class="axis" x1="50" y1="310" x2="620" y2="310"/>
+        <g fill="#AECBFA"><rect x="70" y="56" width="66" height="254"/><rect x="160" y="78" width="66" height="232"/></g>
+        <rect x="250" y="172" width="66" height="138" fill="#E0006C"/>
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="340" y="205" width="66" height="105"/><rect x="430" y="250" width="66" height="60"/><rect x="520" y="278" width="66" height="32"/></g>
+        <line x1="50" y1="264" x2="620" y2="264" stroke="#1A2B4C" stroke-width="2" stroke-dasharray="6 5"/>
+        <line x1="380" y1="24" x2="420" y2="24" stroke="#1A2B4C" stroke-width="2" stroke-dasharray="6 5"/><text x="428" y="29" style="font-size:15px;fill:#1A2B4C">one human annotator: 5.1%</text>
+        <g text-anchor="middle" style="font-size:17px;font-weight:700"><text x="103" y="48">28.2</text><text x="193" y="70">25.8</text><text x="283" y="164" style="fill:#E0006C">15.3</text><text x="373" y="197">11.7</text><text x="463" y="242">6.7</text><text x="553" y="296">3.57</text></g>
+        <g text-anchor="middle" style="font-size:16px"><text x="103" y="332">2010</text><text x="193" y="332">2011</text><text x="283" y="332">2012</text><text x="373" y="332">2013</text><text x="463" y="332">2014</text><text x="553" y="332">2015</text></g>
+        <g text-anchor="middle" style="font-size:14px;fill:#5F6368"><text x="148" y="352">hand-made features</text><text x="283" y="352">AlexNet</text><text x="373" y="352">Clarifai</text><text x="463" y="352">GoogLeNet</text><text x="553" y="352">ResNet</text></g>
+      </svg>
+      <div>
+        <div class="block alert">
+          <div class="block-title">Two cautions</div>
+          <div class="block-body small">The human estimate came from <b>one</b> expert annotator on a subset. And ImageNet CNNs rely on <b>texture</b> far more than people do (Geirhos et al., 2019).<br><br>"Better than human on this benchmark" is not "sees like a human".</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. 2013: Zeiler &amp; Fergus projected activations back to pixels to see what each layer responds to, and used it to fix AlexNet's first layers. VGG 7.3% in 2014 (second). Chapter 5 picks up from GoogLeNet and ResNet.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~15 min) -->
+<section class="slide divider" data-title="A CNN in PyTorch">
+  <p class="tagline">A small modern CNN on FashionMNIST, against the MLP of Chapter 3.</p>
+  <aside class="notes">Part 4 · ~15 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The model</h2>
+  <div class="content">
+<pre class="code"><span class="k">def</span> <span class="f">block</span>(c_in, c_out):  <span class="c"># 3x3 'same' conv keeps H, W</span>
+    <span class="k">return</span> nn.<span class="f">Sequential</span>(nn.<span class="f">Conv2d</span>(c_in, c_out, <span class="n">3</span>, padding=<span class="n">1</span>),
+                         nn.<span class="f">BatchNorm2d</span>(c_out), nn.<span class="f">ReLU</span>())
+
+<span class="k">class</span> <span class="f">SmallCNN</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self, n_classes=<span class="n">10</span>):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.features = nn.<span class="f">Sequential</span>(
+            <span class="f">block</span>(<span class="n">1</span>, <span class="n">32</span>), <span class="f">block</span>(<span class="n">32</span>, <span class="n">32</span>),  <span class="c"># (N,1,28,28) -&gt; (N,32,28,28)</span>
+            nn.<span class="f">MaxPool2d</span>(<span class="n">2</span>),              <span class="c"># -&gt; (N,32,14,14)</span>
+            <span class="f">block</span>(<span class="n">32</span>, <span class="n">64</span>), <span class="f">block</span>(<span class="n">64</span>, <span class="n">64</span>), <span class="c"># -&gt; (N,64,14,14)</span>
+            nn.<span class="f">MaxPool2d</span>(<span class="n">2</span>))              <span class="c"># -&gt; (N,64,7,7)</span>
+        self.fc = nn.<span class="f">Linear</span>(<span class="n">64</span>, n_classes)
+
+    <span class="k">def</span> <span class="f">forward</span>(self, x):
+        A = self.<span class="f">features</span>(x)       <span class="c"># A: (N,64,7,7)</span>
+        g = A.<span class="f">mean</span>(dim=(<span class="n">2</span>, <span class="n">3</span>))     <span class="c"># GAP, Eq. (4.8): (N,64)</span>
+        <span class="k">return</span> self.<span class="f">fc</span>(g)          <span class="c"># logits: (N,10), no softmax</span></pre>
+    <div class="code-cap">code/ch04/ch04_cnn_fashionmnist.py (trimmed)</div>
+  </div>
+  <aside class="notes">~3 min. Two stages of two 3×3 same-padding convs (each with batch norm and ReLU, as in Ch 3) and a 2×2 max pool; then GAP and one linear layer. The comments give the shape after each step. No softmax: CrossEntropyLoss takes logits (Ch 2).</aside>
+</section>
+
+<section class="slide">
+  <h2>Count it, and don't compute the flatten size by hand</h2>
+  <div class="content">
+    <div class="eq">\[\underbrace{320+9{,}248+18{,}496+36{,}928}_{\text{convolutions, Eq. 4.4}}+\underbrace{2\cdot(32+32+64+64)}_{\text{batch norm}=384}+\underbrace{64\cdot10+10}_{\text{head}=650}=\mathbf{66{,}026}\]</div>
+    <p class="center">The MLP (784–256–128–10) has <b>235,146</b>: more than three times as many.</p>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: computing the flatten size by hand</div>
+      <div class="block-body small">
+        <div class="xline">Writing <code>nn.Linear(64*8*8, 128)</code> because "28 halved twice is about 7 or 8".</div>
+        <div class="cline">If you use a flatten + dense head, let PyTorch tell you the size with a dummy forward pass:</div>
+<pre class="code" style="font-size:15px;margin-top:6px"><span class="k">with</span> torch.<span class="f">no_grad</span>():
+    n_flat = model.<span class="f">features</span>(torch.<span class="f">zeros</span>(<span class="n">1</span>, <span class="n">1</span>, <span class="n">28</span>, <span class="n">28</span>)).<span class="f">flatten</span>(<span class="n">1</span>).shape[<span class="n">1</span>]
+<span class="f">print</span>(n_flat)  <span class="c"># 3136 = 64 * 7 * 7</span></pre>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Ask: where does 320 come from? (3·3·1 + 1)·32. A wrong flatten size fails with "mat1 and mat2 shapes cannot be multiplied" at best; with nn.LazyLinear or a reshape in the wrong place it can silently mix up samples.</aside>
+</section>
+
+<section class="slide">
+  <h2>CNN versus MLP on FashionMNIST</h2>
+  <div class="content">
+    <p class="small">Same recipe for both: the training loop of Ch 2, Adam with warm-up + cosine decay (peak lr \(3\times10^{-3}\), <code>OneCycleLR</code>), batch 128, 5 epochs, inputs standardised with the training mean and std, 5,000 images held out for validation.</p>
+    <table class="dt compare" style="margin:6px auto 0">
+      <tr><th></th><th>parameters</th><th>test accuracy</th><th>test images shifted by 3 pixels</th></tr>
+      <tr><td class="rowhead">MLP (784–256–128–10)</td><td>235,146</td><td>88.9%</td><td class="bad fragment" data-step="2">32.6%</td></tr>
+      <tr><td class="rowhead">SmallCNN (GAP head)</td><td>66,026</td><td class="good fragment" data-step="1">91.8%</td><td class="good fragment" data-step="2">87.8%</td></tr>
+    </table>
+    <div class="cols mt">
+      <div class="card fragment" data-step="1"><h3>Fewer parameters, better accuracy</h3><p>91.8% against 88.9%, with less than a third of the parameters.</p></div>
+      <div class="card hero fragment" data-step="2"><h3>The telling result: shift by 3 pixels</h3><p>The CNN loses 4 points; the MLP loses <b>56</b>, not far above the 10% of guessing. Nothing about clothing changed, only where the pixels are.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask the class to predict the shifted column before revealing it (recall the shift demo). CPU run, ch04_cnn_fashionmnist.py, about 5 minutes.</aside>
+</section>
+
+<section class="slide">
+  <h2>Shift the test images further</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch04/ch04-shift.svg" style="width:920px" alt="Test accuracy against shift: the MLP collapses, the CNN degrades slowly"><figcaption>Every test image shifted right by a few pixels. The MLP has never seen a pixel pattern at the new positions; the CNN is built from shifted copies of the same detectors.</figcaption></figure>
+    <ul class="clean small mt">
+      <li class="fragment">The MLP's weights are tied to positions: a shifted shirt is a <b>new input</b></li>
+      <li class="fragment">The CNN applies the same detectors everywhere and averages position away at the end, as equivariance + GAP predicted</li>
+      <li class="fragment">It still loses a little: pooling is only approximately invariant, and every training image was centred</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. Exercise E6 asks students to explain this figure layer by layer.</aside>
+</section>
+
+<section class="slide">
+  <h2>What the network learned</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch04/ch04-filters.svg" style="width:1000px" alt="16 learned 3x3 kernels and 8 first-layer feature maps of an ankle boot"><figcaption>Top: 16 of the 32 learned 3×3 first-layer kernels (green positive, navy negative). Bottom: the eight maps that respond most strongly to an ankle boot; most trace its outline in one direction.</figcaption></figure>
+    <p class="small fragment">At 3×3 they can only be small edge, gradient and spot detectors, close to the hand-designed kernels of Part 1. In bigger networks, deeper layers combine them into textures, parts and objects (Zeiler &amp; Fergus, 2014). Seeing deeper layers needs more than plotting weights: Part 5.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: forgetting to normalise the inputs</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Feeding raw 0–255 pixels (or 0–1 pixels with a mean of 0.29) straight into the first convolution.</div>
+        <div class="cline fragment">Standardise with the <b>training</b> set's per-channel mean and std (<code>transforms.Normalize</code>), as in Chapter 1's "fit on train".</div>
+        <div class="cline fragment">Inputs far from zero mean give badly scaled first-layer gradients: slower or unstable training. A pretrained network (Ch 5) must get exactly the normalisation it was trained with.</div>
+      </div>
+    </div>
+    <p class="small muted mt fragment">How to detect it: print the mean and std of one batch; expect about 0 and 1.</p>
+  </div>
+  <aside class="notes">~1 min. FashionMNIST: mean 0.2860, std 0.3530 on the training set.</aside>
+</section>
+
+<!-- ===================================================== PART 5 (~22 min) -->
+<section class="slide divider" data-title="What is the CNN looking at?">
+  <p class="tagline">A classifier can be right for the wrong reason. CAM and Grad-CAM show where the evidence comes from.</p>
+  <aside class="notes">Part 5 · ~22 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Right for the wrong reason</h2>
+  <div class="content">
+    <p>Our sorter says "glass". Because of the bottle, or because glass items in the training photos all lay on the same dark corner of the belt?</p>
+    <div class="cols stretch mt">
+      <div class="card red fragment"><div class="icon-lg"><i data-icon="tag"></i></div><h3>Horses by their watermark</h3><p>A (pre-deep-learning) classifier for "horse" in PASCAL VOC looked at a photographer's source tag carried by about a fifth of the horse photos. Remove the tag: no horse (Lapuschkin et al., 2019).</p></div>
+      <div class="card red fragment"><div class="icon-lg"><i data-icon="health"></i></div><h3>Pneumonia by hospital</h3><p>CNNs on chest X-rays from several hospitals could tell <b>which hospital</b> an image came from almost perfectly; prevalence differed by hospital, and accuracy dropped on an unseen one (Zech et al., 2018).</p></div>
+    </div>
+    <p class="lead center mt fragment">Accuracy on a test set from the same source can't reveal either. We need to see <span class="em">where the evidence comes from</span>.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Class activation maps (CAM)</h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <div>
+        <p class="small">A GAP head scores class \(c\) by \(y^c=\sum_k w^c_k\bar A^k\): weight \(w^c_k\) = how much channel \(k\) counts as evidence for \(c\). Apply the same weights to the maps <b>before</b> averaging:</p>
+        <div class="eq"><div class="eq-label">CAM (Eq. 4.9)</div>\[M_c(x,y)=\sum_{k=1}^{K}w^c_k\,A^k(x,y)\]</div>
+      </div>
+      <svg viewBox="0 0 560 300" width="560" class="chart" aria-label="A GAP head averages each map and weights the averages to give the score; the same weights on the maps give the class activation map">
+        <defs><marker id="cam-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+        <rect x="46" y="64" width="96" height="96" fill="#C6F6D5" stroke="#fff" stroke-width="2"/><rect x="32" y="78" width="96" height="96" fill="#C6F6D5" stroke="#fff" stroke-width="2"/><rect x="18" y="92" width="96" height="96" fill="#C6F6D5" stroke="#fff" stroke-width="2"/>
+        <text x="66" y="146" text-anchor="middle" style="font-size:20px;font-style:italic">A¹</text>
+        <text x="80" y="212" text-anchor="middle" style="font-size:15px">K maps, h × w</text>
+        <line x1="160" y1="88" x2="230" y2="88" stroke="#5F6368" stroke-width="2" marker-end="url(#cam-a)"/><text x="195" y="78" text-anchor="middle" style="font-size:15px">GAP</text>
+        <g fill="#C6F6D5" stroke="#6B8174"><circle cx="252" cy="58" r="11"/><circle cx="252" cy="88" r="11"/><circle cx="252" cy="118" r="11"/></g>
+        <text x="252" y="36" text-anchor="middle" style="font-size:16px;font-style:italic">Āᵏ</text>
+        <g stroke="#5F6368" stroke-width="1.6"><line x1="264" y1="58" x2="340" y2="86"/><line x1="264" y1="88" x2="340" y2="88"/><line x1="264" y1="118" x2="340" y2="90"/></g>
+        <text x="300" y="56" text-anchor="middle" style="font-size:15px;fill:#5F6368;font-style:italic">wᶜₖ</text>
+        <rect x="342" y="64" width="190" height="48" rx="8" fill="#FFE8A3"/><text x="437" y="95" text-anchor="middle" style="font-size:18px">yᶜ = Σₖ wᶜₖ Āᵏ</text>
+        <line x1="160" y1="200" x2="330" y2="200" stroke="#5F6368" stroke-width="2" marker-end="url(#cam-a)"/>
+        <text x="245" y="225" text-anchor="middle" style="font-size:15px">same wᶜₖ, no pooling</text>
+        <rect x="342" y="160" width="86" height="86" rx="4" fill="#FFE8A3"/><text x="385" y="210" text-anchor="middle" style="font-size:20px;font-style:italic">M<tspan style="font-size:14px" dy="5">c</tspan></text>
+        <text x="440" y="200" style="font-size:15px">class activation</text><text x="440" y="220" style="font-size:15px">map</text>
+      </svg>
+    </div>
+    <ul class="clean small mt">
+      <li class="fragment">Average \(M_c\) over all positions and you get back exactly \(y^c\) (minus its bias): \(M_c\) <b>splits the class score over the image</b>. Upsample it to see where the network looked</li>
+      <li class="fragment">CAM has <b>no ReLU</b>: negative cells count <em>against</em> class \(c\), and averaging must keep them to recover \(y^c\)</li>
+      <li class="fragment">CAM needs exactly maps → GAP → one linear layer. VGG, with three dense layers, has no \(w^c_k\) to read off</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Zhou et al. (2016).</aside>
+</section>
+
+<section class="slide">
+  <h2>Grad-CAM: the weights from gradients <span class="sub">We know: the GAP head \(y^c=\sum_k w^c_k\bar A^k+b^c\), \(\bar A^k=\frac1Z\sum_{ij}A^k_{ij}\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[y^c = \sum_k w^c_k\,\hero{\tfrac1Z\textstyle\sum_{i,j}A^k_{ij}}+b^c\]</div><div class="why">substitute GAP</div>
+      <div class="fragment" data-step="1">\[\frac{\partial y^c}{\partial A^k_{ij}} = \hero{\frac{w^c_k}{Z}}\]</div><div class="why fragment" data-step="1">only one term contains \(A^k_{ij}\)</div>
+      <div class="fragment" data-step="2">\[\hero{\tfrac1Z\textstyle\sum_{i,j}}\frac{\partial y^c}{\partial A^k_{ij}} = \tfrac1Z\textstyle\sum_{i,j}\frac{w^c_k}{Z}=\hero{\frac{w^c_k}{Z}}\]</div><div class="why fragment" data-step="2">GAP of the gradient: \(Z\) equal terms</div>
+      <div class="fragment" data-step="3">\[\textstyle\sum_k \frac{w^c_k}{Z}A^k(x,y) = \hero{\tfrac1Z\,M_c(x,y)}\]</div><div class="why fragment" data-step="3">definition of CAM</div>
+    </div>
+    <p class="fragment" data-step="4" style="margin:12px 0 0"><span class="em">So:</span> averaging the gradient over a map recovers the CAM weight (up to \(1/Z\)). The middle line doesn't need a GAP head: backprop computes it for <b>any</b> differentiable head. That is Grad-CAM.</p>
+  </div>
+  <aside class="notes">~4 min. Chapter 2 meaning of the gradient: how much the score of class c would change if activation A^k_ij went up a little. Average that sensitivity over the map and use it as the channel's weight.</aside>
+</section>
+
+<section class="slide">
+  <h2>Grad-CAM, for any network</h2>
+  <div class="content">
+    <p class="small">Take the maps \(A^k\) of a conv layer (usually the last) and the score \(y^c\) <b>before</b> softmax:</p>
+    <div class="cols">
+      <div class="eq"><div class="eq-label">Weights: GAP of the gradients (4.10)</div>\[\alpha^c_k = \frac1Z\sum_{i,j}\frac{\partial y^c}{\partial A^k_{ij}}\]</div>
+      <div class="eq"><div class="eq-label">Map: weighted sum, positive part (4.11)</div>\[L^c_{\text{Grad-CAM}} = \mathrm{ReLU}\Big(\sum_k\alpha^c_k A^k\Big)\]</div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">By hand: \(A^1=\left[\begin{smallmatrix}1&0\\2&1\end{smallmatrix}\right]\), \(A^2=\left[\begin{smallmatrix}0&3\\1&0\end{smallmatrix}\right]\), GAP head \(w^c=(2,-1)\), \(b^c=0\)</div>
+      <div class="block-body small">GAP: \(\bar A=(1,1)\), so \(y^c=2-1=1\). <span class="fragment">CAM: \(M_c=2A^1-A^2=\left[\begin{smallmatrix}2&-3\\3&2\end{smallmatrix}\right]\), mean \(4/4=1=y^c\) ✓.</span>
+        <span class="fragment">Gradients \(2/4=0.5\) and \(-1/4=-0.25\) everywhere: \(\alpha^c=(0.5,-0.25)\). Grad-CAM \(=\mathrm{ReLU}(0.5A^1-0.25A^2)=\left[\begin{smallmatrix}0.5&0\\0.75&0.5\end{smallmatrix}\right]=\mathrm{ReLU}(M_c)/4\) ✓.</span>
+        <span class="fragment">The top-right cell is evidence <b>against</b> the class: CAM shows −3, Grad-CAM 0.</span></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Grad-CAM adds the ReLU on purpose: the question is "where is the evidence FOR class c?"; negative regions are evidence for other classes. Then upsample L^c to the image size.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: a head whose gradients vary</h2>
+  <div class="content">
+    <div class="cols" style="align-items:center">
+      <div style="display:flex;gap:22px;justify-content:center">
+        <div class="center"><table class="mgrid sm"><tr><td class="g">1</td><td class="g">0</td></tr><tr><td class="g">2</td><td class="g">1</td></tr></table><p class="small muted">\(A^1\)</p></div>
+        <div class="center"><table class="mgrid sm"><tr><td class="g">0</td><td class="g">3</td></tr><tr><td class="g">1</td><td class="g">0</td></tr></table><p class="small muted">\(A^2\)</p></div>
+        <div class="center"><table class="mgrid sm"><tr><td class="pk">.4</td><td class="pk">.1</td></tr><tr><td class="pk">.6</td><td class="pk">.5</td></tr></table><p class="small muted">\(\partial y^c/\partial A^1\)</p></div>
+        <div class="center"><table class="mgrid sm"><tr><td class="pk">−.2</td><td class="pk">−.6</td></tr><tr><td class="pk">0</td><td class="pk">−.4</td></tr></table><p class="small muted">\(\partial y^c/\partial A^2\)</p></div>
+      </div>
+      <div class="think">
+        <div class="label"><i data-icon="pen"></i> COMPUTE · 3 MIN</div>
+        <p>Average each gradient map to get \(\alpha_1,\alpha_2\). Form \(\alpha_1A^1+\alpha_2A^2\), then apply the ReLU.</p>
+      </div>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="3"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">\(\alpha=(0.4,\,-0.3)\); the sum is \(\left[\begin{smallmatrix}0.4&-0.9\\0.5&0.4\end{smallmatrix}\right]\); after the ReLU, \(\left[\begin{smallmatrix}0.4&0\\0.5&0.4\end{smallmatrix}\right]\). Check it on the next slide.</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. With a deeper head the gradients are no longer constant over the map; the GAP in Eq. 4.10 turns them into one weight per channel.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: Grad-CAM in six steps</h2>
+  <div class="content top">
+    <div class="demo" data-demo="gradcam" data-head="deep" data-step="1"></div>
+  </div>
+  <aside class="notes">~4 min. (1) "next step" through the six panels on the your-turn numbers. (2) Switch to the GAP head: α = w/Z, and Grad-CAM = ReLU(CAM)/4; panel 5 shows CAM next to it. (3) "explain p^c instead of y^c": slide p^c towards 1 and the map fades to nothing, because ∂p/∂y = p(1 − p) → 0. That's learning check 2(c) and exercise E5(b).</aside>
+</section>
+
+<section class="slide">
+  <h2>Grad-CAM in code: two hooks</h2>
+  <div class="content">
+<pre class="code"><span class="k">def</span> <span class="f">grad_cam</span>(model, layer, x):
+    store = {}
+    <span class="k">def</span> <span class="f">fwd_hook</span>(module, inp, out):
+        store[<span class="s">"A"</span>] = out                   <span class="c"># A: (N,K,h,w)</span>
+        out.<span class="f">register_hook</span>(<span class="k">lambda</span> g: store.<span class="f">__setitem__</span>(<span class="s">"dA"</span>, g))
+    h = layer.<span class="f">register_forward_hook</span>(fwd_hook)
+    logits = <span class="f">model</span>(x)                      <span class="c"># (N, classes)</span>
+    h.<span class="f">remove</span>()
+    c = logits.<span class="f">argmax</span>(<span class="n">1</span>)                   <span class="c"># explain the prediction</span>
+    <span class="c"># PITFALL: use the score y^c BEFORE softmax</span>
+    logits.<span class="f">gather</span>(<span class="n">1</span>, c[:, <span class="k">None</span>]).<span class="f">sum</span>().<span class="f">backward</span>()
+    A, dA = store[<span class="s">"A"</span>].<span class="f">detach</span>(), store[<span class="s">"dA"</span>]
+    alpha = dA.<span class="f">mean</span>(dim=(<span class="n">2</span>, <span class="n">3</span>), keepdim=<span class="k">True</span>)  <span class="c"># (N,K,1,1) Eq. (4.10)</span>
+    cam = F.<span class="f">relu</span>((alpha * A).<span class="f">sum</span>(<span class="n">1</span>, keepdim=<span class="k">True</span>))  <span class="c"># (N,1,h,w)</span>
+    <span class="k">return</span> F.<span class="f">interpolate</span>(cam, size=x.shape[<span class="n">2</span>:], mode=<span class="s">"bilinear"</span>)</pre>
+    <div class="code-cap">code/ch04/ch04_gradcam.py (trimmed)</div>
+  </div>
+  <aside class="notes">~2 min. A forward hook stores the layer's output; a tensor hook on that output stores its gradient in the backward pass. In practice the pytorch-grad-cam library implements Grad-CAM and many variants for any model; Lab II uses it on the waste classifier.</aside>
+</section>
+
+<section class="slide">
+  <h2>Grad-CAM on our FashionMNIST CNN</h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch04/ch04-gradcam.svg" style="width:1000px" alt="Six test images and their Grad-CAM maps: the evidence lies on the garments"><figcaption>Grad-CAM for the predicted class (yellow: evidence for the class; navy line: half the maximum), at the 7×7 maps after the last pool, upsampled to 28×28.</figcaption></figure>
+    <ul class="clean small mt">
+      <li class="fragment">Evidence on the garment, not the background: the trouser legs, the pullover's body rather than its logo, the boot's heel and shaft</li>
+      <li class="fragment">Reassuring, but FashionMNIST has an empty background, so there is little else to look at. The test matters far more on <b>real photos</b></li>
+      <li class="fragment">The script checks the derivation: for this GAP head \(\alpha^c_k=w^c_k/49\), and Grad-CAM \(=\mathrm{ReLU}(M_c)/49\) to within \(2\times10^{-7}\)</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. The maps are coarse (7×7 cells) because that's the resolution of the layer they come from.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Selvaraju, Cogswell, Das, Vedantam, Parikh, Batra. ICCV 2017.</p></div>
+      <div class="card"><h3>Problem</h3><p>CAM explains only GAP + one linear layer. Changing the architecture to get an explanation can cost accuracy, and rules out captioning or VQA models.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Replace the CAM weights by the spatial average of the gradient (4.10), keep the positive part (4.11). No retraining, no change to the model.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>Class-discriminative maps for VGG, captioning and VQA alike, and a proof that CAM is the special case. In a human study, people identified the explained class in 61.2% of cases with Guided Grad-CAM vs 44.4% with guided backprop alone.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>The default first check of "what is the CNN looking at?", in every major library, and the reference for the many CAM variants that followed.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>A heatmap is evidence, not an explanation</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Pitfall</div>
+      <div class="block-body">
+        <div class="xline">"The Grad-CAM map highlights the bottle, so the model understands bottles."</div>
+        <div class="cline fragment">The map shows <b>where</b>, in one layer, gradient-weighted activations support the class. Not <b>what</b> mattered (shape? texture? a logo?); it's coarse and depends on the layer you pick.</div>
+        <div class="cline fragment">Use heatmaps to <b>find</b> problems (evidence on the background is a red flag), then <b>test</b> the suspicion: mask or crop the region and re-predict, or evaluate on data from another source.</div>
+      </div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card fragment"><h3>Sanity checks (Adebayo et al., 2018)</h3><p>Some saliency methods, including guided backprop and Guided Grad-CAM, give almost the same maps for a trained and a <b>randomly initialised</b> network. Plain gradients and Grad-CAM passed.</p></div>
+      <div class="card red fragment"><h3>CNNs can be fooled</h3><p>An invisible change \(\vx'=\vx+\varepsilon\,\sign(\nabla_{\vx}\loss)\) turns "panda" (57.7%) into "gibbon" (99.3%) with \(\varepsilon=0.007\): the fast gradient sign method (Goodfellow et al., 2015).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Why adversarial examples work: for a linear score wᵀx and a change of at most ε per pixel, the best change is ε·sign(w), raising the score by ε‖w‖₁, which grows with the number of pixels. Many tiny changes add up. Equivariant to shifts is not robust to perturbations.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A network ends in GAP → Linear(512, 10). Can you compute CAM without a backward pass? What do you need?</h3>
+        <p class="answer fragment" data-step="2">Yes: \(M_c=\sum_k w^c_kA^k\) uses only the forward activations and row \(c\) of the linear layer's weights.</p></div>
+      <div class="card"><h3>(b) Why does CAM keep negative values, while Grad-CAM applies a ReLU?</h3>
+        <p class="answer fragment" data-step="2">CAM decomposes the score: its mean must equal \(y^c\), so negatives stay. Grad-CAM asks "where is the evidence <em>for</em> c?".</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) Grad-CAM from \(p^c\) instead of \(y^c\) gives an almost blank map for a confident prediction. Why?</h3>
+        <p class="answer fragment" data-step="2">The softmax saturates: \(\partial p^c/\partial y^c=p^c(1-p^c)\to0\) as \(p^c\to1\), so every \(\alpha^c_k\approx0\).</p></div>
+      <div class="card"><h3>(d) The heatmap for "glass" sits on the conveyor belt next to the item. What next?</h3>
+        <p class="answer fragment" data-step="2">Test whether the model uses the background: mask or crop the belt region and re-predict; test on photos from another belt or camera.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~10 min) -->
+<section class="slide">
+  <h2>Case study: retinal screening in Thai clinics</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Problem and model</h3><p>Diabetic retinopathy needs a retinal photo checked every year; Thailand has far fewer retina specialists than photos. A CNN trained on 128,175 photos, each graded 3–7 times by ophthalmologists: plain image classification. The work was in the labels.</p></div>
+      <div class="card fragment"><h3>Thai validation</h3><p>25,326 images from the national programme: sensitivity <b>0.97</b> vs 0.74 for the programme's graders, specificity 0.96 vs 0.98. A prospective study at 9 sites: 94.7% accuracy, as good as retina specialists.</p></div>
+      <div class="card red fragment"><h3>Deployment</h3><p>11 clinics in Pathum Thani and Chiang Mai: about a fifth of photos rejected as ungradable (rooms couldn't be darkened), slow uploads, and rejected patients told to travel to a hospital.</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Lesson</div>
+      <div class="block-body small">A test-set number describes a model <b>and the data it was tested on</b>. Split and test the way the model will be used (by site, by camera conditions), and measure what deployment cares about, including how often the model refuses to answer. For our sorter: test on the real belt, under the real lights, before trusting 91.8%.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book-only section. Gulshan et al. (2016); Ruamviboonsuk et al. (2019, 2022); Beede et al. (CHI 2020). The model was not the problem; the images and the workflow were.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:21px">
+      <li class="fragment"><span>An MLP on pixels has a first layer that grows quadratically with the image side, and learns each pattern separately at each position</span></li>
+      <li class="fragment"><span>A convolution is a sliding dot product: local windows and one shared kernel. A <b>hard prior</b> for locality and translation equivariance</span></li>
+      <li class="fragment"><span>Output size \(\lfloor(n+2p-f)/s\rfloor+1\); parameters \((f^2C_{\text{in}}+1)C_{\text{out}}\), independent of the image size; compute grows with \(H_{\text{out}}W_{\text{out}}\)</span></li>
+      <li class="fragment"><span>Pooling has no parameters and works per channel; stacking grows the receptive field; conv is equivariant, pooling + GAP make the classifier (approximately) invariant</span></li>
+      <li class="fragment"><span>LeNet → AlexNet (ReLU, dropout, GPUs, ImageNet) → VGG (only 3×3, depth) → GAP instead of huge dense heads</span></li>
+      <li class="fragment"><span>CAM reads evidence from a GAP head; Grad-CAM gets the weights from averaged gradients for any head. A heatmap is evidence to test</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:16px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Compute the output size without padding, or off by one</td><td>\(\lfloor(n+2p-f)/s\rfloor+1\) per axis, or a dummy forward pass</td><td>Shape error at the first dense layer</td></tr>
+      <tr><td>Mix up \((H,W,C)\) and \((N,C,H,W)\)</td><td><code>permute(2,0,1)</code> + <code>unsqueeze(0)</code>, or <code>ToTensor()</code></td><td>Plot the tensor; "expected 3 channels, got 224"</td></tr>
+      <tr><td>Count conv parameters as \(f\cdot f\cdot C_{\text{out}}\)</td><td>\((f\cdot f\cdot C_{\text{in}}+1)\cdot C_{\text{out}}\)</td><td><code>sum(p.numel() for p in layer.parameters())</code></td></tr>
+      <tr><td>Believe pooling has weights or mixes channels</td><td>A fixed rule per channel</td><td><code>list(nn.MaxPool2d(2).parameters())</code> is empty</td></tr>
+      <tr><td>Compute the flatten size by hand</td><td>Dummy tensor through the conv part, or a GAP head</td><td>"mat1 and mat2 shapes cannot be multiplied"</td></tr>
+      <tr><td>Feed un-normalised pixels</td><td>Standardise with the training mean and std</td><td>One batch: mean ≈ 0, std ≈ 1?</td></tr>
+      <tr><td>Assume shift-, rotation-, scale-invariance</td><td>Shift-equivariant; invariance approximate; rotation and scale learned</td><td>Test on shifted, rotated, rescaled images</td></tr>
+      <tr><td>Read a Grad-CAM map as the model's reasoning</td><td>Evidence to test: mask the region, another data source</td><td>Heat on the background, or the same map for every class</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>image \((C,H,W)\) → one of \(K\) classes, human labels; multiclass classification on <b>learned</b> features</div>
+      <div><h4>Model</h4>grid → locality + translation equivariance → conv (shared 3×3 kernels) + ReLU + pooling, then <b>GAP and one linear layer</b></div>
+      <div><h4>Loss</h4>\(\dataterm{\text{cross-entropy}}+\reg\,\regterm{\norm{\mW}_2^2}\) (weight decay, a soft prior); weight sharing is the same kind of prior made <b>hard</b></div>
+      <div><h4>Evaluation</h4>top-1 accuracy (top-5 for ambiguous label sets), split so near-duplicates don't leak; check <b>what</b> the model uses with Grad-CAM and shifted or out-of-source test data</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill green">compute</span> Output sizes: (a) 28×28, f = 5, p = 0, s = 1; (b) 28×28, f = 3, p = 1, s = 1; (c) 224×224, f = 7, p = 3, s = 2; (d) the result of (c) through a 3×3 max pool, p = 1, s = 2; (e) 13×13, 3×3 max pool, s = 2, p = 0.</div></li>
+      <li><div><span class="pill green">compute</span> Input \(3\times64\times64\): conv 3×3, 16 filters, p = 1 → max pool 2 → conv 3×3, 32 filters, p = 1 → max pool 2 → flatten → linear to 10. Give every output shape and parameter count, the total, and the MACs of the first conv. How many head parameters with GAP + linear instead?</div></li>
+      <li><div><span class="pill blue">derive</span> Use Eq. 4.6 to show that three stacked 3×3 convs (stride 1) see 7×7. Compare their weights with one 7×7 layer for C = 256 in and out (no bias). What else does the stack have?</div></li>
+      <li><div><span class="pill green">compute</span> Convolve \(\mX=\left[\begin{smallmatrix}1&2&0&1\\0&1&3&1\\2&0&1&0\\1&1&0&2\end{smallmatrix}\right]\) with \(\mathbf{K}=\left[\begin{smallmatrix}1&0\\0&-1\end{smallmatrix}\right]\) (stride 1, no padding or bias), apply a ReLU, then a 2×2 max pool with stride 1. What pattern does \(\mathbf{K}\) respond to?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: (a) 24 (b) 28 (c) ⌊223/2⌋+1 = 112 (d) ⌊111/2⌋+1 = 56 (e) 6 (AlexNet's S8; (c)–(d) are the ResNet stem, Ch 5). E2: (16,64,64) 448; (16,32,32) 0; (32,32,32) 4,640; (32,16,16) 0; flatten 8192; linear 81,930; total 87,018; first conv 64·64·16·27 = 1,769,472 MACs; GAP head 330 params, network 5,418 (94% was in the head). E3: r = 3, 5, 7; 27C² = 1,769,472 vs 49C² = 3,211,264 (45% saving); three ReLUs instead of one. E4: Y = X_ij − X_{i+1,j+1} = [[0,−1,−1],[0,0,3],[1,0,−1]] → ReLU [[0,0,0],[0,0,3],[1,0,0]] → pool [[0,3],[1,3]]; diagonal edges (bottom-left to top-right), bright-above-dark only after the ReLU.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist start5">
+      <li><div><span class="pill blue">derive</span> (a) For any GAP + linear head, prove that Grad-CAM equals \(\mathrm{ReLU}(M_c)/Z\). (b) Compute \(\partial p^c/\partial A^k_{ij}\) for \(p^c=\softmax(\vy)_c\) in terms of the score gradients, and explain what goes wrong when \(p^c\approx1\).</div></li>
+      <li><div><span class="pill yellow">concept</span> Equivariant, invariant, approximately, or neither: a stride-1 conv; ReLU; 2×2 max pool, stride 2; global average pooling; flatten + linear. Use your answers to explain the shift figure.</div></li>
+      <li><div><span class="pill pink">design a loss</span> The waste camera's angle drifts slowly over the year, with little data per angle. Write a loss that <em>softly</em> ties the weights of a locally connected layer across neighbouring positions; prior or fix? What happens as \(\reg\to0\) and \(\reg\to\infty\)? Which metric, and how do you split photos from one session?</div></li>
+      <li><div><span class="pill green">compute</span> A camera gives a NumPy array \((480,640,3)\), uint8. Write the two lines that make a PyTorch batch of one in \([0,1]\). Shape after a 7×7 conv, 64 filters, s = 2, p = 3? After a 3×3 max pool, s = 2, p = 1?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: (a) ∂y/∂A = w/Z, α = w/Z, ReLU(Σ (w/Z)A) = ReLU(M)/Z since ReLU(a·v) = a·ReLU(v) for a &gt; 0. (b) ∂p^c/∂A = p^c(∂y^c/∂A − Σ_j p^j ∂y^j/∂A): mixes in other classes, and → 0 as p^c → 1 (saturation). E6: conv equivariant (up to borders); ReLU equivariant; max pool equivariant to shifts by multiples of 2 and approximately invariant to small shifts; GAP invariant; flatten + linear neither. CNN = conv/ReLU/pool then GAP, so shifts mostly cancel; MLP starts with flatten + linear. E7: CE + λ Σ_i ‖W_i − W_{i+1}‖², a prior; λ → 0 independent kernels (overfit), λ → ∞ an ordinary conv; choose λ on validation accuracy; report top-1 plus per-class recall for batteries and electronics; split by session or day, not by photo. E8: x = torch.from_numpy(img).permute(2,0,1); x = x.float().div(255).unsqueeze(0) → (1,3,480,640); conv → (1,64,240,320); pool → (1,64,120,160).</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="layers"></i></div><h3>Chapter 5: Modern CNNs and transfer learning</h3><p>VGG showed deeper is better: 16 and 19 beat 11. So why not 150? Plain stacks get <b>worse</b> training error. ResNet's "+1 path" fixes that; 1×1 and depthwise-separable convs make blocks cheap. And our sorter will never have 1.28 M labelled photos: start from a network trained on ImageNet.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 4 scripts from the course site (Code &amp; labs): <code>ch04_param_counts.py</code>, then <code>ch04_cnn_fashionmnist.py</code> (about 5 min on a CPU) and <code>ch04_gradcam.py</code>. Try exercises E1–E8.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>
