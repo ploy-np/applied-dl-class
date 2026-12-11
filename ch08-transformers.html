@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 8 · Attention and the Transformer · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 8"
+      data-pdf="pdf/ch08-transformers.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- Shared SVG definitions for the figures of this chapter: a white cell grid (20 px) laid over coloured matrices -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="c8-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#fff" stroke-width="2"/></pattern>
+    <marker id="c8-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker>
+    <marker id="c8-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+    <marker id="c8-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+  </defs>
+</svg>
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 8</div>
+    <h1>Attention and the Transformer</h1>
+    <div class="subtitle">Self-attention, multi-head attention, and the modern Transformer block</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 8 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 20 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 (bottleneck → attention) 20 · Part 2 (scaled dot-product attention, √d_k, masks) 32 · break 10 · Part 3 (multi-head, positions, the block, IMDb) 32 · Part 4 (encoder–decoder, parallel training, decoding) 24 · close 14. Five live demos (soft lookup, attention matrix, √d_k, positional encoding, beam search): present from the browser, not the PDF. Core derivations: attention step by step with shapes, and the √d_k variance argument (both Part 2). Book-only material (modern block, ViT, case study, BLEU) is at the end; skip it if short of time. Students should know softmax and p − y (Ch 2), LayerNorm, AdamW and warmup (Ch 3), residual blocks (Ch 5), and the RNN encoder–decoder, padding and teacher forcing (Ch 7). The KV cache is left for Chapter 10.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 2 MIN</div>
+      <p>“A robot must obey the orders given <b>it</b> by human beings except where such orders would conflict with the First Law.”</p>
+      <p>(1) What does “it” refer to, and how many words back is that? (2) The RNN of Chapter 7 must carry “robot” forward through every word in between, in one vector; a translator must squeeze all 20 words into one vector. If you were the network, what would you rather be allowed to do?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">What if every word could look at every other word <b>directly</b>, with weights computed from the words themselves? And can a whole network be built from that one operation?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Students answer "robot", six words back, and that they'd want to look back at the sentence instead of remembering it. That's attention. Two complaints about RNNs carry over from Chapter 7: the bottleneck (one vector for the whole source) and speed (step t needs step t − 1). Today removes both.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:21px">
+      <li><span>explain the encoder–decoder <b>bottleneck</b> and how attention removes it; compute attention weights and a context vector by hand</span></li>
+      <li><span>compute <b>scaled dot-product attention</b> \(\softmax(\mQ\mK\T/\sqrt{d_k})\mV\) with every shape, and derive <b>why we divide by \(\sqrt{d_k}\)</b></span></li>
+      <li><span>build <b>padding and causal masks</b>, and say which convention a given API uses</span></li>
+      <li><span>explain <b>multi-head attention, positional encoding</b>, the residual stream, LayerNorm and the FFN, and count a block's parameters</span></li>
+      <li><span>explain why the decoder <b>trains on all positions in parallel</b> but generates one token at a time; decode with <b>greedy and beam search</b></span></li>
+      <li><span>train a small Transformer in PyTorch, and judge what an <b>attention map</b> can and can't tell you</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Every one turns its input into tokens and lets every token attend to the others</span></h2>
+  <div class="content">
+    <div class="cols c4 small">
+      <div class="card hero"><div class="icon-lg"><i data-icon="film"></i></div><h3>Running examples</h3><p>IMDb reviews again, and a date translator: “5 march 1985” → 1985-03-05.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="translate"></i></div><h3>Translation</h3><p>The original Transformer: 28.4 BLEU English → German, ahead of every earlier model.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="globe"></i></div><h3>English–Thai</h3><p>Trained on 1 M pairs (scb-mt-en-th-2020): on par with a commercial translator.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="mic"></i></div><h3>Speech</h3><p>Whisper: an encoder–decoder trained on 680,000 hours of web audio.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="mic"></i></div><h3>Thai speech</h3><p>Whisper fine-tuned on Thai: word error rate 12.8% → <b>5.5%</b>.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="health"></i></div><h3>Proteins</h3><p>AlphaFold 2 attends over residue pairs: 0.96 Å median error at CASP14, vs 2.8 Å.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cloud"></i></div><h3>Weather</h3><p>Pangu-Weather beats the leading physics model, &gt; 10,000× faster.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="image"></i></div><h3>Vision</h3><p>ViT cuts an image into 16×16 patches and treats them as tokens.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Sources: Vaswani et al. 2017; Lowphansirikul et al. 2022; Radford et al. 2023; Aung et al. 2024 (Thonburian Whisper); Jumper et al. 2021; Bi et al. 2023; Dosovitskiy et al. 2021. More in the book: Codex (28.8% of 164 problems with one sample, 70.2% with 100), PatchTST (−21% MSE), the Decision Transformer (RL as sequence modelling).</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today M stops reading in order and lets every token read every token</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the model M highlighted: today M is a Transformer built from attention">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hb-b)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;font-weight:700;fill:#E0006C">M</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-p)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: a sequence of tokens (a review, or a date written in English); <span style="color:#3B5BA9;font-weight:700">y</span>: a class, or another sequence (an ISO date)</li>
+        <li class="fragment"><b class="pink">M</b>: <b>attention</b>: every token reads every other token, with weights computed from the content (today's change)</li>
+        <li class="fragment">\(\vtheta\): \(\mW^Q,\mW^K,\mW^V,\mW^O\), the feed-forward layers and the embeddings, <b>shared across positions</b></li>
+        <li class="fragment">\(\ell\): cross-entropy at <b>every output position</b>; label smoothing reshapes it</li>
+        <li class="fragment">Learning: AdamW with warmup; the decoder trains on all positions <b>at once</b></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Chapter 4 shared a kernel across space, Chapter 7 a cell across time; today the same projections are applied at every position, but every position reads every other one.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Today the model box changes again: from order and recurrence to content-based interaction</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>sequence → class (review sentiment), or sequence → sequence (translation). Labels; for translation, parallel text. Translation reduces to <b>conditional next-token classification</b>: predict output token \(t\) from the source and the output so far</div>
+      <div><h4>Model</h4>sets with positions → <b>content-based interaction</b>: every token attends to every token, weights from the content (self-attention); order only through <b>positional encodings</b>; blocks of attention + a position-wise MLP, each with a residual and LayerNorm</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{CE}}\) at every output position (move 1); <b>label smoothing</b> reshapes the targets, \(\regterm{+\,\varepsilon\cdot\mathrm{CE}(\text{uniform},\vp)}\) (move 2, <span class="pill pink">prior</span> “don't be 100% sure”, <span class="pill red">fix</span> overconfidence)</div>
+      <div><h4>Evaluation</h4>accuracy for classification; exact match, BLEU or chrF for translation; split by the <b>underlying content</b>: the same review, sentence or date never in two splits</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~20 min) -->
+<section class="slide divider" data-title="From the bottleneck to attention">
+  <p class="tagline">Keep every encoder state, and let each output step choose which ones to read.</p>
+  <aside class="notes">Part 1 · ~20 min. Book §8.1.</aside>
+</section>
+
+<section class="slide">
+  <h2>Recall: the encoder–decoder, and its bottleneck</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.25fr 1fr;align-items:center">
+      <svg viewBox="0 0 640 230" width="560" class="chart" aria-label="An encoder GRU reads je suis étudiant into states h1 to h3; only h3 is passed to the decoder, which writes I am a student">
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="20" y="100" width="76" height="44" rx="8"/><rect x="130" y="100" width="76" height="44" rx="8"/><rect x="240" y="100" width="76" height="44" rx="8"/><rect x="340" y="100" width="64" height="44" rx="8"/><rect x="420" y="100" width="64" height="44" rx="8"/><rect x="500" y="100" width="64" height="44" rx="8"/><rect x="580" y="100" width="56" height="44" rx="8"/></g>
+        <g text-anchor="middle" style="font-size:20px;font-weight:700;font-family:'Times New Roman',serif"><text x="58" y="129">h₁</text><text x="168" y="129">h₂</text><text x="278" y="129">h₃</text><text x="372" y="129">s₁</text><text x="452" y="129">s₂</text><text x="532" y="129">s₃</text><text x="608" y="129">s₄</text></g>
+        <g fill="#AECBFA"><rect x="20" y="180" width="76" height="34" rx="6"/><rect x="130" y="180" width="76" height="34" rx="6"/><rect x="240" y="180" width="76" height="34" rx="6"/></g>
+        <g text-anchor="middle" style="font-size:17px"><text x="58" y="203">je</text><text x="168" y="203">suis</text><text x="278" y="203">étudiant</text></g>
+        <g fill="#FFE8A3"><rect x="345" y="20" width="54" height="32" rx="6"/><rect x="425" y="20" width="54" height="32" rx="6"/><rect x="505" y="20" width="54" height="32" rx="6"/><rect x="574" y="20" width="66" height="32" rx="6"/></g>
+        <g text-anchor="middle" style="font-size:16px"><text x="372" y="42">I</text><text x="452" y="42">am</text><text x="532" y="42">a</text><text x="607" y="42">student</text></g>
+        <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="58" y1="178" x2="58" y2="148"/><line x1="168" y1="178" x2="168" y2="148"/><line x1="278" y1="178" x2="278" y2="148"/><line x1="98" y1="122" x2="126" y2="122"/><line x1="208" y1="122" x2="236" y2="122"/><line x1="406" y1="122" x2="416" y2="122"/><line x1="486" y1="122" x2="496" y2="122"/><line x1="566" y1="122" x2="576" y2="122"/><line x1="372" y1="98" x2="372" y2="56"/><line x1="452" y1="98" x2="452" y2="56"/><line x1="532" y1="98" x2="532" y2="56"/><line x1="608" y1="98" x2="608" y2="56"/></g>
+        <line x1="318" y1="122" x2="336" y2="122" stroke="#E0006C" stroke-width="4" marker-end="url(#c8-p)"/>
+        <text x="327" y="92" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">one vector</text>
+        <text x="168" y="80" text-anchor="middle" style="font-size:15px;fill:#5F6368">encoder</text><text x="490" y="176" text-anchor="middle" style="font-size:15px;fill:#5F6368">decoder</text>
+      </svg>
+      <div class="block info fragment">
+        <div class="block-title">Two different problems</div>
+        <div class="block-body small"><b>Vanishing gradients</b> (Ch 7, which the source notes blame here) are about the <b>backward</b> pass. The <b>bottleneck</b> is about the <b>forward</b> pass: even with perfect gradients, one fixed-size vector must hold the whole source. Gates fix the first; only a <b>wider channel</b> fixes the second.</div>
+      </div>
+    </div>
+    <div class="eq" style="margin:8px 0 0"><div class="eq-label">Decoder without attention, starting from \(\vs_0=\vh_n\)</div>\[\vs_t=\mathrm{GRU}(\vs_{t-1},\vy_{t-1}),\qquad p(y_t\mid y_{&lt;t},\text{src})=\softmax(\mW_y\vs_t)\]</div>
+    <p class="fragment small" style="margin:8px 0 0">Every fact about the source, 3 words or 50, must fit into \(\vh_n\). Bahdanau et al. (2015), English → French: <b>17.8 BLEU</b> without attention, worse and worse as sentences got longer; with attention <b class="pink">26.8</b>, and no drop even at 50+ words.</p>
+  </div>
+  <aside class="notes">~3 min. BLEU is a translation score from 0 to 100 (book §8.5 defines it; a going-further slide at the end). We write h_j for the encoder state after source token j, s_t for the decoder state at output step t.</aside>
+</section>
+
+<section class="slide">
+  <h2>Attention: let every output step look back</h2>
+  <div class="content">
+    <div class="eq" style="margin:0 0 6px"><div class="eq-label">Bahdanau, Cho &amp; Bengio (2015), Eq. 8.1</div>\[e_{tj}=\mathrm{score}(\vs_{t-1},\vh_j),\qquad \alpha_{tj}=\frac{\exp(e_{tj})}{\sum_{k=1}^{n}\exp(e_{tk})},\qquad \vc_t=\sum_{j=1}^{n}\alpha_{tj}\,\vh_j\]</div>
+    <div class="cols" style="grid-template-columns:1fr 1fr;align-items:center">
+      <svg viewBox="0 0 560 300" width="440" class="chart" aria-label="The decoder step that writes student scores every encoder state against its query s3, turns the scores into weights 0.10, 0.05 and 0.85, and reads their weighted average c4">
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="10" y="170" width="70" height="44" rx="8"/><rect x="110" y="170" width="70" height="44" rx="8"/><rect x="210" y="170" width="70" height="44" rx="8"/><rect x="330" y="170" width="64" height="44" rx="8"/><rect x="440" y="170" width="64" height="44" rx="8" stroke="#E0006C" stroke-width="2.5"/></g>
+        <g text-anchor="middle" style="font-size:20px;font-weight:700;font-family:'Times New Roman',serif"><text x="45" y="199">h₁</text><text x="145" y="199">h₂</text><text x="245" y="199">h₃</text><text x="362" y="199">s₃</text><text x="472" y="199">s₄</text></g>
+        <g fill="#AECBFA"><rect x="10" y="246" width="70" height="32" rx="6"/><rect x="110" y="246" width="70" height="32" rx="6"/><rect x="210" y="246" width="70" height="32" rx="6"/></g>
+        <g text-anchor="middle" style="font-size:16px"><text x="45" y="268">je</text><text x="145" y="268">suis</text><text x="245" y="268">étudiant</text></g>
+        <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="45" y1="244" x2="45" y2="218"/><line x1="145" y1="244" x2="145" y2="218"/><line x1="245" y1="244" x2="245" y2="218"/><line x1="82" y1="192" x2="106" y2="192"/><line x1="182" y1="192" x2="206" y2="192"/><line x1="396" y1="192" x2="436" y2="192"/></g>
+        <circle cx="360" cy="70" r="28" fill="#FFE8A3" stroke="#C9A227" stroke-width="2"/>
+        <text x="360" y="77" text-anchor="middle" style="font-size:20px;font-weight:700;font-family:'Times New Roman',serif">c₄</text>
+        <path d="M45 168 C 70 60, 250 40, 330 64" fill="none" stroke="#E0006C" stroke-opacity=".18" stroke-width="2.5" marker-end="url(#c8-p)"/>
+        <path d="M145 168 C 170 95, 270 75, 332 72" fill="none" stroke="#E0006C" stroke-opacity=".12" stroke-width="2.5" marker-end="url(#c8-p)"/>
+        <path d="M262 168 C 285 120, 310 100, 337 89" fill="none" stroke="#E0006C" stroke-width="3.5" marker-end="url(#c8-p)"/>
+        <g style="font-size:15px;font-weight:700;fill:#E0006C"><text x="120" y="64">0.10</text><text x="210" y="96">0.05</text><text x="250" y="132">0.85</text></g>
+        <line x1="362" y1="168" x2="362" y2="102" stroke="#5F6368" stroke-width="1.5" stroke-dasharray="4 4"/><text x="370" y="140" style="font-size:14px;fill:#5F6368">query</text>
+        <path d="M386 82 C 440 100, 470 130, 472 164" fill="none" stroke="#1A2B4C" stroke-width="2" marker-end="url(#c8-n)"/>
+        <rect x="438" y="104" width="68" height="30" rx="6" fill="#FFE8A3"/><text x="472" y="125" text-anchor="middle" style="font-size:15px">student</text>
+        <text x="280" y="22" text-anchor="middle" style="font-size:14px;fill:#5F6368">arrow opacity = weight</text>
+      </svg>
+      <div class="block info fragment">
+      <div class="block-title">What the equation says</div>
+      <div class="block-body small">The decoder asks a question with its current state: “what do I need from the source <b>now</b>?” Each encoder state gets a score for how well it answers; a softmax turns the scores into weights that are positive and sum to 1; the answer \(\vc_t\) is the weighted average. A new \(\vc_t\) at every step: look at “étudiant” while writing “student”, at “je” while writing “I”. The context joins the decoder's input: \(\vs_t=\mathrm{GRU}\big(\vs_{t-1},[\vy_{t-1};\vc_t]\big)\).</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The figure: the step that writes "student" scores every encoder state against its query s_3 and reads their weighted average c_4. Point out that nothing about the number of source words is fixed any more: n can be 3 or 50.</aside>
+</section>
+
+<section class="slide">
+  <h2>Score functions, and one step by hand</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Two families (Eq. 8.2)</div>\[\underbrace{\vv\T\tanh(\mW_s\vs+\mW_h\vh)}_{\text{additive (Bahdanau)}},\qquad\underbrace{\vs\T\vh}_{\text{dot}},\qquad\underbrace{\vs\T\mW\vh}_{\text{general (Luong)}}\]</div>
+    <p class="small" style="margin:4px 0 0">Additive: a small network trained with the rest. Luong et al. (2015) introduced dot and general, computed from the <b>current</b> state \(\vs_t\). The dot score is Chapter 7's motif 1: <b>a dot product is a similarity</b>.</p>
+    <div class="block example mt">
+      <div class="block-title">Worked example: dot scores, \(\vh_1=(2,0)\), \(\vh_2=(0,1)\), \(\vh_3=(1,1)\), query \(\vs=(1,0)\)</div>
+      <div class="block-body">
+        <div class="derive tight" style="font-size:19px">
+          <div>\(e=(2,\ 0,\ 1)\)</div><div class="why">one dot product per encoder state</div>
+          <div class="fragment" data-step="1">\(e^{e}=(7.389,\ 1,\ 2.718)\), sum \(11.107\)</div><div class="why fragment" data-step="1">exponentiate</div>
+          <div class="fragment" data-step="2">\(\alpha=\hero{(0.665,\ 0.090,\ 0.245)}\)</div><div class="why fragment" data-step="2">divide by the sum</div>
+          <div class="fragment" data-step="3">\(\vc=0.665\,(2,0)+0.090\,(0,1)+0.245\,(1,1)=\hero{(1.575,\ 0.335)}\)</div><div class="why fragment" data-step="3">weighted average</div>
+        </div>
+        <p class="small fragment" data-step="4" style="margin:8px 0 0">The query points along the first axis, so \(\vh_1\), which points that way most strongly, gets two thirds of the weight.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask for the scores and the weights before revealing them. Vaswani et al. later named Bahdanau's score "additive". Checked in ch08_check_numbers.py (book).</aside>
+</section>
+
+<section class="slide">
+  <h2>Attention is a soft dictionary lookup</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+<pre class="code" style="font-size:18px">d = {<span class="s">"je"</span>: <span class="s">"I"</span>, <span class="s">"suis"</span>: <span class="s">"am"</span>}
+d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one value</span></pre>
+        <table class="dt compare mt fragment" style="font-size:17px">
+          <tr><th></th><th>dictionary</th><th>attention</th></tr>
+          <tr><td class="rowhead">compare query with</td><td>every key</td><td>every key</td></tr>
+          <tr><td class="rowhead">match</td><td>exact: yes or no</td><td>similarity → softmax weight</td></tr>
+          <tr><td class="rowhead">returns</td><td>one value</td><td class="pk">weighted average of <b>all</b> values</td></tr>
+          <tr><td class="rowhead">differentiable?</td><td class="bad">no</td><td class="good">yes</td></tr>
+        </table>
+      </div>
+      <div>
+        <div class="card fragment"><h3>In Eq. 8.1</h3><p>The <b>query</b> is the decoder state; the <b>keys</b> and the <b>values</b> are both the encoder states \(\vh_j\). Separating the three roles is the step to the Transformer, in Part 2.</p></div>
+        <div class="card hero mt fragment"><h3>Learned with backprop</h3><p>The weights come from a softmax, so the lookup is differentiable: the network <b>learns what to look up</b>, with ordinary backpropagation.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The analogy carries the whole chapter: query, key, value.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: attention as a soft lookup</h2>
+  <div class="content top">
+    <div class="demo" data-demo="attn-lookup" data-beta="1"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Book example: scores (2, 0, 1), weights (0.665, 0.090, 0.245), c = (1.575, 0.335). The yellow diamond is a convex combination: it always lies inside the triangle of the keys. (2) Drag the query towards h₂: the weight moves with it. (3) β = 8: almost one-hot, a hard lookup; β small: nearly the plain average. (4) Drag the query to the origin: all scores 0, weights 1/3 each, "no preference". (5) Drag h₁ further out: a longer key gets a larger dot score and more weight. Raw dot scores grow with the length of the vectors; Part 2 needs that observation for √d_k.</aside>
+</section>
+
+<section class="slide">
+  <h2>Seeing the bottleneck <span class="sub">A task that is pure memory: copy a random string of \(T\) symbols (alphabet of 20)</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.2fr 1fr;align-items:center">
+    <figure class="fig"><img src="assets/fig/ch08/ch08-bottleneck.svg" style="width:500px" alt="Share of symbols right and of strings copied exactly, by length, for GRU encoder-decoders with and without attention. Without attention accuracy falls to 21% of symbols at length 40 and no exact copies from length 20; with attention it stays near 1"><figcaption>Two GRU encoder–decoders, \(d_h=128\), trained on \(T=5\)–40 for 6,000 steps each, tested on fresh strings.</figcaption></figure>
+    <ul class="clean small">
+      <li class="fragment"><b>No attention:</b> copies 5 symbols perfectly, 57% of 10-symbol strings, <b>none</b> of length ≥ 20 (41% of symbols right at \(T=20\), 21% at 40; chance is 5%)</li>
+      <li class="fragment"><b>Attention:</b> 99.6% of symbols at \(T=20\), 96.6% at 40; 83% of 40-symbol strings copied exactly</li>
+      <li class="fragment"><b>Is it just more parameters?</b> Attention has 213,000 vs 128,000. A plain model widened to \(d_h=170\) to match: 77% of 10-symbol strings, still <b>none</b> of length ≥ 20. More parameters aren't the fix; <span class="em">a second channel is</span></li>
+    </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.2, script ch08_bottleneck.py. The attention model also shows how it copies: on a 12-symbol test string the largest weight at every output step sits on the source position being copied: a diagonal attention matrix. Bahdanau et al. found their weights recovered the French–English word alignment, including reordered words, without being told about alignment. The case study at the end asks how far that can be trusted.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Neural Machine Translation by Jointly Learning to Align and Translate</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Dzmitry Bahdanau, Kyunghyun Cho, Yoshua Bengio. Université de Montréal; ICLR 2015.</p></div>
+      <div class="card"><h3>Problem</h3><p>Neural encoder–decoders compressed the source into one fixed-length vector, and their translations fell apart on long sentences.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Keep a state for every source word (a bidirectional RNN), and let the decoder compute a softmax-weighted average of them at every step, with a small network trained jointly.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>English → French: <b>26.75</b> BLEU vs 17.82 without attention; trained longer, 36.15 on sentences without unknown words, ahead of the phrase-based Moses system's 35.63. No loss of quality at 50+ words.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>Attention became a standard part of every sequence model, and the first step to the Transformer, which kept the attention and dropped the RNN.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">A plain GRU encoder–decoder (\(d_h=128\)) copies no 20-symbol string correctly. Which change fixes it?</div>
+      <ol class="options" style="max-width:820px">
+        <li><b>A</b>Widen the state to \(d_h=170\) so it can hold more</li>
+        <li><b>B</b>Clip the gradients: it's a vanishing-gradient problem</li>
+        <li class="correct fragment"><b>C</b>Add attention, so every output step can read every encoder state</li>
+        <li><b>D</b>Switch the GRU to an LSTM</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. A: we tried it, still 0% at T ≥ 20. B: clipping only tames explosions, and this is the forward-pass bottleneck anyway. D: gates help gradients, not the one-vector channel. C: 83% exact even at T = 40.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~32 min) -->
+<section class="slide divider" data-title="Scaled dot-product attention">
+  <p class="tagline">Drop the recurrence: every token attends to every token, in two matrix products.</p>
+  <aside class="notes">Part 2 · ~32 min. Book §8.2. Both core derivations are here: attention with shapes, and √d_k.</aside>
+</section>
+
+<section class="slide">
+  <h2>Self-attention: every word looks at every word</h2>
+  <div class="content">
+    <svg viewBox="0 0 1120 210" width="1100" class="chart" aria-label="Illustration of one row of self-attention weights: the word it sends most weight to robot, some to orders, little to the other words">
+      <g style="font-size:23px" text-anchor="middle">
+        <text x="60" y="180">A</text><text x="150" y="180" style="font-weight:700;fill:#1A2B4C">robot</text><text x="255" y="180">must</text><text x="355" y="180">obey</text><text x="445" y="180">the</text><text x="550" y="180" style="font-weight:700;fill:#1A2B4C">orders</text><text x="665" y="180">given</text>
+        <rect x="725" y="153" width="52" height="38" rx="6" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="751" y="180" style="font-weight:700;fill:#E0006C">it</text>
+        <text x="830" y="180">by</text><text x="920" y="180">human</text><text x="1040" y="180">beings …</text>
+      </g>
+      <g fill="none" stroke="#E0006C" stroke-linecap="round">
+        <path d="M751 150 C 700 20, 210 20, 150 150" stroke-width="7" stroke-opacity=".85"/>
+        <path d="M751 150 C 720 70, 590 70, 550 150" stroke-width="4" stroke-opacity=".5"/>
+        <path d="M751 150 C 740 100, 690 100, 665 150" stroke-width="1.5" stroke-opacity=".25"/>
+        <path d="M751 150 C 720 60, 390 60, 355 150" stroke-width="1.5" stroke-opacity=".2"/>
+        <path d="M751 150 C 770 105, 815 105, 830 150" stroke-width="1.5" stroke-opacity=".2"/>
+        <path d="M751 150 C 780 80, 900 80, 920 150" stroke-width="2" stroke-opacity=".3"/>
+        <path d="M751 150 C 730 90, 470 90, 445 150" stroke-width="1" stroke-opacity=".15"/>
+      </g>
+      <text x="1110" y="30" text-anchor="end" style="font-size:15px;fill:#5F6368">illustration: one row of weights, for the query “it”</text>
+    </svg>
+    <ul class="clean mt">
+      <li class="fragment">A good vector for “it” needs “robot”; for “such orders”, it needs “the orders given it by human beings”</li>
+      <li class="fragment"><b>Self-attention</b>: each token's new vector is a weighted average over the <b>whole sentence</b>, with weights chosen by <b>content</b>, not by distance</li>
+      <li class="fragment">Queries, keys and values all come from the <b>same</b> sentence: drop the recurrence altogether</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. The example sentence is from the source notes. The weights in the picture are made up for illustration; Part 3 shows that several such rows ("heads") run in parallel.</aside>
+</section>
+
+<section class="slide">
+  <h2>Queries, keys and values <span class="sub">Stack the \(n\) token vectors as the rows of \(\mX\in\R^{n\times d}\) (embeddings plus positions)</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Three learned projections of the same input (Eq. 8.3)</div>\[\shaped{\mQ}{n\times d_k}=\shaped{\mX}{n\times d}\,\shaped{\mW^Q}{d\times d_k},\qquad \shaped{\mK}{n\times d_k}=\mX\mW^K,\qquad \shaped{\mV}{n\times d_v}=\mX\mW^V\]</div>
+    <div class="cols c3 stretch mt">
+      <div class="card blue fragment"><h3>Query \(\vq_i\)</h3><p>Row \(i\) of \(\mQ\): “what am I looking for?”</p></div>
+      <div class="card green fragment"><h3>Key \(\vk_j\)</h3><p>Row \(j\) of \(\mK\): “what do I contain?”</p></div>
+      <div class="card yellow fragment"><h3>Value \(\vv_j\)</h3><p>Row \(j\) of \(\mV\): “what do I pass on if chosen?”</p></div>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">Scaled dot-product attention (Eq. 8.4, Vaswani et al., 2017), softmax along each row</div>\[\mathrm{Attention}(\mQ,\mK,\mV)=\softmax\!\Big(\frac{\mQ\mK\T}{\sqrt{d_k}}\Big)\mV\shape{n\times d_v}\]</div>
+  </div>
+  <aside class="notes">~3 min. Read the shapes aloud. d_k is the length of queries and keys (they must match: they are dot-producted); d_v can differ.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: three projections instead of one</h2>
+  <div class="content">
+    <p>Why not use \(\mX\) itself as queries, keys and values?</p>
+    <div class="cols c3 stretch">
+      <div class="card red fragment"><h3>Everyone looks at themselves</h3><p>With \(\mQ=\mK=\mX\), token \(i\)'s score with itself is \(\vx_i\T\vx_i=\norm{\vx_i}^2\): always large. Every token would mostly attend to <b>itself</b>.</p></div>
+      <div class="card fragment"><h3>Asking ≠ advertising</h3><p>With separate \(\mW^Q\) and \(\mW^K\), “it” can <b>ask for a noun</b> while “robot” <b>advertises that it is one</b>; the two vectors need not be similar at all.</p></div>
+      <div class="card fragment"><h3>Not symmetric</h3><p>How much “it” attends to “robot” can differ from how much “robot” attends to “it”.</p></div>
+    </div>
+    <p class="lead center mt fragment">The same argument as word2vec's two tables in Chapter 7.</p>
+  </div>
+  <aside class="notes">~2 min. word2vec: one vector per word would make every word predict itself as its own context.</aside>
+</section>
+
+<section class="slide">
+  <h2>Attention in four steps <span class="sub">\(n=3\) tokens, one cell per number; follow the pink row</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1180 330" width="1150" class="chart" aria-label="Four steps of scaled dot-product attention: project X into Q, K and V; multiply Q by K transpose to get the n by n score matrix S; scale, mask and softmax each row to get A; multiply A by V to get Z">
+      <g style="font-size:17px;font-weight:700;fill:#1A2B4C" text-anchor="middle"><text x="140" y="22">① project every token</text><text x="440" y="22">② score every pair</text><text x="740" y="22">③ scale, mask, softmax by row</text><text x="1040" y="22">④ average the values</text></g>
+      <g style="font-size:18px;font-weight:700;font-family:'Times New Roman',serif" text-anchor="middle">
+        <!-- 1 -->
+        <rect x="20" y="120" width="120" height="60" fill="#AECBFA"/><rect x="20" y="120" width="120" height="60" fill="url(#c8-grid)"/><text x="80" y="110">X</text>
+        <rect x="200" y="40" width="80" height="60" fill="#C6F6D5"/><rect x="200" y="40" width="80" height="60" fill="url(#c8-grid)"/><text x="296" y="76" text-anchor="start">Q</text>
+        <rect x="200" y="140" width="80" height="60" fill="#C6F6D5"/><rect x="200" y="140" width="80" height="60" fill="url(#c8-grid)"/><text x="296" y="176" text-anchor="start">K</text>
+        <rect x="200" y="240" width="40" height="60" fill="#C6F6D5"/><rect x="200" y="240" width="40" height="60" fill="url(#c8-grid)"/><text x="256" y="276" text-anchor="start">V</text>
+        <!-- 2 -->
+        <rect x="320" y="120" width="80" height="60" fill="#C6F6D5"/><rect x="320" y="120" width="80" height="60" fill="url(#c8-grid)"/><rect x="320" y="120" width="80" height="20" fill="none" stroke="#E0006C" stroke-width="3"/><text x="360" y="110">Q</text>
+        <rect x="420" y="100" width="60" height="80" fill="#C6F6D5"/><rect x="420" y="100" width="60" height="80" fill="url(#c8-grid)"/><text x="450" y="90">Kᵀ</text>
+        <text x="500" y="156" style="font-family:var(--font)">=</text>
+        <rect x="520" y="120" width="60" height="60" fill="#E3E6EA"/><rect x="520" y="120" width="60" height="60" fill="url(#c8-grid)"/><rect x="520" y="120" width="60" height="20" fill="none" stroke="#E0006C" stroke-width="3"/><text x="550" y="110">S</text>
+        <!-- 3 -->
+        <rect x="620" y="120" width="60" height="60" fill="#E3E6EA"/><rect x="620" y="120" width="60" height="60" fill="url(#c8-grid)"/><text x="650" y="110">S</text>
+        <rect x="800" y="120" width="60" height="60" fill="#F5B5CF"/><rect x="800" y="120" width="60" height="60" fill="url(#c8-grid)"/><rect x="800" y="120" width="60" height="20" fill="none" stroke="#E0006C" stroke-width="3"/><text x="830" y="110">A</text>
+        <!-- 4 -->
+        <rect x="900" y="120" width="60" height="60" fill="#F5B5CF"/><rect x="900" y="120" width="60" height="60" fill="url(#c8-grid)"/><rect x="900" y="120" width="60" height="20" fill="none" stroke="#E0006C" stroke-width="3"/><text x="930" y="110">A</text>
+        <rect x="980" y="120" width="40" height="60" fill="#C6F6D5"/><rect x="980" y="120" width="40" height="60" fill="url(#c8-grid)"/><text x="1000" y="110">V</text>
+        <text x="1040" y="156" style="font-family:var(--font)">=</text>
+        <rect x="1060" y="120" width="40" height="60" fill="#FFE8A3"/><rect x="1060" y="120" width="40" height="60" fill="url(#c8-grid)"/><rect x="1060" y="120" width="40" height="20" fill="none" stroke="#E0006C" stroke-width="3"/><text x="1080" y="110">Z</text>
+      </g>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="144" y1="145" x2="194" y2="75"/><line x1="144" y1="150" x2="194" y2="168"/><line x1="144" y1="155" x2="194" y2="262"/><line x1="690" y1="150" x2="792" y2="150"/></g>
+      <g style="font-size:14px;fill:#5F6368" text-anchor="middle">
+        <text x="80" y="200">n × d</text><text x="80" y="222">× W^Q, W^K, W^V</text><text x="240" y="322">each n × d_k (V: n × d_v)</text>
+        <text x="550" y="200">n × n</text><text x="450" y="226">one dot product per pair:</text><text x="450" y="246">Sᵢⱼ = qᵢᵀkⱼ</text>
+        <text x="741" y="140">÷ √d_k, + M</text><text x="741" y="174">softmax</text><text x="830" y="200">n × n</text><text x="740" y="226">each row sums to 1</text>
+        <text x="1080" y="200">n × d_v</text><text x="1020" y="226">row i: zᵢ = Σⱼ Aᵢⱼ vⱼ</text>
+      </g>
+    </svg>
+  </div>
+  <aside class="notes">~2 min. Book Figure 8.3. Give the picture first, the algebra on the next slide.</aside>
+</section>
+
+<section class="slide">
+  <h2>Deriving attention, with every shape <span class="sub">We know: matrix products and the softmax (Ch 1–2); a dot product is a similarity</span></h2>
+  <div class="content">
+    <div class="derive">
+      <div>\[\mQ,\ \mK\in\R^{n\times d_k},\qquad \mV\in\R^{n\times d_v}\]</div><div class="why">Eq. 8.3: one row per token</div>
+      <div class="fragment" data-step="1">\[\mS=\hero{\mQ\mK\T}\in\R^{n\times n},\qquad S_{ij}=\vq_i\T\vk_j\]</div><div class="why fragment" data-step="1">\((n\times d_k)(d_k\times n)\)</div>
+      <div class="fragment" data-step="2">\[\tilde{\mS}=\hero{\mS/\sqrt{d_k}}\]</div><div class="why fragment" data-step="2">scale every entry</div>
+      <div class="fragment" data-step="3">\[A_{ij}=\hero{\frac{\exp(\tilde S_{ij})}{\sum_{l=1}^{n}\exp(\tilde S_{il})}},\qquad \textstyle\sum_jA_{ij}=1\]</div><div class="why fragment" data-step="3">softmax along each row</div>
+      <div class="fragment" data-step="4">\[\mZ=\hero{\mA\mV}\in\R^{n\times d_v},\qquad \vz_i=\textstyle\sum_jA_{ij}\,\vv_j\]</div><div class="why fragment" data-step="4">\((n\times n)(n\times d_v)\)</div>
+    </div>
+    <p class="fragment" data-step="5" style="margin:12px 0 0"><b>So</b> every output row \(\vz_i\) is a weighted average of all the value rows, weighted by how well query \(i\) matches each key. No loop over positions: all \(n\) rows come from <b>two matrix products and a softmax, at once</b>. That's what a GPU is built for.</p>
+  </div>
+  <aside class="notes">~4 min. Ask for each next line, with its shape, before revealing it. First core derivation.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: self-attention by hand <span class="sub">“not very good”, \(d_k=4\), \(d_v=2\)</span></h2>
+  <div class="content">
+    <div class="eq" style="margin:0;padding:4px 18px">\[\mQ=\left(\begin{smallmatrix}1&amp;0&amp;1&amp;0\\0&amp;2&amp;0&amp;0\\1&amp;1&amp;1&amp;1\end{smallmatrix}\right),\qquad \mK=\left(\begin{smallmatrix}1&amp;0&amp;1&amp;0\\0&amp;1&amp;0&amp;1\\1&amp;1&amp;0&amp;0\end{smallmatrix}\right),\qquad \mV=\left(\begin{smallmatrix}1&amp;0\\0&amp;1\\1&amp;1\end{smallmatrix}\right)\]</div>
+    <div class="cols" style="align-items:start;margin-top:10px">
+      <div class="block example">
+        <div class="block-title">Row 1 (“not”)</div>
+        <div class="block-body small">
+          <div>Scores \(\vq_1\T\vk_j\): \((2,\,0,\,1)\); \(\div\sqrt4=2\): \((1,\,0,\,0.5)\)</div>
+          <div class="fragment">Exponentials \((2.718,\,1,\,1.649)\), sum \(5.367\): weights \(\hero{(0.506,\,0.186,\,0.307)}\)</div>
+          <div class="fragment">\(\vz_1=0.506\,(1,0)+0.186\,(0,1)+0.307\,(1,1)=\hero{(0.814,\,0.494)}\)</div>
+        </div>
+      </div>
+      <div class="block example fragment">
+        <div class="block-title">Row 3 (“good”)</div>
+        <div class="block-body small">\(\vq_3=(1,1,1,1)\) scores 2 with <b>every</b> key: uniform weights \((\tfrac13,\tfrac13,\tfrac13)\), \(\vz_3=(0.667,\,0.667)\), the plain average of the values. Equal scores mean “no preference”.</div>
+      </div>
+    </div>
+    <div class="cols" style="align-items:start;margin-top:10px">
+      <div class="think fragment">
+        <div class="label"><i data-icon="pen"></i> YOUR TURN · 2 MIN</div>
+        <p style="margin:0">Compute row 2: the weights and \(\vz_2\).</p>
+      </div>
+      <div class="block example fragment">
+        <div class="block-title">Answer</div>
+        <div class="block-body small">\(\vq_2=(0,2,0,0)\): scores \((0,2,2)\), scaled \((0,1,1)\); weights \((0.155,\,0.422,\,0.422)\); \(\vz_2=(0.578,\,0.845)\).</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~5 min. All numbers in ch08_check_numbers.py (book). The next demo reproduces this example; set it up so students can check their row 2.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the attention matrix</h2>
+  <div class="content top">
+    <div class="demo" data-demo="attn-matrix" data-preset="book"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Book example, row 1: weights (0.506, 0.186, 0.307), z₁ = (0.814, 0.494). Click row 2: (0.155, 0.422, 0.422), z₂ = (0.578, 0.845), the your-turn answer. Row 3 is uniform. (2) Scale "none": row 1 becomes (0.665, 0.090, 0.245), sharper: the scale matters even at d_k = 4. (3) Mask "causal": row 1 sees only itself, weight 1, z₁ = v₁ = (1, 0); row 2 (0.269, 0.731); row 3 unchanged. Masking only removes keys and renormalises. (4) Mask "padding": column 3 is −∞ for every query, weight exactly 0. (5) Change Q[3] to (2, 2, 2, 2): still uniform, since all scores rise equally: adding a constant to a row changes nothing. Exercise E1 is the other preset; homework, so leave it for later.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why divide by \(\sqrt{d_k}\)? <span class="sub">Suppose the entries of \(\vq,\vk\) are independent, mean 0, variance 1 (roughly what a good initialisation gives, Ch 3)</span></h2>
+  <div class="content">
+    <p class="small" style="margin:0 0 6px"><b>We know:</b> \(\E\) is linear; \(\E[XY]=\E[X]\E[Y]\) for independent \(X,Y\); variances of independent terms add.</p>
+    <div class="derive tight">
+      <div>\[\E[\vq\T\vk]=\textstyle\sum_{i=1}^{d_k}\hero{\E[q_ik_i]}\]</div><div class="why">expectation is linear</div>
+      <div class="fragment" data-step="1">\[=\textstyle\sum_i\E[q_i]\,\E[k_i]=0\]</div><div class="why fragment" data-step="1">independence; means are 0</div>
+      <div class="fragment" data-step="2">\[\Var(q_ik_i)=\E[q_i^2k_i^2]-\big(\E[q_ik_i]\big)^2\]</div><div class="why fragment" data-step="2">\(\Var X=\E[X^2]-(\E X)^2\)</div>
+      <div class="fragment" data-step="3">\[=\hero{\E[q_i^2]\,\E[k_i^2]}-0=1\cdot1\]</div><div class="why fragment" data-step="3">independence; \(\E[q_i^2]=\Var q_i=1\)</div>
+      <div class="fragment" data-step="4">\[\Var(\vq\T\vk)=\textstyle\sum_{i=1}^{d_k}\Var(q_ik_i)=\hero{d_k}\]</div><div class="why fragment" data-step="4">independent terms: variances add</div>
+    </div>
+    <div class="eq mt fragment" data-step="5"><div class="eq-label">So the raw score has standard deviation \(\sqrt{d_k}\); dividing restores variance 1 (Eq. 8.5; Vaswani et al., footnote 4)</div>\[\Var\big(\vq\T\vk\big)=d_k,\qquad \Var\Big(\frac{\vq\T\vk}{\sqrt{d_k}}\Big)=1\]</div>
+  </div>
+  <aside class="notes">~5 min. Second core derivation. Ask for each line. With d_k = 64 the raw scores have standard deviation 8. Exercise E2 generalises to variances σ_q² and σ_k².</aside>
+</section>
+
+<section class="slide">
+  <h2>Why the size of the scores matters: the softmax saturates</h2>
+  <div class="content">
+    <p style="margin:0">Softmax gradient \(\partial A_i/\partial S_j=A_i(\delta_{ij}-A_j)\) (Ch 2). Scores spread over \(\pm3\sqrt{d_k}\): one wins by a wide margin, the softmax is <b>almost one-hot</b>, every gradient \(\approx0\): attention is stuck where it started.</p>
+    <div class="cols mt" style="grid-template-columns:1.5fr 1fr;align-items:start">
+    <table class="dt compare fragment">
+      <tr><th>1 query, 10 keys</th><th>std raw</th><th>max weight</th><th>gradient</th></tr>
+      <tr><td class="rowhead">\(d_k=64\), no scale</td><td>8.0</td><td class="bad">0.87</td><td class="bad">0.16</td></tr>
+      <tr><td class="rowhead">\(d_k=1024\), no scale</td><td>32</td><td class="bad">0.97</td><td class="bad">0.05</td></tr>
+      <tr><td class="rowhead">any \(d_k\), ÷ \(\sqrt{d_k}\)</td><td>1</td><td>0.32</td><td class="good">0.35</td></tr>
+    </table>
+      <div class="think fragment">
+        <div class="label"><i data-icon="pen"></i> YOUR TURN · 1 MIN</div>
+        <p>\(d_k=64\). Two keys whose raw scores differ by one standard deviation: their weights, with and without the scale?</p>
+        <p class="answer fragment">Gap 8 raw, 1 scaled. Unscaled \(1/(1+e^{-8})=0.9997\) vs 0.0003; scaled \(1/(1+e^{-1})=0.731\) vs 0.269.</p>
+      </div>
+    </div>
+    <p class="small fragment" style="margin:10px 0 0">A difference of 2 is already a lot: \(d_k=64\), raw scores 112 and 96 → scaled 14 and 12 → weights \(1/(1+e^{-2})=\mathbf{0.881}\) and 0.119.</p>
+  </div>
+  <aside class="notes">~4 min. The last line is the source notes' "Thinking Machines" example. Gradient size = the Frobenius norm of ∂p/∂s, averaged over random draws (book Figure 8.4, which the next demo redraws live). The book quotes 0.05 at d_k = 1024; the demo's Monte Carlo gives 0.04–0.05 depending on the seed.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: \(\sqrt{d_k}\) and the saturated softmax</h2>
+  <div class="content top">
+    <div class="demo" data-demo="sqrtdk" data-m="6" data-scale="0"></div>
+  </div>
+  <aside class="notes">~3 min. (1) d_k = 64, no scale: the scores (top row of numbers) are in the tens, one bar takes nearly everything; readouts std ≈ 8, mean largest weight ≈ 0.87, gradient ≈ 0.16. Click "New random" a few times. (2) Switch to ÷ √d_k: the bars spread out, std 1, gradient ≈ 0.35. (3) Slide d_k from 1 to 1024 in both modes: the navy curves (no scale) climb to 1 and fall to 0; the pink curves (scaled) are flat. With the scale, nothing depends on d_k.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: the scale is the <em>head</em> size</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card hero"><h3>\(\sqrt{d_k}\), not \(\sqrt{d}\)</h3><p>The maths forces the length of the vectors in the dot product: the <b>head dimension</b> (64 in the base model), not the model width \(d\) (512). Heads come in Part 3.</p></div>
+      <div class="card fragment"><h3>Sanity checks</h3><p>\(d_k=1\): nothing to fix. A <b>learned temperature</b> instead of \(\sqrt{d_k}\) also works: that's all the scale in a softmax ever is (Ch 7's temperature).</p></div>
+      <div class="card fragment"><h3>Why not additive scores?</h3><p>Additive attention needs no scale: its \(\tanh\) keeps scores bounded. Vaswani et al. chose dot products because they're <b>one matrix product</b>, and, once scaled, work as well.</p></div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: no scale, or the wrong one</div>
+      <div class="block-body small">
+        <div class="xline">Dropping \(1/\sqrt{d_k}\), or scaling by \(\sqrt{d}\).</div>
+        <div class="cline">Scale by the square root of the head dimension. Detect: attention rows nearly one-hot at initialisation.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Masks: making some keys invisible</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Add a mask to the scaled scores <b>before</b> the softmax (Eq. 8.6)</div>\[\mA=\softmax\!\Big(\frac{\mQ\mK\T}{\sqrt{d_k}}+\mM\Big),\qquad M_{ij}=\begin{cases}0&amp;\text{if query }i\text{ may see key }j\\-\infty&amp;\text{otherwise}\end{cases}\]</div>
+    <p class="small" style="margin:4px 0 0">\(e^{-\infty}=0\): a blocked key gets weight <b>exactly</b> 0, and the softmax renormalises over the rest. (Zeroing weights <b>after</b> the softmax leaves rows that no longer sum to 1.)</p>
+    <div class="cols mt" style="align-items:start">
+      <div class="fragment">
+        <p style="margin:0 0 6px"><b>(a) Padding mask</b>: hide the <code>&lt;pad&gt;</code> positions of a padded batch</p>
+        <table class="mgrid sm" style="margin:0 auto">
+          <tr><td></td><td class="ys">great</td><td class="ys">film</td><td class="ys">!</td><td class="ys" style="color:#9AA0A6">pad</td></tr>
+          <tr><td class="ys">great</td><td class="g">0</td><td class="g">0</td><td class="g">0</td><td class="pk">−∞</td></tr>
+          <tr><td class="ys">film</td><td class="g">0</td><td class="g">0</td><td class="g">0</td><td class="pk">−∞</td></tr>
+          <tr><td class="ys">!</td><td class="g">0</td><td class="g">0</td><td class="g">0</td><td class="pk">−∞</td></tr>
+          <tr><td class="ys" style="color:#9AA0A6">pad</td><td class="g">0</td><td class="g">0</td><td class="g">0</td><td class="pk">−∞</td></tr>
+        </table>
+        <p class="small muted center" style="margin:4px 0 0">Without it, a review's vector depends on how many pads its batch added (Ch 7's problem).</p>
+      </div>
+      <div class="fragment">
+        <p style="margin:0 0 6px"><b>(b) Causal mask</b>: \(M_{ij}=-\infty\) for \(j&gt;i\)</p>
+        <table class="mgrid sm" style="margin:0 auto">
+          <tr><td></td><td class="ys">&lt;bos&gt;</td><td class="ys">1</td><td class="ys">9</td><td class="ys">8</td></tr>
+          <tr><td class="ys">&lt;bos&gt;</td><td class="g">0</td><td class="pk">−∞</td><td class="pk">−∞</td><td class="pk">−∞</td></tr>
+          <tr><td class="ys">1</td><td class="g">0</td><td class="g">0</td><td class="pk">−∞</td><td class="pk">−∞</td></tr>
+          <tr><td class="ys">9</td><td class="g">0</td><td class="g">0</td><td class="g">0</td><td class="pk">−∞</td></tr>
+          <tr><td class="ys">8</td><td class="g">0</td><td class="g">0</td><td class="g">0</td><td class="g">0</td></tr>
+        </table>
+        <p class="small muted center" style="margin:4px 0 0">Position \(t\) sees only \(1,\dots,t\): what a left-to-right generator must obey (Part 4).</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Rows are queries, columns keys. In (a) the pad's own row is computed too, then ignored by pooling over real tokens. Worked example (book): the causal mask on "not very good": row 1 sees only key 1, weight 1, z₁ = v₁ = (1, 0); row 2 sees keys 1–2 with scaled scores (0, 1): weights (0.269, 0.731), z₂ = (0.269, 0.731); row 3 unchanged. Masking never adds information.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: which value means “masked”?</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline"><code>nn.MultiheadAttention(...)(q, k, v, key_padding_mask=(x != 0))</code>, where <code>x == 0</code> is <code>&lt;pad&gt;</code>.</div>
+        <div class="cline fragment">Check the convention of every API you call. Here the right call is <code>key_padding_mask=(x == 0)</code>.</div>
+        <div class="cline fragment">The wrong convention blocks the <b>real</b> tokens and lets every query attend only to pads. Nothing crashes. A row with every key blocked even gives <b>NaN</b>.</div>
+      </div>
+    </div>
+    <table class="dt compare mt fragment" style="margin-left:auto;margin-right:auto">
+      <tr><th>PyTorch API</th><th>boolean mask: <code>True</code> means</th></tr>
+      <tr><td class="rowhead"><code>F.scaled_dot_product_attention(attn_mask=…)</code></td><td class="good">may attend</td></tr>
+      <tr><td class="rowhead"><code>nn.MultiheadAttention(key_padding_mask=…, attn_mask=…)</code></td><td class="bad">blocked</td></tr>
+    </table>
+    <p class="small muted center mt fragment">How to detect it: print one row of attention weights for a padded example. The pads must get exactly 0.</p>
+  </div>
+  <aside class="notes">~2 min. Our own code (ch08_transformer.py) uses bool masks with True = may attend, matching F.scaled_dot_product_attention.</aside>
+</section>
+
+<section class="slide">
+  <h2>Attention in code, and what it costs</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.1fr 1fr;align-items:start">
+      <div>
+<pre class="code" style="font-size:16.5px"><span class="k">def</span> <span class="f">attention</span>(Q, K, V, mask=<span class="k">None</span>):
+    <span class="c"># Q: (..., n_q, d_k)  K: (..., n_k, d_k)  V: (..., n_k, d_v)</span>
+    d_k = Q.shape[-<span class="n">1</span>]
+    S = Q @ K.<span class="f">transpose</span>(-<span class="n">2</span>, -<span class="n">1</span>) / math.<span class="f">sqrt</span>(d_k)  <span class="c"># (.., n_q, n_k)</span>
+    <span class="k">if</span> mask <span class="k">is not None</span>:            <span class="c"># bool, True = may attend</span>
+        S = S.<span class="f">masked_fill</span>(~mask, <span class="f">float</span>(<span class="s">"-inf"</span>))
+    A = torch.<span class="f">softmax</span>(S, dim=-<span class="n">1</span>)    <span class="c"># each row sums to 1</span>
+    <span class="k">return</span> A @ V, A                 <span class="c"># (..., n_q, d_v)</span></pre>
+        <div class="code-cap">Eq. 8.6, ch08_transformer.py. <code>F.scaled_dot_product_attention</code> computes the same with fused kernels; the script checks they agree.</div>
+      </div>
+      <div>
+        <table class="dt full fragment" style="font-size:16.5px">
+          <tr><th>per layer, \(n\) tokens, width \(d\)</th><th>self-attention</th><th>recurrent</th></tr>
+          <tr><td class="rowhead">operations</td><td>\(O(n^2d)\)</td><td>\(O(nd^2)\)</td></tr>
+          <tr><td class="rowhead">sequential steps</td><td class="good">\(O(1)\)</td><td class="bad">\(O(n)\)</td></tr>
+          <tr><td class="rowhead">path between two tokens</td><td class="good">1</td><td class="bad">up to \(n\)</td></tr>
+        </table>
+        <p class="small muted" style="margin:4px 0 0">Vaswani et al., Table 1. For sentences, \(n&lt;d\): attention is even cheaper.</p>
+        <div class="block alert mt fragment">
+          <div class="block-title">The price: \(\mA\) is \(n\times n\), stored for backprop</div>
+          <div class="block-body small">Our reviews: \(n=400\), 4 heads, 32-bit: \(400^2\cdot4\cdot4\) B = <b>2.56 MB</b> per review and layer, 164 MB per batch of 64. \(n=8{,}192\), 32 heads, 16-bit: <b>4.3 GB</b> per sequence and layer. Doubling \(n\) quadruples it.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. A dependency between the first and last word is one hop, with no product of Jacobians in between (compare Ch 7's BPTT bound). Long contexts are why so much research goes into cheaper attention: FlashAttention at the end (book only).</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) \(n=10\) tokens, \(d_k=64\), \(d_v=32\). Shapes of \(\mQ\mK\T\), \(\mA\) and the output?</h3>
+        <p class="answer fragment" data-step="2">\(\mQ\mK\T\) and \(\mA\): \(10\times10\); output: \(10\times32\).</p></div>
+      <div class="card"><h3>(b) A query's two scaled scores are 6 and 4, no other keys. The weights? And for 106 and 104?</h3>
+        <p class="answer fragment" data-step="2">0.881 and 0.119 in both cases: only the difference matters. Adding a constant to a row changes nothing.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) Why does the “Thinking Machines” example divide by 8?</h3>
+        <p class="answer fragment" data-step="2">\(\sqrt{d_k}=\sqrt{64}=8\).</p></div>
+      <div class="card"><h3>(d) A causal mask on 4 tokens. How many entries of \(\mA\) are exactly 0?</h3>
+        <p class="answer fragment" data-step="2">The entries above the diagonal: \(4\cdot3/2=6\).</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span> <span class="small muted">&nbsp;Work alone, then compare with your neighbour.</span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: from one attention layer to a Transformer.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~32 min) -->
+<section class="slide divider" data-title="Multi-head attention, positions and the Transformer block">
+  <p class="tagline">Several attentions at once, a sense of word order, and a block we can stack.</p>
+  <aside class="notes">Part 3 · ~32 min. Book §8.3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Multi-head attention <span class="sub">One softmax can't put most of its weight in three places at once</span></h2>
+  <div class="content">
+    <p class="small" style="margin:0">“it” needs “robot” for its meaning, “must” for its grammar, its neighbours for its phrase. Same fix as many filters in a CNN layer (Ch 4): run \(h\) attentions in parallel, each with its own projections.</p>
+    <div class="eq"><div class="eq-label">Eq. 8.7, with \(\mW^Q_i,\mW^K_i,\mW^V_i\in\R^{d\times d_k}\), \(\mW^O\in\R^{hd_k\times d}\) and \(d_k=d/h\)</div>\[\mathrm{head}_i=\mathrm{Attention}\big(\mX\mW^Q_i,\ \mX\mW^K_i,\ \mX\mW^V_i\big)\shape{n\times d_k},\qquad \mathrm{MultiHead}(\mX)=\big[\mathrm{head}_1,\dots,\mathrm{head}_h\big]\,\mW^O\]</div>
+    <svg viewBox="0 0 1120 230" width="1080" class="chart" aria-label="Multi-head attention with the base model's sizes: X of width 512 feeds 8 heads of width 64; their outputs are concatenated back to 512 columns and multiplied by the 512 by 512 matrix W O; the output has the shape of the input">
+      <rect x="20" y="80" width="160" height="60" fill="#AECBFA"/><rect x="20" y="80" width="160" height="60" fill="url(#c8-grid)"/>
+      <g style="font-size:15px;fill:#5F6368" text-anchor="middle"><text x="100" y="164">X: n × 512</text><text x="400" y="222">8 heads, each n × 64: Attention(XWᵢ^Q, XWᵢ^K, XWᵢ^V)</text><text x="700" y="164">concat: n × 512</text><text x="880" y="202">W^O: 512 × 512</text><text x="1040" y="164">n × 512</text></g>
+      <g>
+        <rect x="260" y="40" width="40" height="60" fill="#AECBFA"/><rect x="320" y="40" width="40" height="60" fill="#C6F6D5"/><rect x="380" y="40" width="40" height="60" fill="#FFE8A3"/><rect x="440" y="40" width="40" height="60" fill="#F5B5CF"/>
+        <rect x="260" y="120" width="40" height="60" fill="#D7C8F5"/><rect x="320" y="120" width="40" height="60" fill="#B9E6E0"/><rect x="380" y="120" width="40" height="60" fill="#FFD3B0"/><rect x="440" y="120" width="40" height="60" fill="#E3E6EA"/>
+        <rect x="260" y="40" width="220" height="140" fill="url(#c8-grid)"/>
+        <rect x="300" y="40" width="20" height="140" fill="#fff"/><rect x="360" y="40" width="20" height="140" fill="#fff"/><rect x="420" y="40" width="20" height="140" fill="#fff"/><rect x="260" y="100" width="220" height="20" fill="#fff"/>
+        <g text-anchor="middle" style="font-size:13px;font-weight:700"><text x="280" y="35">1</text><text x="340" y="35">2</text><text x="400" y="35">3</text><text x="460" y="35">4</text><text x="280" y="196">5</text><text x="340" y="196">6</text><text x="400" y="196">7</text><text x="460" y="196">8</text></g>
+      </g>
+      <g><rect x="620" y="80" width="20" height="60" fill="#AECBFA"/><rect x="640" y="80" width="20" height="60" fill="#C6F6D5"/><rect x="660" y="80" width="20" height="60" fill="#FFE8A3"/><rect x="680" y="80" width="20" height="60" fill="#F5B5CF"/><rect x="700" y="80" width="20" height="60" fill="#D7C8F5"/><rect x="720" y="80" width="20" height="60" fill="#B9E6E0"/><rect x="740" y="80" width="20" height="60" fill="#FFD3B0"/><rect x="760" y="80" width="20" height="60" fill="#E3E6EA"/><rect x="620" y="80" width="160" height="60" fill="url(#c8-grid)"/></g>
+      <text x="800" y="117" style="font-size:22px;font-weight:700">×</text>
+      <rect x="820" y="40" width="120" height="140" fill="#E3E6EA"/><rect x="820" y="40" width="120" height="140" fill="url(#c8-grid)"/><text x="880" y="117" text-anchor="middle" style="font-size:20px;font-weight:700;font-family:'Times New Roman',serif">Wᴼ</text>
+      <text x="950" y="117" style="font-size:22px;font-weight:700">=</text>
+      <rect x="980" y="80" width="120" height="60" fill="#AECBFA"/><rect x="980" y="80" width="120" height="60" fill="url(#c8-grid)"/>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="186" y1="100" x2="252" y2="72"/><line x1="186" y1="120" x2="252" y2="150"/><line x1="488" y1="72" x2="612" y2="100"/><line x1="488" y1="150" x2="612" y2="120"/></g>
+    </svg>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.6, base model sizes: d = 512, h = 8, d_k = 64. Schematic: one cell is not one number here.</aside>
+</section>
+
+<section class="slide">
+  <h2>Nothing grows, and heads don't add parameters</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p style="margin:0">The source notes worry that 8 heads of size 64 concatenate to 512, so stacking makes vectors ever larger. In fact the heads are <b>split</b> from the width: \(d_k=d/h\), the concatenation has exactly \(d\) columns, and \(\mW^O\) is a square \(d\times d\) matrix that <b>mixes</b> the heads. Every layer: \(n\times d\) in, \(n\times d\) out.</p>
+        <div class="eq mt fragment"><div class="eq-label">Parameters of multi-head attention, any \(h\)</div>\[\underbrace{3(d^2+d)}_{\mW^Q,\mW^K,\mW^V+\text{biases}}+\underbrace{(d^2+d)}_{\mW^O}=4d^2+4d\]</div>
+        <p class="center fragment" style="margin:4px 0 0">\(d=512\): <b>1,050,624</b>, with one head or with eight. Heads change <b>what</b> is computed, not how much.</p>
+      </div>
+      <div>
+        <div class="card fragment"><h3>Do the heads matter?</h3><p>Original ablation: 1 head with \(d_k=512\) is <b>0.9 BLEU</b> worse than 8 heads.</p></div>
+        <div class="card mt fragment"><h3>Not equally</h3><p>A trained English–Russian translator has heads with clear jobs (neighbouring word, syntactic relation, rarest word); <b>38 of 48</b> encoder heads could be pruned for −0.15 BLEU (Voita et al., 2019). Most layers work with one head at test time (Michel et al., 2019).</p></div>
+        <p class="small mt fragment" style="margin-bottom:0"><b>Heads give the model options while it trains; the trained model uses a few.</b></p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Why 4d² + 4d doesn't depend on h: the per-head matrices W_i^Q (d × d_k each) stacked side by side form one d × d matrix per role.</aside>
+</section>
+
+<section class="slide">
+  <h2>Attention doesn't know word order</h2>
+  <div class="content">
+    <p style="margin:0">Shuffle the rows of \(\mX\) with a permutation matrix \(\symbf{P}\). Then \(\mQ\), \(\mK\), \(\mV\) get the same shuffle, and (scale dropped, it changes nothing):</p>
+    <div class="derive tight mt">
+      <div>\[\softmax\!\big(\symbf{P}\mQ\mK\T\symbf{P}\T\big)\,\symbf{P}\mV\]</div><div class="why">permute the input</div>
+      <div class="fragment" data-step="1">\[=\symbf{P}\,\softmax\!\big(\mQ\mK\T\big)\,\symbf{P}\T\symbf{P}\,\mV\]</div><div class="why fragment" data-step="1">a row-wise softmax doesn't care how rows and columns are ordered</div>
+      <div class="fragment" data-step="2">\[=\hero{\symbf{P}\,\mathrm{Attention}(\mQ,\mK,\mV)}\]</div><div class="why fragment" data-step="2">\(\symbf{P}\T\symbf{P}=\mI\)</div>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">Same outputs, shuffled the same way: self-attention is <b>permutation equivariant</b>. “Dog bites man” and “man bites dog” give the same three vectors, in a different order</li>
+      <li class="fragment">The FFN acts on each position separately: equivariant too. With no extra information, a Transformer treats a sentence as a <b>set</b>; Chapter 9 turns that into a strength</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Exercise E5 makes this precise, and asks what a causal mask changes.</aside>
+</section>
+
+<section class="slide">
+  <h2>Sinusoidal positional encoding <span class="sub">Add a fixed \(\mathrm{PE}\in\R^{n\times d}\) to the embeddings (Vaswani et al., 2017)</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Eq. 8.8, position \(p=0,1,2,\dots\) and \(i=0,\dots,d/2-1\)</div>\[\mathrm{PE}_{p,\,2i}=\sin\big(p\,\omega_i\big),\qquad \mathrm{PE}_{p,\,2i+1}=\cos\big(p\,\omega_i\big),\qquad \omega_i=10000^{-2i/d}\]</div>
+    <div class="block info mt fragment">
+      <div class="block-title">What the equation says</div>
+      <div class="block-body small">Each column pair is the <b>hand of a clock</b> that turns by \(\omega_i\) radians per position, from \(\omega_0=1\) (a period of \(2\pi\) positions) down to \(\omega\approx10^{-4}\) (about 63,000 positions). Fast hands tell neighbours apart; slow hands tell the beginning of a long text from the end. Together: a unique pattern for every position, the same in every sentence. “I” at position 1 and “I” at position 5 now have different input vectors.</div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">\(d=4\): two frequencies, \(\omega_0=1\) and \(\omega_1=10000^{-1/2}=0.01\)</div>
+      <div class="block-body small">Position 0: \((0,\,1,\,0,\,1)\). Position 1: \((\sin1,\,\cos1,\,\sin0.01,\,\cos0.01)=(0.841,\,0.540,\,0.010,\,1.000)\). Position 2: \((0.909,\,-0.416,\,0.020,\,1.000)\). The first pair has turned more than a quarter circle; the second has barely moved.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: positional encoding</h2>
+  <div class="content top">
+    <div class="demo" data-demo="pe" data-d="64" data-p="20" data-k="3"></div>
+  </div>
+  <aside class="notes">~3 min. (1) d = 64: fast columns on the left change from row to row; slow ones on the right barely change. (2) Move p: the pink curve (dot product of p with every other position) always peaks at p, and keeps the same shape: it depends only on the distance (book Figure 8.7b). (3) Readouts: PE_p · PE_{p+k} equals PE_0 · PE_k for every p. (4) d = 4, p = 1 and 2: the worked example. (5) ‖PE_p‖² = d/2 always: sin² + cos² = 1 per pair.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: sines and cosines, not the position number</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p style="margin:0">Add \(p\)? Grows without bound. Add \(p/n\)? Means something different in a long sentence than in a short one. Sines and cosines stay in \([-1,1]\) and keep their meaning, and they make <b>relative</b> position easy to read:</p>
+        <div class="eq mt fragment"><div class="eq-label">Angle addition, one frequency: a rotation by \(\omega k\)</div>\[\begin{pmatrix}\sin\omega(p+k)\\ \cos\omega(p+k)\end{pmatrix}=\begin{pmatrix}\cos\omega k&amp;\sin\omega k\\ -\sin\omega k&amp;\cos\omega k\end{pmatrix}\begin{pmatrix}\sin\omega p\\ \cos\omega p\end{pmatrix}\]</div>
+        <p class="small fragment" style="margin:4px 0 0">It depends on the offset \(k\), not on \(p\): “three positions back” is the <b>same linear map everywhere</b>, which \(\mW^Q\) can learn. And \(\mathrm{PE}_p\cdot\mathrm{PE}_{p'}=\sum_i\cos\big(\omega_i(p-p')\big)\): a function of the distance alone.</p>
+        <p class="small muted fragment" style="margin:4px 0 0">Learned position vectors gave “nearly identical results” in the original paper; sinusoids need no parameters and work for any length. The rotation returns in RoPE (book only).</p>
+      </div>
+      <div class="block alert fragment">
+        <div class="block-title">Pitfall: no positions</div>
+        <div class="block-body small">
+          <div class="xline">A Transformer encoder built from attention layers alone, with no positional encoding.</div>
+          <div class="cline">Add positional encodings to the embeddings, or use a relative scheme such as RoPE.</div>
+          <div class="cline">Without positions, “not good, just long” and “not long, just good” are the same input. Detect: shuffle a test input's tokens; a pooled output doesn't change <b>at all</b>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Exercise E4 derives the dot-product identity. Part 3's results slide shows the shuffle test on IMDb.</aside>
+</section>
+
+<section class="slide">
+  <h2>The Transformer block <span class="sub">Attention: tokens exchange information. FFN: each token processes what it gathered</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1.1fr;align-items:center">
+      <svg viewBox="0 0 640 380" width="600" class="chart" aria-label="The encoder block in two forms. Post-LN: attention, add, LayerNorm, FFN, add, LayerNorm. Pre-LN: LayerNorm then attention then add, LayerNorm then FFN then add; the residual path from input to output is an uninterrupted sum, the residual stream">
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="80" y="262" width="150" height="46" rx="6"/><rect x="80" y="150" width="150" height="32" rx="6"/></g>
+        <g fill="#EEF4FE" stroke="#AECBFA"><rect x="80" y="198" width="150" height="30" rx="6"/><rect x="80" y="86" width="150" height="30" rx="6"/></g>
+        <g text-anchor="middle" style="font-size:15px"><text x="155" y="281">multi-head</text><text x="155" y="299">self-attention</text><text x="155" y="171">FFN</text><text x="155" y="218">LayerNorm</text><text x="155" y="106">LayerNorm</text></g>
+        <g fill="#fff" stroke="#1A2B4C" stroke-width="2"><circle cx="155" cy="244" r="11"/><circle cx="155" cy="133" r="11"/></g>
+        <g text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C"><text x="155" y="250">+</text><text x="155" y="139">+</text></g>
+        <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="155" y1="345" x2="155" y2="312"/><line x1="155" y1="260" x2="155" y2="257"/><line x1="155" y1="232" x2="155" y2="230"/><line x1="155" y1="196" x2="155" y2="186"/><line x1="155" y1="148" x2="155" y2="146"/><line x1="155" y1="121" x2="155" y2="119"/><line x1="155" y1="84" x2="155" y2="58"/></g>
+        <g fill="none" stroke="#1A2B4C" stroke-width="2.5"><path d="M155 330 H60 V244 H138" marker-end="url(#c8-n)"/><path d="M155 190 H60 V133 H138" marker-end="url(#c8-n)"/></g>
+        <text x="155" y="364" text-anchor="middle" style="font-size:18px;font-weight:700;font-family:'Times New Roman',serif">x</text><text x="155" y="50" text-anchor="middle" style="font-size:15px;fill:#5F6368">output</text>
+        <text x="155" y="22" text-anchor="middle" style="font-size:16px;font-weight:700">(a) Post-LN (2017)</text>
+        <g transform="translate(320,0)">
+          <g fill="#C6F6D5" stroke="#6B8174"><rect x="80" y="232" width="150" height="46" rx="6"/><rect x="80" y="112" width="150" height="32" rx="6"/></g>
+          <g fill="#EEF4FE" stroke="#AECBFA"><rect x="80" y="292" width="150" height="30" rx="6"/><rect x="80" y="160" width="150" height="30" rx="6"/></g>
+          <g text-anchor="middle" style="font-size:15px"><text x="155" y="251">multi-head</text><text x="155" y="269">self-attention</text><text x="155" y="133">FFN</text><text x="155" y="312">LayerNorm</text><text x="155" y="180">LayerNorm</text></g>
+          <g fill="#fff" stroke="#E0006C" stroke-width="2"><circle cx="155" cy="210" r="11"/><circle cx="155" cy="88" r="11"/></g>
+          <g text-anchor="middle" style="font-size:18px;font-weight:700;fill:#E0006C"><text x="155" y="216">+</text><text x="155" y="94">+</text></g>
+          <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="155" y1="345" x2="155" y2="326"/><line x1="155" y1="290" x2="155" y2="282"/><line x1="155" y1="230" x2="155" y2="223"/><line x1="155" y1="198" x2="155" y2="194"/><line x1="155" y1="158" x2="155" y2="148"/><line x1="155" y1="110" x2="155" y2="101"/><line x1="155" y1="76" x2="155" y2="58"/></g>
+          <g fill="none" stroke="#E0006C" stroke-width="3.5"><path d="M155 336 H250 V210 H170" marker-end="url(#c8-p)"/><path d="M155 200 H250 V88 H170" marker-end="url(#c8-p)"/></g>
+          <text x="258" y="150" style="font-size:14px;font-weight:700;fill:#E0006C">residual</text><text x="258" y="168" style="font-size:14px;font-weight:700;fill:#E0006C">stream</text>
+          <text x="155" y="364" text-anchor="middle" style="font-size:18px;font-weight:700;font-family:'Times New Roman',serif">x</text><text x="155" y="50" text-anchor="middle" style="font-size:15px;fill:#5F6368">output</text>
+          <text x="155" y="22" text-anchor="middle" style="font-size:16px;font-weight:700">(b) Pre-LN (GPT-2 and later)</text>
+        </g>
+      </svg>
+      <div>
+        <div class="eq" style="margin:0"><div class="eq-label">Eq. 8.9</div>\[\begin{aligned}\text{Post-LN:}\quad&amp;\mX\leftarrow\mathrm{LN}\big(\mX+\mathrm{MultiHead}(\mX)\big)\\&amp;\mX\leftarrow\mathrm{LN}\big(\mX+\mathrm{FFN}(\mX)\big)\\ \text{Pre-LN:}\quad&amp;\mX\leftarrow\hero{\mX+}\mathrm{MultiHead}\big(\mathrm{LN}(\mX)\big)\\&amp;\mX\leftarrow\hero{\mX+}\mathrm{FFN}\big(\mathrm{LN}(\mX)\big)\end{aligned}\]</div>
+        <p class="small mt fragment" style="margin-bottom:0">The original paper puts LayerNorm <b>after</b> the addition; almost every model since GPT-2 puts it at the <b>start of the branch</b> (Xiong et al., 2020). In Pre-LN the path from input to output is an uninterrupted sum: the <b>residual stream</b>.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.8. Each sublayer is wrapped in a residual connection and a LayerNorm.</aside>
+</section>
+
+<section class="slide">
+  <h2>The FFN and LayerNorm</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <div class="eq" style="margin:0"><div class="eq-label">Position-wise FFN (Eq. 8.10): the same MLP at every position</div>\[\mathrm{FFN}(\vx)=\shaped{\mW_2}{d\times d_{ff}}\,\mathrm{ReLU}\big(\shaped{\mW_1}{d_{ff}\times d}\vx+\vb_1\big)+\vb_2,\qquad d_{ff}=4d\]</div>
+        <p class="small" style="margin:6px 0 0">Attention mixes <b>across</b> positions, linearly in the values; the FFN adds non-linearity <b>within</b> each position. Without MLPs and residuals, stacked attention collapses to one repeated row (Dong et al., 2021).</p>
+        <div class="eq mt fragment"><div class="eq-label">LayerNorm (Eq. 8.11): each token over its own \(d\) features, mean \(\mu\), variance \(\sigma^2\)</div>\[\mathrm{LN}(\vx)=\symbf{\gamma}\odot\frac{\vx-\mu}{\sqrt{\sigma^2+\epsilon}}+\symbf{\beta}\]</div>
+        <p class="small fragment" style="margin:4px 0 0">\(\vx=(1,2,3,6)\): \(\mu=3\), \(\sigma^2=3.5\), \(\sigma=1.871\), \(\mathrm{LN}(\vx)=(-1.069,\,-0.535,\,0,\,1.604)\) (\(\symbf\gamma=\symbf1\), \(\symbf\beta=\vzero\), \(\epsilon\) ignored).</p>
+      </div>
+      <div class="card hero fragment"><h3>Why this design: LayerNorm, not BatchNorm</h3><p>BatchNorm (Ch 3) normalises each feature over the <b>batch</b>: with padded sentences that mixes real tokens with pads, and it needs running averages at test time.</p><p>LayerNorm normalises each token over its <b>own</b> features: the same computation in training and testing, no running statistics.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask for μ and σ² of (1, 2, 3, 6) before revealing.</aside>
+</section>
+
+<section class="slide">
+  <h2>Residuals, the third time; and Pre-LN trains without warmup</h2>
+  <div class="content">
+    <p style="margin:0">Motif 3 again, after ResNet (Ch 5) and the LSTM cell (Ch 7): the Jacobian of \(\vx+F(\vx)\) is \(\mI+\partial F/\partial\vx\), so the gradient always has a path that isn't a product of weight matrices. In Pre-LN that path runs <b>untouched</b> from the last layer to the first: each block reads from the stream and adds its result back.</p>
+    <div class="cols mt" style="grid-template-columns:1.25fr 1fr;align-items:center">
+      <figure class="fig fragment" style="margin:0"><img src="assets/fig/ch08/ch08-prepost.svg" style="width:640px" alt="Training loss of a 6 plus 6 layer encoder-decoder on the date task. At learning rate 1e-3 all four versions train. At 3e-3 Post-LN without warmup stays flat near 1.9 and Post-LN with warmup diverges after about 600 steps; both Pre-LN models train"><figcaption>6 + 6-layer date translator, with and without 400 warmup steps.</figcaption></figure>
+      <ul class="clean small">
+        <li class="fragment">Post-LN: LayerNorm sits <b>on</b> the residual path and rescales the gradient in every block; at initialisation gradients near the output are large. The 2017 fix: 4,000 warmup steps</li>
+        <li class="fragment">LR \(10^{-3}\): all four train. LR \(3\times10^{-3}\): Post-LN without warmup <b>never gets going</b> (loss ≈ 1.9); with warmup it diverges after ~600 steps. Neither writes a single validation date right; both Pre-LN models reach <b>99%</b></li>
+        <li class="fragment">Xiong et al. (2020): Pre-LN trains BERT about 40% faster</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.9, script ch08_dates_seq2seq.py. On a task this small the lesson is robustness: Pre-LN tolerates learning rates that break Post-LN, and warmup alone didn't rescue it here.</aside>
+</section>
+
+<section class="slide">
+  <h2>Counting parameters</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">One encoder block, \(d_{ff}=4d\)</div>\[\underbrace{4d^2+4d}_{\text{attention}}+\underbrace{2d\,d_{ff}+d_{ff}+d}_{\text{FFN }=\,8d^2+5d}+\underbrace{4d}_{\text{2 LayerNorms}}=12d^2+13d\]</div>
+    <table class="dt compare mt fragment" style="margin-left:auto;margin-right:auto">
+      <tr><th>base model, \(d=512\)</th><th>parameters</th></tr>
+      <tr><td class="rowhead">one encoder block, \(12d^2+13d\)</td><td>3,152,384 (two thirds in the FFN)</td></tr>
+      <tr><td class="rowhead">one decoder block (+ cross-attention, + 1 LN), \(16d^2+19d\)</td><td>4,204,032</td></tr>
+      <tr><td class="rowhead">6 + 6 blocks</td><td>44.1 M</td></tr>
+      <tr><td class="rowhead">shared embedding, \(\approx37{,}000\times512\)</td><td>18.9 M</td></tr>
+      <tr><td class="rowhead">total by our count (paper: 65 M)</td><td class="pk">63.1 M</td></tr>
+    </table>
+    <p class="small muted center mt fragment">One embedding matrix serves the encoder input, the decoder input and the output layer: <b>weight tying</b> (Press &amp; Wolf, 2017). The gap to 65 M needs the paper's exact vocabulary size.</p>
+  </div>
+  <aside class="notes">~2 min. ch08_param_counts.py checks every number against PyTorch. Learning check 2(c) and exercise E3 use the formula for BERT-base (d = 768).</aside>
+</section>
+
+<section class="slide">
+  <h2>A Transformer classifier for reviews</h2>
+  <div class="content">
+<pre class="code" style="font-size:17px"><span class="k">class</span> <span class="f">EncoderLayer</span>(nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, x, mask):           <span class="c"># x: (N, n, d)</span>
+        y = self.<span class="f">ln1</span>(x)
+        x = x + self.<span class="f">drop</span>(self.<span class="f">attn</span>(y, y, mask))  <span class="c"># Pre-LN, Eq. 8.9</span>
+        x = x + self.<span class="f">drop</span>(self.<span class="f">ffn</span>(self.<span class="f">ln2</span>(x)))  <span class="c"># Eq. 8.10</span>
+        <span class="k">return</span> x
+
+<span class="k">class</span> <span class="f">TransformerClassifier</span>(nn.Module):
+    <span class="k">def</span> <span class="f">forward</span>(self, x, lengths):        <span class="c"># x: (N, n) ids</span>
+        keep = <span class="f">padding_mask</span>(lengths, x.shape[<span class="n">1</span>])      <span class="c"># (N, 1, n)</span>
+        h = self.<span class="f">embed</span>(x)                  <span class="c"># emb + PE: (N, n, d)</span>
+        <span class="k">for</span> layer <span class="k">in</span> self.layers:
+            h = <span class="f">layer</span>(h, keep)              <span class="c"># PITFALL: forget keep</span>
+        h = self.<span class="f">ln</span>(h)
+        w = keep.<span class="f">transpose</span>(<span class="n">1</span>, <span class="n">2</span>).<span class="f">float</span>()              <span class="c"># (N, n, 1)</span>
+        pooled = (h * w).<span class="f">sum</span>(<span class="n">1</span>) / w.<span class="f">sum</span>(<span class="n">1</span>)            <span class="c"># mean over real tokens</span>
+        <span class="k">return</span> self.<span class="f">head</span>(pooled)           <span class="c"># logits (N, 2)</span></pre>
+    <div class="code-cap">ch08_transformer.py (trimmed). Two Pre-LN blocks, \(d=128\), 4 heads, \(d_{ff}=512\). Same data, vocabulary and 400-token cut as Ch 7's LSTM. AdamW, lr \(5\times10^{-4}\) with warmup + cosine, batch 64, dropout 0.1; best epoch on validation, test once.</div>
+  </div>
+  <aside class="notes">~3 min. Read the shape comments aloud. The final LayerNorm is needed in Pre-LN: the stream itself is never normalised.</aside>
+</section>
+
+<section class="slide">
+  <h2>Results on IMDb <span class="sub">Test accuracy, 24,893 reviews after removing duplicates; model and epoch chosen on validation; one run each</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:start">
+      <table class="dt full" style="font-size:17px">
+        <tr><th>model</th><th>test accuracy</th></tr>
+        <tr><td class="rowhead">TF-IDF + LR, words (Ch 7)</td><td>88.6%</td></tr>
+        <tr><td class="rowhead">TF-IDF + LR, words + pairs (Ch 7)</td><td class="pk">90.9%</td></tr>
+        <tr><td class="rowhead">LSTM (Ch 7)</td><td>83.7%</td></tr>
+        <tr><td class="rowhead">LSTM + word2vec (Ch 7)</td><td>89.9%</td></tr>
+        <tr class="fragment" data-step="1"><td class="rowhead"><b>Transformer encoder</b></td><td class="good">87.3%</td></tr>
+        <tr class="fragment" data-step="2"><td class="rowhead">… without positional encoding</td><td>85.8%</td></tr>
+        <tr class="fragment" data-step="3"><td class="rowhead">… initialised with word2vec</td><td>86.6%</td></tr>
+      </table>
+      <div>
+        <div class="card fragment" data-step="2"><h3>The shuffle test</h3><p>Without PE, shuffling the words of every test review changes <b>none</b> of the predictions: equivariance + a mean = <b>invariance</b>, exactly as the algebra says. With PE: 2.1% change, accuracy 87.3 → 87.2%. It uses order a little.</p></div>
+        <div class="card red mt fragment" data-step="4"><h3>It overfits fast</h3><p>Best validation after 2 of 8 epochs; training loss kept falling to 0.005. Of 6.5 M parameters, <b>6.1 M</b> are the embedding table, learned from 22,500 reviews.</p></div>
+      </div>
+    </div>
+    <p class="lead center mt fragment" data-step="5" style="margin-bottom:0">+3.6 points over the LSTM, still below TF-IDF. What's missing isn't the architecture: it's <b>pretraining</b> (Ch 10).</p>
+  </div>
+  <aside class="notes">~4 min. Ask the class to predict before revealing step 1. word2vec lifted the LSTM by 6 points but not the Transformer: it reached its best validation accuracy after 2 epochs either way (only 100 of 128 embedding dimensions and 68% of the vocabulary came from word2vec). Book Table 8.1, script ch08_sentiment_transformer.py.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: a padding mask forgotten</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Running the encoder without the padding mask, because “the pooling already ignores the pads”.</div>
+        <div class="cline fragment">Pass the mask to <b>every</b> attention layer, <b>and</b> pool over real tokens only.</div>
+        <div class="cline fragment">Every real token attends to the <code>&lt;pad&gt;</code> positions too, so a review's vector depends on how long the longest review in its batch is.</div>
+      </div>
+    </div>
+    <div class="cols mt">
+      <div class="stat fragment"><div class="num pink" style="font-size:40px">2.3%</div><div>Our run without the mask: accuracy didn't suffer (87.6%), but <b>2.3%</b> of 2,000 test reviews got a different prediction alone than in a padded batch. With the mask: none.</div></div>
+      <div class="block info fragment">
+        <div class="block-title">How to detect it</div>
+        <div class="block-body small">Score a few test reviews alone and in a padded batch: the predictions must match. A model whose answer depends on its batch mates is a bug even when the average looks fine.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Practice notes: training Transformers</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="trend"></i></div><h3>Warm up, then decay</h3><p>Cosine or inverse square root. With Post-LN, warmup is required.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="sliders"></i></div><h3>AdamW, carefully</h3><p>No weight decay on biases and LayerNorm gains (Ch 3). Clip the gradient norm at 1.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="layers"></i></div><h3>Dropout</h3><p>On the attention weights, and on each sublayer's output before the residual addition.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="list"></i></div><h3>Bucket by length</h3><p>Less compute wasted on padding.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="chip"></i></div><h3>Watch memory</h3><p>It grows with the <b>square</b> of the length.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="check"></i></div><h3>Masks, always</h3><p>Padding mask in every layer; causal mask in every decoder self-attention.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~24 min) -->
+<section class="slide divider" data-title="The encoder–decoder: parallel training and decoding">
+  <p class="tagline">Train on every output position at once; generate one token at a time.</p>
+  <aside class="notes">Part 4 · ~24 min. Book §8.4.</aside>
+</section>
+
+<section class="slide">
+  <h2>The encoder–decoder Transformer</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.05fr 1fr;align-items:center">
+      <svg viewBox="0 0 620 420" width="590" class="chart" aria-label="The encoder-decoder Transformer: the encoder embeds the source and applies N blocks of self-attention and FFN; its output H gives the keys and values of the cross-attention in each of the decoder's N blocks, which have masked self-attention, cross-attention and FFN; then a linear layer tied to the embedding and a softmax over the vocabulary">
+        <g fill="#AECBFA"><rect x="40" y="360" width="200" height="50" rx="8"/><rect x="360" y="360" width="200" height="50" rx="8"/></g>
+        <g text-anchor="middle"><text x="140" y="381" style="font-size:15px">source tokens</text><text x="140" y="400" style="font-size:12px;font-family:var(--mono)">tuesday, 5 march 1985</text><text x="460" y="381" style="font-size:15px">output so far</text><text x="460" y="400" style="font-size:12px;font-family:var(--mono)">&lt;bos&gt; 1 9 8</text></g>
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="60" y="300" width="160" height="30" rx="6"/><rect x="380" y="300" width="160" height="30" rx="6"/></g>
+        <g text-anchor="middle" style="font-size:14px"><text x="140" y="320">embedding + PE</text><text x="460" y="320">embedding + PE</text></g>
+        <rect x="45" y="170" width="190" height="110" rx="10" fill="none" stroke="#6B8174" stroke-width="1.5"/>
+        <rect x="365" y="120" width="190" height="160" rx="10" fill="none" stroke="#6B8174" stroke-width="1.5"/>
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="60" y="236" width="160" height="30" rx="6"/><rect x="60" y="184" width="160" height="30" rx="6"/><rect x="380" y="236" width="160" height="30" rx="6"/><rect x="380" y="134" width="160" height="30" rx="6"/></g>
+        <rect x="380" y="185" width="160" height="30" rx="6" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/>
+        <g text-anchor="middle" style="font-size:14px"><text x="140" y="256">self-attention</text><text x="140" y="204">FFN</text><text x="460" y="256">masked self-attention</text><text x="460" y="205" style="font-weight:700;fill:#E0006C">cross-attention</text><text x="460" y="154">FFN</text></g>
+        <text x="30" y="230" text-anchor="end" style="font-size:16px;font-family:'Times New Roman',serif;font-style:italic">N ×</text><text x="565" y="205" style="font-size:16px;font-family:'Times New Roman',serif;font-style:italic">× N</text>
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="380" y="66" width="160" height="36" rx="6"/></g><text x="460" y="89" text-anchor="middle" style="font-size:14px">linear, tied to embedding</text>
+        <rect x="380" y="10" width="160" height="38" rx="6" fill="#FFE8A3"/><text x="460" y="34" text-anchor="middle" style="font-size:14px">softmax over the vocabulary</text>
+        <text x="140" y="160" text-anchor="middle" style="font-size:14px;fill:#5F6368">encoder output 𝐇</text>
+        <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="140" y1="358" x2="140" y2="334"/><line x1="140" y1="298" x2="140" y2="270"/><line x1="140" y1="234" x2="140" y2="218"/><line x1="460" y1="358" x2="460" y2="334"/><line x1="460" y1="298" x2="460" y2="270"/><line x1="460" y1="234" x2="460" y2="219"/><line x1="460" y1="183" x2="460" y2="168"/><line x1="460" y1="118" x2="460" y2="106"/><line x1="460" y1="64" x2="460" y2="52"/></g>
+        <path d="M237 199 H374" stroke="#E0006C" stroke-width="3" marker-end="url(#c8-p)"/>
+        <text x="305" y="190" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#E0006C">keys, values</text>
+        <text x="305" y="224" text-anchor="middle" style="font-size:13px;fill:#5F6368">(queries from the decoder)</text>
+      </svg>
+      <ul class="clean">
+        <li>The decoder is an encoder block with two changes:</li>
+        <li class="fragment"><b>1.</b> Its self-attention is <b>masked</b> with the causal mask: position \(t\) sees only the output so far</li>
+        <li class="fragment"><b>2.</b> A <b class="pink">cross-attention</b> sublayer: queries from the decoder, keys and values from the encoder's final output \(\mH\)</li>
+        <li class="fragment">That's Eq. 8.1 again, with dot-product scores and multiple heads: at every layer, every output position can look at <b>every source position</b></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.10; LayerNorms and residual connections omitted. The source notes' summary is exactly right: cross-attention takes Q from the decoder and K, V from the encoder.</aside>
+</section>
+
+<section class="slide">
+  <h2>The task, and the loss</h2>
+  <div class="content">
+    <p style="margin:0">Translation reduces to a task we know: <b>classification of the next token</b>, conditioned on the source \(\vx\) and the output so far. By the chain rule of probability (Eq. 7.14), exactly:</p>
+    <div class="eq mt"><div class="eq-label">Eq. 8.12</div>\[p_\theta(\vy\mid\vx)=\prod_{t=1}^{m}p_\theta(y_t\mid y_{&lt;t},\vx),\qquad \loss=-\sum_{t=1}^{m}\log p_\theta(y_t\mid y_{&lt;t},\vx)\]</div>
+    <ul class="clean mt">
+      <li class="fragment">A cross-entropy at <b>every output position</b>; the final linear layer has one output per vocabulary entry, then a softmax: an ordinary \(\abs{\mathcal V}\)-way classifier</li>
+      <li class="fragment">The output starts with one start token <code>&lt;bos&gt;</code> and ends with <code>&lt;eos&gt;</code>, which the model must also <b>predict</b>, so that it knows when to stop</li>
+    </ul>
+    <p class="small muted fragment" style="margin:8px 0 0">The source notes start one decoder with &lt;END&gt; and another with &lt;START&gt;; one &lt;bos&gt; is the convention.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Training all positions at once <span class="sub">The point the source notes get wrong: the decoder is <em>not</em> sequential during training</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1130 270" width="1110" class="chart" aria-label="(a) In training, the decoder with a causal mask reads bos 1 9 8 5 and predicts every position in one pass, each with its own cross-entropy. (b) In generation, the decoder runs once per output token, feeding each prediction back in">
+      <text x="270" y="20" text-anchor="middle" style="font-size:16px;font-weight:700">(a) training: one pass, all positions</text>
+      <g fill="#FCE4EC"><rect x="30" y="34" width="84" height="26" rx="5"/><rect x="130" y="34" width="84" height="26" rx="5"/><rect x="230" y="34" width="84" height="26" rx="5"/><rect x="330" y="34" width="84" height="26" rx="5"/><rect x="430" y="34" width="84" height="26" rx="5"/></g>
+      <g text-anchor="middle" style="font-size:13px;fill:#E0006C;font-weight:600"><text x="72" y="52">CE vs 1</text><text x="172" y="52">CE vs 9</text><text x="272" y="52">CE vs 8</text><text x="372" y="52">CE vs 5</text><text x="472" y="52">CE vs &lt;eos&gt;</text></g>
+      <g fill="#FFE8A3"><rect x="47" y="86" width="50" height="30" rx="5"/><rect x="147" y="86" width="50" height="30" rx="5"/><rect x="247" y="86" width="50" height="30" rx="5"/><rect x="347" y="86" width="50" height="30" rx="5"/><rect x="447" y="86" width="50" height="30" rx="5"/></g>
+      <g text-anchor="middle" style="font-size:16px;font-style:italic;font-family:'Times New Roman',serif"><text x="72" y="107">p₁</text><text x="172" y="107">p₂</text><text x="272" y="107">p₃</text><text x="372" y="107">p₄</text><text x="472" y="107">p₅</text></g>
+      <rect x="30" y="140" width="484" height="44" rx="8" fill="#C6F6D5" stroke="#6B8174"/><text x="272" y="168" text-anchor="middle" style="font-size:18px">decoder with causal mask</text>
+      <g fill="#AECBFA"><rect x="42" y="210" width="60" height="30" rx="5"/><rect x="147" y="210" width="50" height="30" rx="5"/><rect x="247" y="210" width="50" height="30" rx="5"/><rect x="347" y="210" width="50" height="30" rx="5"/><rect x="447" y="210" width="50" height="30" rx="5"/></g>
+      <g text-anchor="middle" style="font-size:15px"><text x="72" y="231" style="font-family:var(--mono);font-size:13px">&lt;bos&gt;</text><text x="172" y="231">1</text><text x="272" y="231">9</text><text x="372" y="231">8</text><text x="472" y="231">5</text></g>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="72" y1="208" x2="72" y2="188"/><line x1="172" y1="208" x2="172" y2="188"/><line x1="272" y1="208" x2="272" y2="188"/><line x1="372" y1="208" x2="372" y2="188"/><line x1="472" y1="208" x2="472" y2="188"/><line x1="72" y1="138" x2="72" y2="120"/><line x1="172" y1="138" x2="172" y2="120"/><line x1="272" y1="138" x2="272" y2="120"/><line x1="372" y1="138" x2="372" y2="120"/><line x1="472" y1="138" x2="472" y2="120"/></g>
+      <g stroke="#E0006C" stroke-width="2" marker-end="url(#c8-p)"><line x1="72" y1="84" x2="72" y2="64"/><line x1="172" y1="84" x2="172" y2="64"/><line x1="272" y1="84" x2="272" y2="64"/><line x1="372" y1="84" x2="372" y2="64"/><line x1="472" y1="84" x2="472" y2="64"/></g>
+      <text x="272" y="262" text-anchor="middle" style="font-size:14px;fill:#5F6368">input = target shifted right by one</text>
+      <g transform="translate(600,0)">
+        <text x="250" y="20" text-anchor="middle" style="font-size:16px;font-weight:700">(b) generation: one pass per token</text>
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="30" y="130" width="100" height="56" rx="8"/><rect x="190" y="130" width="100" height="56" rx="8"/><rect x="350" y="130" width="100" height="56" rx="8"/></g>
+        <g text-anchor="middle" style="font-size:14px"><text x="80" y="154">decoder</text><text x="80" y="172">pass 1</text><text x="240" y="154">decoder</text><text x="240" y="172">pass 2</text><text x="400" y="154">decoder</text><text x="400" y="172">pass 3</text></g>
+        <g fill="#FFE8A3"><rect x="55" y="60" width="50" height="30" rx="5"/><rect x="215" y="60" width="50" height="30" rx="5"/><rect x="375" y="60" width="50" height="30" rx="5"/></g>
+        <g text-anchor="middle" style="font-size:16px"><text x="80" y="81">1</text><text x="240" y="81">9</text><text x="400" y="81">8</text></g>
+        <g fill="#AECBFA"><rect x="50" y="210" width="60" height="30" rx="5"/><rect x="215" y="210" width="50" height="30" rx="5"/><rect x="375" y="210" width="50" height="30" rx="5"/></g>
+        <g text-anchor="middle" style="font-size:15px"><text x="80" y="231" style="font-family:var(--mono);font-size:13px">&lt;bos&gt;</text><text x="240" y="231">1</text><text x="400" y="231">9</text></g>
+        <g stroke="#5F6368" stroke-width="2" marker-end="url(#c8-a)"><line x1="80" y1="208" x2="80" y2="190"/><line x1="240" y1="208" x2="240" y2="190"/><line x1="400" y1="208" x2="400" y2="190"/><line x1="80" y1="128" x2="80" y2="94"/><line x1="240" y1="128" x2="240" y2="94"/><line x1="400" y1="128" x2="400" y2="94"/></g>
+        <g fill="none" stroke="#1A2B4C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#c8-n)"><path d="M108 74 C 160 74, 150 225, 212 225"/><path d="M268 74 C 320 74, 310 225, 372 225"/></g>
+        <text x="480" y="162" style="font-size:22px;fill:#5F6368">…</text>
+        <text x="250" y="262" text-anchor="middle" style="font-size:14px;fill:#5F6368">each output becomes the next input (earlier inputs are re-read)</text>
+      </g>
+    </svg>
+    <p class="small mt fragment" style="margin-bottom:0"><b>Teacher forcing</b> (Ch 7): the decoder's input is the true target shifted right, <code>&lt;bos&gt;</code> \(y_1\dots y_{m-1}\). The causal mask guarantees the prediction at \(t\) uses only <code>&lt;bos&gt;</code>, \(y_1,\dots,y_{t-1}\), never \(y_t\). <b>One forward pass computes all \(m\) predictions</b>; an RNN decoder can't, since its step \(t\) needs step \(t-1\). Only <b>generation</b> must run once per token.</p>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.11. Learning check 2(a) asks exactly this.</aside>
+</section>
+
+<section class="slide">
+  <h2>Our translator: dates to ISO format <span class="sub">Characters are the tokens</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1.2fr;align-items:start">
+      <ul class="clean small">
+        <li>Source: an English date in one of <b>8 styles</b>: “tuesday, 5 march 1985”, “the 21st of october 2026”, “05/03/1985”…; target “1985-03-05”</li>
+        <li class="fragment"><b>Split by calendar date</b>, not by string: 20,000 dates train, 1,000 validation, 5,000 test. No test date was seen in training in any style. A random split of strings would put “5 march 1985” in training and “march 5, 1985” in test: Ch 1's leakage</li>
+        <li class="fragment">2 + 2 blocks, \(d=128\), 4 heads: <b>674,048</b> parameters, output layer tied to the target embedding. 3,000 steps of batch 128, about 8 minutes on a laptop CPU</li>
+        <li class="fragment">It writes <b>every one</b> of the 5,000 test dates correctly</li>
+      </ul>
+      <figure class="fig fragment" style="margin:0"><img src="assets/fig/ch08/ch08-attnmap.svg" style="width:600px" alt="Cross-attention weights of the last decoder layer for two inputs. Writing the year, the weight sits on the year's digits; writing the month 03 it sits on march; the second input 05/03/1985 shows a reordered diagonal"><figcaption>Last decoder layer's cross-attention, mean of 4 heads (darker = larger), one row per output character.</figcaption></figure>
+    </div>
+    <p class="lead center mt fragment" style="margin-bottom:0">Writing the year, the weight sits on the year's digits; writing “03”, on “march”. <b>Nobody told the model which characters correspond.</b></p>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.12, script ch08_dates_seq2seq.py. In the second input, 05/03/1985, the alignment is a reordered diagonal: day and month swap places in the output. Hold on to this picture for the case study: is it an explanation?</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: a missing causal mask</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Training the decoder with self-attention over the whole target, no causal mask.</div>
+        <div class="cline fragment">Always mask the future in a decoder: \(M_{ij}=-\infty\) for \(j&gt;i\).</div>
+        <div class="cline fragment">The input at position \(t+1\) <b>is</b> the target at \(t\): without the mask the model learns to <b>copy it</b> from one position ahead. It never learns to predict, and at generation there's nothing ahead to copy.</div>
+      </div>
+    </div>
+    <div class="cols mt">
+      <table class="dt compare fragment">
+        <tr><th>our translator</th><th>loss after 200 steps</th><th>test dates right</th></tr>
+        <tr><td class="rowhead">causal mask</td><td>0.266</td><td class="good">all</td></tr>
+        <tr><td class="rowhead">no mask</td><td class="bad">0.072</td><td class="bad">0 of 1,000</td></tr>
+      </table>
+      <div class="block info fragment">
+        <div class="block-title">How to detect it</div>
+        <div class="block-body small">A training loss that falls <b>suspiciously fast and low</b>, and generation that fails.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">Your translator's training loss reaches 0.002 after one epoch, yet it can't translate a single test sentence. Most likely cause?</div>
+      <ol class="options" style="max-width:860px">
+        <li><b>A</b>The learning rate is too high</li>
+        <li class="correct fragment"><b>B</b>The decoder's self-attention has no causal mask</li>
+        <li><b>C</b>The encoder has no padding mask</li>
+        <li><b>D</b>The beam is too small</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. A too-high learning rate gives a loss that stalls or explodes, not one that is too good. C makes outputs depend on the batch, a small effect. D can't turn 0% into something. B: copying from one position ahead gives a near-zero training loss and nothing to copy at generation. Exercise E9 has this symptom among others.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: label smoothing, “don't be 100% sure”</h2>
+  <div class="content">
+    <p style="margin:0">The data term is the CE of Eq. 8.12 (move 1). The original Transformer <b>reshaped</b> it (Szegedy et al., 2016): the target for a \(K\)-way prediction is no longer one-hot.</p>
+    <div class="eq mt"><div class="eq-label">Eq. 8.13, \(\vu\) uniform over \(K\) classes, \(\varepsilon=0.1\)</div>\[q'_k=(1-\varepsilon)\,\indic{k=y}+\frac{\varepsilon}{K},\qquad \loss_{\text{LS}}=\dataterm{(1-\varepsilon)\,\mathrm{CE}(\vy,\vp)}+\regterm{\varepsilon\,\mathrm{CE}(\vu,\vp)}\]</div>
+    <div class="cols c3 stretch mt">
+      <div class="card fragment"><h3>Also move 3</h3><p>An added term: <span class="pill pink">prior</span> “no answer is certain”, <span class="pill red">fix</span> overconfidence. \(\mathrm{CE}(\vu,\vp)=\KL(\vu\Vert\vp)+\log K\) grows as \(\vp\) puts all its mass on one class.</p></div>
+      <div class="card fragment"><h3>Numbers, \(K=4\)</h3><p>Target \((0.925,\,0.025,\,0.025,\,0.025)\). For \(\vp=(0.7,0.1,0.1,0.1)\): plain \(0.357\), smoothed \(0.925\cdot0.357+0.075\cdot2.303=0.503\). Best logit gap \(\log(0.925/0.025)=3.61\): logits can't grow without bound.</p></div>
+      <div class="card hero fragment"><h3>The metric decides</h3><p>It “hurts perplexity … but improves accuracy and BLEU” (Vaswani et al.). Choose \(\varepsilon\) on <b>validation BLEU</b>, not validation loss.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book-only box (Loss Design); short version here. Sanity checks: ε → 0 is plain CE; ε = 1 makes the target uniform and teaches nothing. It tends to improve calibration, but teachers trained with it distil worse students (Müller et al., 2019). Learning check 2(d), exercise E7.</aside>
+</section>
+
+<section class="slide">
+  <h2>Decoding: greedy and beam search <span class="sub">Turning next-token distributions into an output is a separate design step (motif 8)</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.15fr 1fr;align-items:center">
+      <svg viewBox="0 0 640 270" width="620" class="chart" aria-label="A toy decoder. Greedy takes A with 0.5 and ends at A x with 0.20. A beam of 2 also keeps B with 0.4 and finds B x with 0.36">
+        <rect x="10" y="114" width="80" height="34" rx="6" fill="#AECBFA"/><text x="50" y="136" text-anchor="middle" style="font-size:14px;font-family:var(--mono)">&lt;bos&gt;</text>
+        <g fill="#FFE8A3" stroke="#E0006C" stroke-width="2"><rect x="200" y="50" width="100" height="34" rx="6"/><rect x="200" y="114" width="100" height="34" rx="6"/></g>
+        <rect x="200" y="190" width="100" height="34" rx="6" fill="#E8EAED"/>
+        <g text-anchor="middle" style="font-size:16px"><text x="250" y="72">A 0.50</text><text x="250" y="136">B 0.40</text><text x="250" y="212" style="fill:#5F6368">C 0.10</text></g>
+        <rect x="420" y="20" width="100" height="34" rx="6" fill="#FFE8A3" stroke="#1A2B4C" stroke-width="2"/><rect x="420" y="66" width="100" height="34" rx="6" fill="#E8EAED"/>
+        <rect x="420" y="114" width="100" height="34" rx="6" fill="#FFE8A3" stroke="#E0006C" stroke-width="3"/><rect x="420" y="160" width="100" height="34" rx="6" fill="#E8EAED"/>
+        <g text-anchor="middle" style="font-size:16px"><text x="470" y="42">A x 0.20</text><text x="470" y="88" style="fill:#5F6368">A y 0.15</text><text x="470" y="136" style="font-weight:700;fill:#E0006C">B x 0.36</text><text x="470" y="182" style="fill:#5F6368">B y 0.02</text></g>
+        <g stroke="#9AA0A6" stroke-width="1.5" marker-end="url(#c8-a)"><line x1="92" y1="136" x2="196" y2="203"/><line x1="302" y1="70" x2="416" y2="83"/><line x1="302" y1="134" x2="416" y2="174"/></g>
+        <g stroke="#1A2B4C" stroke-width="3" stroke-dasharray="7 4" marker-end="url(#c8-n)"><line x1="92" y1="126" x2="196" y2="72"/><line x1="302" y1="62" x2="416" y2="40"/></g>
+        <line x1="92" y1="131" x2="196" y2="131" stroke="#E0006C" stroke-width="2.5" marker-end="url(#c8-p)"/><line x1="302" y1="131" x2="416" y2="131" stroke="#E0006C" stroke-width="2.5" marker-end="url(#c8-p)"/>
+        <g style="font-size:14px;fill:#5F6368" text-anchor="middle"><text x="132" y="92">0.5</text><text x="146" y="124">0.4</text><text x="130" y="188">0.1</text><text x="360" y="44">0.4</text><text x="360" y="92">0.3</text><text x="360" y="124">0.9</text><text x="356" y="170">0.05</text></g>
+        <text x="530" y="42" style="font-size:13px;fill:#1A2B4C">greedy</text><text x="530" y="128" style="font-size:13px;fill:#E0006C;font-weight:700">beam (k = 2)</text><text x="530" y="145" style="font-size:13px;fill:#E0006C;font-weight:700">finds this</text>
+        <text x="250" y="258" text-anchor="middle" style="font-size:13px;fill:#5F6368">step 1: keep 2</text><text x="470" y="258" text-anchor="middle" style="font-size:13px;fill:#5F6368">step 2: expand both, keep 2</text>
+      </svg>
+      <ul class="clean small">
+        <li><b>Greedy</b>: the most likely token at every step. Fast, but it can't take back a choice</li>
+        <li class="fragment">We want the highest <b>total</b> probability; the best first token needn't start the best sequence</li>
+        <li class="fragment"><b>Beam search</b>: keep the \(k\) most probable partial outputs, extend each by every token, keep the \(k\) best. Greedy: \(0.5\times0.4=0.20\); beam: \(0.4\times0.9=\mathbf{0.36}\)</li>
+      </ul>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">Every extra token lowers \(\log p\), so short outputs win. Length penalty (Eq. 8.14, Wu et al., 2016)</div>\[\mathrm{score}(\vy)=\frac{\log p_\theta(\vy\mid\vx)}{\mathrm{lp}(\vy)},\qquad \mathrm{lp}(\vy)=\Big(\frac{5+\abs{\vy}}{6}\Big)^{\alpha}\]</div>
+    <p class="small muted fragment" style="margin:4px 0 0">Original Transformer: beam 4, \(\alpha=0.6\). \(\abs{\vy}=10\): \(\mathrm{lp}=2.5^{0.6}=1.733\); \(\abs{\vy}=5\): 1.359. \(\alpha=0\): no correction.</p>
+  </div>
+  <aside class="notes">~3 min. Book Figure 8.13.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: greedy vs beam search</h2>
+  <div class="content top">
+    <div class="demo" data-demo="beam" data-k="2" data-alpha="0.6"></div>
+  </div>
+  <aside class="notes">~3 min. The toy decoder of exercise E6 (homework: do it before checking here). (1) k = 1 (greedy): A (0.6), then &lt;eos&gt; (0.4): output "A" with 0.24. (2) k = 2, step by step: step 2's candidates B x 0.36, A &lt;eos&gt; 0.24, A x 0.18, A y 0.18, B &lt;eos&gt; 0.04; A &lt;eos&gt; is finished and leaves; the beam keeps B x and A x (tied with A y, the first one wins). Finished: B x 0.36, A 0.24, A x 0.18: beam returns "B x". (3) α from 0 to 1.5: lp(2) = 1.097, lp(3) = 1.188 at α = 0.6; "B x" still wins; the penalty only narrows the gap. (4) k = 3 keeps A y too.</aside>
+</section>
+
+<section class="slide">
+  <h2>How much do beams and parallel training buy?</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <table class="dt compare" style="margin:0 auto">
+          <tr><th>our dates, 1,000 test</th><th>greedy</th><th>beam 4</th></tr>
+          <tr><td class="rowhead">after 200 steps</td><td>46.8%</td><td class="good">50.0%</td></tr>
+          <tr><td class="rowhead">after 500 steps</td><td>95.1%</td><td>95.2%</td></tr>
+          <tr><td class="rowhead">fully trained</td><td>100%</td><td>100%</td></tr>
+        </table>
+        <p class="small" style="margin:8px 0 0">A beam helps when the model is <b>unsure</b>; a well-trained model on an easy task isn't. On real translation the gains are larger, but bigger isn't always better: with <b>exact</b> search, the most probable translation was the <b>empty</b> one for 51.8% of test sentences (Stahlberg &amp; Byrne, 2019).</p>
+        <p class="small muted fragment" style="margin:6px 0 0">Chat models <b>sample</b> instead, with a temperature (Ch 7) or top-\(p\): Chapter 10.</p>
+      </div>
+      <div class="card hero fragment"><h3>Parallel training, measured</h3><p>One teacher-forced pass over 1,000 test dates: <b>0.30 s</b> on a laptop CPU. Greedy generation of the same 11 output tokens: <b>1.08 s</b>, 3.6× as long, because generation needs 11 passes. The gap grows with the output length.</p><p class="small muted">Generation also recomputes the keys and values of every earlier token at every step; storing them is the <b>KV cache</b> of Chapter 10.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Attention Is All You Need</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan Gomez, Łukasz Kaiser, Illia Polosukhin. Google Brain, Google Research, University of Toronto; NeurIPS 2017.</p></div>
+      <div class="card"><h3>Problem</h3><p>Recurrent encoder–decoders with attention were the best translators, but their sequential computation made training slow and long-range dependencies hard.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Drop the recurrence. Build encoder and decoder from multi-head scaled dot-product attention and position-wise FFNs, with residuals, LayerNorm and sinusoidal positions.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p><b>28.4 BLEU</b> on WMT 2014 English → German, &gt; 2 BLEU above the best earlier results including ensembles; 41.0 on English → French (41.8 in a later arXiv version). The base model trained in <b>12 hours</b> on 8 GPUs.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>Within two years it replaced RNNs in most of NLP, as the encoder of BERT and the decoder of GPT (Ch 10), then spread to speech, vision, proteins and weather.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Further reading: the paper is short and readable; read Sections 3 and 5 with the four-step figure beside you.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A decoder trains on 20-token targets. Forward passes per training example? To generate a 20-token output?</h3>
+        <p class="answer fragment" data-step="2">Training: one (teacher forcing + causal mask). Generation: 20, one per token.</p></div>
+      <div class="card"><h3>(b) In cross-attention, where do the queries come from? The keys and values?</h3>
+        <p class="answer fragment" data-step="2">Queries from the decoder; keys and values from the encoder's output \(\mH\).</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) Parameters of one encoder block, \(d=768\), \(d_{ff}=3072\)? Does it change with 12 heads instead of 1?</h3>
+        <p class="answer fragment" data-step="2">\(12\cdot768^2+13\cdot768=7{,}087{,}872\). No: heads only split the width.</p></div>
+      <div class="card"><h3>(d) \(K=10\), \(\varepsilon=0.1\): label-smoothed target for the true class? Each other class?</h3>
+        <p class="answer fragment" data-step="2">\(0.9+0.1/10=0.91\); \(0.01\) for each other class.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~14 min) -->
+<section class="slide">
+  <h2>Book only: three families, and the modern block</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card blue"><h3>Encoder-only (BERT)</h3><p>No causal mask: each token's vector has seen the whole input. Classification, tagging: like our IMDb model.</p></div>
+      <div class="card yellow"><h3>Decoder-only (GPT)</h3><p>The decoder without cross-attention: a causal stack predicting the next token. That's all a large language model is.</p></div>
+      <div class="card green"><h3>Encoder–decoder</h3><p>The original, T5, Whisper: a separate input and output. Chapter 10 trains all three.</p></div>
+    </div>
+    <p class="mt" style="margin-bottom:6px"><b>Since about 2023</b>, almost every large model (e.g. LLaMA) changes four parts of the 2017 block:</p>
+    <div class="cols c4 stretch">
+      <div class="card fragment"><h3>RMSNorm</h3><p>LayerNorm without the mean-centring: \(\symbf\gamma\odot\vx/\sqrt{\frac1d\sum x_i^2+\epsilon}\). 7–64% faster, similar accuracy.</p></div>
+      <div class="card fragment"><h3>SwiGLU</h3><p>A gated FFN, \(\mW_2(\mathrm{Swish}(\mW_1\vx)\odot\mW_3\vx)\): the LSTM's gate inside an MLP; \(d_{ff}=\tfrac23\cdot4d\).</p></div>
+      <div class="card fragment"><h3>RoPE</h3><p>Rotate \(\vq\) and \(\vk\) by angles ∝ position: \((\symbf R_m\vq)\T(\symbf R_n\vk)=\vq\T\symbf R_{n-m}\vk\). Relative position in every score.</p></div>
+      <div class="card fragment"><h3>MQA / GQA</h3><p>Heads share key–value heads: a smaller KV cache at near multi-head quality.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. Book §8.5. Zhang &amp; Sennrich 2019 (RMSNorm); Shazeer 2020 (SwiGLU, log-perplexity 1.677 → 1.636); Su et al. 2024 (RoPE); Shazeer 2019, Ainslie et al. 2023 (MQA, GQA); Touvron et al. 2023 (LLaMA).</aside>
+</section>
+
+<section class="slide">
+  <h2>Book only: cheaper attention, more experts, and images</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>FlashAttention</h3><p><b>Exact</b> attention in tiles in fast on-chip memory, never storing \(\mA\): memory linear in \(n\), and 3× faster on GPT-2, because memory traffic was the bottleneck. <code>F.scaled_dot_product_attention</code> uses such kernels.</p></div>
+      <div class="card"><h3>Mixture of experts</h3><p>\(E\) expert FFNs and a router that sends each token to the top \(k\): parameters grow with \(E\), compute with \(k\). Mixtral: 13 of 47 B parameters active per token.</p></div>
+      <div class="card hero"><h3>Vision Transformer</h3><p>16×16 patches become 196 tokens. ImageNet alone: behind ResNets; pre-trained on 300 M images: ahead (88.55%). <b>Fewer built-in assumptions need more data</b>.</p></div>
+    </div>
+    <div class="block info mt">
+      <div class="block-title">State of the art (2026)</div>
+      <div class="block-body small">Open LLMs are decoder-only Transformers with the modern block: Llama 3 405B uses GQA and RoPE with a 128,000-token context; DeepSeek-V3 is a MoE, 37 of 671 B parameters active. State-space layers (Mamba-2) are an active line of research; the 2017 attention + MLP block remains the default.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. FlashAttention-2: ~2× again. Switch Transformer (k = 1): up to 7× faster pre-training. ViT adds a [class] token; DeiT closed the data gap with augmentation and distillation. Llama 3: 8 KV heads, RoPE base 500,000. Dao et al. 2022, Dao 2024; Fedus et al. 2022; Jiang et al. 2024; Dosovitskiy et al. 2021; Touvron et al. 2021 (DeiT-B 81.8% in under three days on one 8-GPU machine); Grattafiori et al. 2024; DeepSeek-AI 2024; Dao &amp; Gu 2024. The ViT lesson closes the architecture thread: a CNN builds in locality and translation equivariance (Ch 4); ViT has to learn them.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: is attention an explanation?</h2>
+  <div class="content">
+    <p class="small" style="margin:0">Our IMDb Transformer, 500 test reviews of 50–200 tokens. Rank each review's words two ways: <b>attention</b> (received in the last layer, mean over heads and positions) and <b>erasure</b> (drop in the predicted class's probability when that word becomes <code>&lt;unk&gt;</code>, which measures dependence directly).</p>
+    <div class="cols c3 stretch mt">
+      <div class="card fragment"><h3>The top agrees</h3><p>Of attention's top 5 words, <b>3.3</b> (66%) are also in erasure's top 5, vs 0.2 (4%) for 5 random words.</p></div>
+      <div class="card fragment"><h3>Overall: moderately</h3><p>Median Kendall rank correlation <b>0.32</b>; below 0.17 for a quarter of the reviews.</p></div>
+      <div class="card fragment"><h3>Redundant evidence</h3><p>“… the acting is wooden. it also drags … one of the worst films …”, negative with 0.998. Both top 5s: worst, wooden, bad, drags, looks. Erasing “worst” only gives <b>0.989</b>.</p></div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Lesson</div>
+      <div class="block-body small">An attention map shows where one layer <b>read from</b>, not what the prediction <b>depends on</b>: values, other layers, the residual stream and the FFNs all contribute (Jain &amp; Wallace, 2019; Wiegreffe &amp; Pinter, 2019). Treat it as a <b>hypothesis</b> and test it with an intervention, like erasing the word. The same caution as for Grad-CAM in Chapter 4.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min, optional. Book §8.6, script ch08_attention_explain.py. Read Jain &amp; Wallace and Wiegreffe &amp; Pinter together, as a debate: whether attention "is" an explanation depends on what you require of one.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: scoring translations with BLEU and chrF</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">BLEU (Papineni et al., 2002): modified \(n\)-gram precisions \(p_n\), brevity penalty BP, summed over the whole test set</div>\[\mathrm{BLEU}=\mathrm{BP}\cdot\exp\Big(\frac14\sum_{n=1}^{4}\log p_n\Big),\qquad \mathrm{BP}=\min\big(1,\ e^{\,1-r/c}\big)\]</div>
+    <div class="block example mt">
+      <div class="block-title">By hand: candidate “the cat <b>sat</b> on the mat”, reference “the cat <b>is</b> on the mat”</div>
+      <div class="block-body small">\(p_1=5/6\), \(p_2=3/5\) (“the cat”, “on the”, “the mat”), \(p_3=1/4\), \(p_4=0\). So <b>BLEU = 0</b>, for one wrong word. That's why BLEU is computed over a corpus, and sentence-level BLEU needs smoothing. (Up to \(n=2\): \(\sqrt{5/6\cdot3/5}=0.707\).)</div>
+    </div>
+    <ul class="clean small mt">
+      <li class="fragment">BP is needed because precision alone rewards translating only the easy words</li>
+      <li class="fragment">Different tokenisation of the <b>reference</b> moved published scores by up to 1.8 BLEU: use <b>SacreBLEU</b> for every system (Post, 2018)</li>
+      <li class="fragment"><b>chrF</b>: an F-score over character \(n\)-grams up to 6; partial credit for the right stem, no word tokenizer needed, which suits <b>Thai</b></li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min, optional. Exercise E10 is a variant with "a cat is on the mat": BLEU 0.760.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:16px">
+      <li class="fragment"><span>An RNN encoder–decoder squeezes the source into <b>one vector</b>; attention reads a weighted average of all states: a soft dictionary lookup</span></li>
+      <li class="fragment"><span>\(\softmax(\mQ\mK\T/\sqrt{d_k}+\mM)\mV\) : all positions at once; the scale keeps score variance 1, so the softmax doesn't saturate</span></li>
+      <li class="fragment"><span><b>Masks</b> put \(-\infty\) on blocked scores: padding masks hide pads, causal masks hide the future</span></li>
+      <li class="fragment"><span><b>Multi-head</b>: \(h\) heads of width \(d/h\); \(4d^2+4d\) parameters whatever \(h\)</span></li>
+      <li class="fragment"><span>Self-attention is <b>permutation equivariant</b>: order comes from positional encodings</span></li>
+      <li class="fragment"><span>A <b>block</b>: attention + FFN, each with residual and LayerNorm, \(12d^2+13d\) parameters</span></li>
+      <li class="fragment"><span>The decoder <b>trains in parallel</b> (teacher forcing + causal mask), <b>generates one token at a time</b></span></li>
+      <li class="fragment"><span>Attention maps show where a layer <b>read from</b>, not what a prediction depends on</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:14.5px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Train a decoder without a causal mask</td><td>Mask the future in every decoder self-attention</td><td>Training loss suspiciously low; generation fails</td></tr>
+      <tr><td>Use the wrong mask convention</td><td>Check each API: True = attend (SDPA), True = blocked (<code>nn.MultiheadAttention</code>)</td><td>Print an attention row of a padded example: pads get exactly 0</td></tr>
+      <tr><td>Attend over a padded batch without a padding mask</td><td>Mask in every layer; pool over real tokens only</td><td>Score an input alone and in a batch: outputs must match</td></tr>
+      <tr><td>Leave out positional information</td><td>Add positional encodings, or use RoPE</td><td>Shuffle a test input's tokens: the output doesn't change</td></tr>
+      <tr><td>Drop \(1/\sqrt{d_k}\), or scale by \(\sqrt{d}\)</td><td>Scale by the square root of the head dimension</td><td>Attention rows nearly one-hot at initialisation</td></tr>
+      <tr><td>Believe the decoder must train one step at a time</td><td>Teacher forcing + causal mask: one pass</td><td>A training loop over target positions</td></tr>
+      <tr><td>Read attention maps as explanations</td><td>Test dependence with an intervention (erasure, gradients)</td><td>Compare the attention and erasure rankings</td></tr>
+      <tr><td>Forget that memory grows with \(n^2\)</td><td>Budget for \(n\times n\) matrices, or fused kernels</td><td>Out of memory only on the longest batches</td></tr>
+      <tr><td>Train a deep Post-LN model without warmup</td><td>Use Pre-LN, or warm up over the first steps</td><td>Loss stalls or diverges early</td></tr>
+      <tr><td>Compare BLEU scores computed differently</td><td>One tool and one tokenisation (SacreBLEU)</td><td>Rescore a published system's output yourself</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>sequence → class: classification of a pooled encoder output; sequence → sequence: conditional next-token classification at every output position, trained in parallel with teacher forcing</div>
+      <div><h4>Model</h4>sets with positions: self-attention (every token reads every token, weights from content), multiple heads, positional encodings; blocks of attention and FFN with residuals and LayerNorm (Pre-LN); encoder, causal decoder, cross-attention</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{CE}}\) at every output position (move 1); label smoothing \(\regterm{\varepsilon\,\mathrm{CE}(\vu,\vp)}\) with \(\varepsilon=0.1\) (<span class="pill pink">prior</span> no answer is certain, <span class="pill red">fix</span> overconfidence); warmup and clipping guard the optimiser</div>
+      <div><h4>Evaluation</h4>accuracy against Chapter 7's baselines; exact match, BLEU (computed one way) or chrF for translation; splits by the underlying content; attention maps checked by intervention</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist" style="font-size:16px">
+      <li><div><span class="pill green">compute</span> Three tokens, \(d_k=2\): \(\mQ=\left(\begin{smallmatrix}1&amp;0\\0&amp;1\\1&amp;1\end{smallmatrix}\right)\), \(\mK=\left(\begin{smallmatrix}1&amp;0\\1&amp;1\\0&amp;1\end{smallmatrix}\right)\), \(\mV=\left(\begin{smallmatrix}2&amp;0\\0&amp;2\\1&amp;1\end{smallmatrix}\right)\). (a) \(\mS\), the scaled scores and \(\mA\). (b) \(\mZ=\mA\mV\). (c) Repeat with a causal mask. Which rows change?</div></li>
+      <li><div><span class="pill blue">derive</span> Entries of \(\vq,\vk\in\R^{d_k}\) independent, mean 0, variances \(\sigma_q^2\), \(\sigma_k^2\). (a) Derive \(\Var(\vq\T\vk)\). (b) Which scale makes it 1? (c) Why is it reasonable that Pre-LN models use \(1/\sqrt{d_k}\) with no extra factor?</div></li>
+      <li><div><span class="pill green">compute</span> BERT-base: \(L=12\) blocks, \(d=768\), \(h=12\), \(d_{ff}=3072\). (a) \(d_k\)? (b) Parameters of one block, and of 12? (c) Bytes of one block's attention weights \(\mA\) for one 512-token sequence, 32-bit? (d) The factor at 4,096 tokens?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Show \(\mathrm{PE}_p\cdot\mathrm{PE}_{p+k}=\sum_i\cos(\omega_ik)\). (b) Write the \(2\times2\) matrix mapping \((\sin\omega p,\cos\omega p)\) to \((\sin\omega(p+k),\cos\omega(p+k))\); check it's a rotation. (c) Evaluate (a) for \(d=4\), \(k=1\).</div></li>
+      <li><div><span class="pill yellow">concept</span> (a) Show a block of self-attention + FFN with no positional encoding is permutation equivariant, and mean pooling after it gives an <b>invariant</b> classifier. (b) Does a causal mask break the equivariance? What does a decoder-only model with a causal mask and no PE know about position?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: S = [[1,1,0],[0,1,1],[1,2,1]]; ÷√2; A = [[0.401,0.401,0.198],[0.198,0.401,0.401],[0.248,0.503,0.248]]; z₁ = (1.000, 1.000), z₂ = (0.797, 1.203), z₃ = (0.745, 1.255). Causal: row 1 weights (1,0,0), z₁ = (2, 0); row 2 scaled (0, 0.707): (0.330, 0.670), z₂ = (0.660, 1.340); row 3 unchanged. E2: d_k σ_q² σ_k²; divide by σ_q σ_k √d_k; LayerNorm + initialisation keep σ_q σ_k ≈ 1 at the start, other scales are learned in W^Q, W^K. E3: 64; 7,087,872 per block, 85,054,464 for 12 (plus embeddings and pooler); 512²·12·4 = 12.6 MB; 8² = 64×, about 805 MB. E4: each pair gives sin a sin b + cos a cos b = cos(a − b) = cos(ω_i k); [[cos ωk, sin ωk], [−sin ωk, cos ωk]], orthonormal columns, det 1; cos 1 + cos 0.01 = 1.540. E5: FFN and LN act row-wise, residual sums too: compositions of equivariant maps are equivariant; a mean over rows ignores order. Yes: position t attends to the set of the first t tokens; e.g. a uniform average weights each by 1/t, which reveals t. It knows order only through these prefix sets.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist" style="counter-reset:ex 5;gap:8px">
+      <li style="font-size:16px;padding:9px 16px"><div><span class="pill green">compute</span> First step: A 0.6, B 0.4. After A: <code>&lt;eos&gt;</code> 0.4, x 0.3, y 0.3; after B: x 0.9, <code>&lt;eos&gt;</code> 0.1; after A x, A y, B x: <code>&lt;eos&gt;</code> with probability 1. (a) Greedy output and its probability? (b) Beam search, \(k=2\); finished outputs leave the beam. (c) Rank the finished outputs with \(\alpha=0.6\), counting <code>&lt;eos&gt;</code> in \(\abs{\vy}\). Does the penalty change the winner?</div></li>
+      <li style="font-size:16px;padding:9px 16px"><div><span class="pill green">compute</span> (a) \(K=4\), \(\varepsilon=0.1\): the smallest possible label-smoothed loss, and the \(\vp\) that achieves it? (b) \(\varepsilon=0.1\) with ~37,000 tokens: the correct token's target? (c) Why does label smoothing raise the perplexity?</div></li>
+      <li style="font-size:16px;padding:9px 16px"><div><span class="pill pink">design a loss</span> A Thai hospital translates discharge summaries into English for foreign patients; drug names and doses must be copied exactly. Propose the loss (move, term, <span class="pill pink">prior</span> or <span class="pill red">fix</span>), the metric (why not BLEU alone?), the decoding method and the split. Many patients have several summaries.</div></li>
+      <li style="font-size:16px;padding:9px 16px"><div><span class="pill red">debug</span> A student's translator: <code>key_padding_mask=(src != PAD)</code> in <code>nn.MultiheadAttention</code>; no <code>attn_mask</code> in the decoder; no positional encoding; 12 Post-LN layers at a constant \(10^{-3}\) from step 1; training loss 0.002 after one epoch; BLEU on sentences drawn from the training documents. Find every problem and the fix.</div></li>
+      <li style="font-size:16px;padding:9px 16px"><div><span class="pill green">compute</span> <span class="pill">book only</span> Candidate “a cat is on the mat”, reference “the cat is on the mat”: \(p_1,\dots,p_4\), BP and BLEU; then BLEU with \(n\) up to 2.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E6: (a) "A", 0.24; (b) step 2 keeps B x 0.36 and A x 0.18 (tied with A y); finished "B x" 0.36, "A" 0.24, "A x" 0.18; returns "B x"; (c) lp(2) = 1.097, lp(3) = 1.188; scores −1.301 ("A") vs −0.860 ("B x"): no change. E7: (a) at p = q′ = (0.925, 0.025, 0.025, 0.025), the entropy of q′: 0.349, not 0; (b) 0.9 + 0.1/37,000 ≈ 0.900003, others ≈ 2.7e-6; (c) perplexity is exp of plain CE on the true tokens; the model puts at most ~90% on the right token by design. E8: CE (move 1) with larger weights on drug-name and dose tokens (move 2, fix), small or no smoothing there; a pretrained model fine-tuned on hospital data helps most; metric: BLEU/chrF plus exact-match of names and doses against the source, and a clinician's review; beam search (deterministic) with constrained decoding or a post-check of every number; split by patient (and time, ward). E9: (1) inverted mask: use (src == PAD); (2) no causal mask: copying, hence loss 0.002; (3) no PE; (4) deep Post-LN at constant 1e-3: warm up and decay, or Pre-LN; (5) BLEU on training documents: leakage, split by document, SacreBLEU. E10: p = 5/6, 4/5, 3/4, 2/3; BP = 1; BLEU = (1/3)^(1/4) = 0.760; up to n = 2: √(2/3) = 0.816. A wrong first word breaks fewer n-grams than one in the middle.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="graph"></i></div><h3>Chapter 9: Graph Neural Networks</h3><p>Look at self-attention once more: every token sends a message, its value, to every other token, weighted by a learned score, and each token sums what it receives. Draw tokens as nodes and weights as edges: a Transformer layer is a computation on a <b>complete graph</b>. Molecules, social networks and knowledge bases come with their own graph. Next: pass messages only along the edges that exist.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Re-run the demos at home. Try exercises E1–E10 (E1 and E6 can be checked with the attention-matrix and beam demos afterwards). Further reading: Vaswani et al. (2017), Sections 3 and 5; Xiong et al. (2020) on Pre-LN and warmup; Jain &amp; Wallace (2019) and Wiegreffe &amp; Pinter (2019), read together as a debate.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Chapter 9 also shows that a CNN is the same idea on a grid.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

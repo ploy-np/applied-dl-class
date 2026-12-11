@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 9 · Graph Neural Networks · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 9"
+      data-pdf="pdf/ch09-gnns.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 9</div>
+    <h1>Graph Neural Networks</h1>
+    <div class="subtitle">Message passing, graph convolution, and knowledge-graph embeddings</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 9 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 15 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 (graphs, matrices, tasks) 20 · Part 2 (symmetry, message passing, GCN) 35 · break 10 · Part 3 (GraphSAGE, GAT, readout, WL) 25 · Part 4 (unification, over-smoothing) 20 · close 12. Five live demos (graph matrices, one GCN layer with five choices of Â, WL colour refinement, repeated averaging, TransE/RotatE): present from the browser, not the PDF. Core derivations: the matrix form ÂHW and the GCN normalisation (Part 2). Book-only material (shallow embeddings, knowledge graphs, beyond the basic GNN, case study) comes after Learning check 2; skip it if short of time. Students should know weight sharing and equivariance (Ch 4), word2vec (Ch 7) and attention (Ch 8). One running graph throughout: 1 method A, 2 method B, 3 survey, 4 tutorial.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 2 MIN</div>
+      <p>You want to predict whether a molecule is toxic. A molecule is atoms joined by bonds: methanol has 6 atoms, aspirin 21.</p>
+      <p>(1) How would you feed one molecule to the networks we know: an MLP, a CNN, an RNN?<br>(2) You number the atoms 1, 2, 3, … A colleague numbers them differently. Does your network give the same answer?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How do we learn from data whose structure is a <b>network</b>, such as a molecule, a citation graph or a web of facts, when there is <b>no grid, no order</b>, and every node has a different number of neighbours?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Typical answers: list the atoms (RNN: which atom first?), draw the molecule as an image (CNN: rotations, and bonds become pixels), flatten the adjacency matrix (MLP: fixed size, and the numbering is arbitrary). Each one depends on a choice the molecule doesn't make. Today we build a network whose answer can't depend on the numbering.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:21px">
+      <li><span>describe a graph by its <b>adjacency, degree and Laplacian</b> matrices, and say what \(\mA^k\) and \(\vf\T\mathbf L\vf\) measure</span></li>
+      <li><span>state <b>permutation invariance and equivariance</b>, and explain why an MLP on \(\mA\) fails them</span></li>
+      <li><span>write the <b>message-passing</b> update, derive its matrix form \(\hat{\mA}\mH\mW\), and justify the <b>GCN normalisation</b></span></li>
+      <li><span>compute one GCN layer <b>by hand</b>, and train GCN, GraphSAGE and GAT models in PyTorch</span></li>
+      <li><span>choose a <b>readout</b> for graph-level tasks, and explain <b>over-smoothing</b> and over-squashing</span></li>
+      <li><span>explain <b>CNNs and Transformers as message passing</b>, and score knowledge-graph triples with TransE and RotatE</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min. The last objective's second half (TransE, RotatE) and "beyond the basic GNN" are book-only: slides at the end.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up</h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="book"></i></div><h3>Running example</h3><p>Cora: 2,708 machine-learning papers joined by citations. Predict each paper's topic.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="health"></i></div><h3>Antibiotics</h3><p>A message-passing network trained on 2,335 molecules found <b>halicin</b>, a new antibiotic.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cloud"></i></div><h3>Weather</h3><p>GraphCast, on a mesh of the globe, beat the leading forecast on 90% of 1,380 targets.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cart"></i></div><h3>Recommendation</h3><p>PinSage: 3 billion pins and boards, 18 billion edges, on Pinterest.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="car"></i></div><h3>Travel time</h3><p>A GNN over road segments cut badly wrong arrival times in Google Maps by over 40%.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cube"></i></div><h3>Materials</h3><p>Graph networks proposed 2.2 million crystal structures more stable than any known before.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="coin"></i></div><h3>Finance</h3><p>GCNs flag illicit Bitcoin payments in a graph of 203,769 transactions.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="scale"></i></div><h3>🇹🇭 Thai law</h3><p>FourCorners: a knowledge graph of 725,000+ nodes linking statutes and 87,394 Supreme Court decisions.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Every one of these represents its data as nodes and edges and passes messages along them. Sources: Sen et al. 2008 (Cora); Stokes et al. 2020; Lam et al. 2023; Ying et al. 2018; Derrow-Pinion et al. 2021; Merchant et al. 2023 (GNoME, 381,000 on the new convex hull); Weber et al. 2019 (honest result: a random forest on the same features did better, and the GCN's embeddings helped it further); Akarajaradwong et al. 2026. Also in the book: particle physics simulators (Sanchez-Gonzalez et al. 2020), and the chapter's case study, Yelp reviews with a user–product graph.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Today the input is a graph, and M passes messages along it</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the model M highlighted: today M is a graph neural network">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hb-b)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;font-weight:700;fill:#E0006C">M</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-p)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: a graph, \(\mA\) and node features \(\mX\), any size; <span style="color:#3B5BA9;font-weight:700">y</span>: a label per node, edge or graph</li>
+        <li class="fragment"><b class="pink">M</b>: <b>message passing</b>: each node updates from its neighbours, ignoring their order (today's change)</li>
+        <li class="fragment">\(\vtheta\): one weight matrix per layer, <b>shared across nodes</b></li>
+        <li class="fragment">\(\ell\): cross-entropy on the <b>labelled</b> nodes only</li>
+        <li class="fragment">Learning: the same loop; every node gets a prediction at every step</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Chapter 4 shared a kernel across pixels; Chapter 7 shared a cell across time; today we share a layer across nodes. Motif 4 of the book, again.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Today the input is a graph, so the model box changes again</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4><b>node</b> classification (a paper's topic), <b>link</b> prediction and knowledge-graph completion (a missing fact), <b>graph</b> classification (a molecule's property). Reduces to classifying a learned node vector, scoring a pair of node vectors, or classifying a pooled graph vector</div>
+      <div><h4>Model</h4>graphs → <b>permutation equivariance</b>: message passing, where each node aggregates its neighbours' messages with a function that ignores their order, with weights <b>shared across nodes</b>; GCN, GraphSAGE, GAT, GIN; a readout for graph-level tasks</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{CE}}\) on the labelled nodes (move 1); \(\regterm{+\,\lambda\,\mathrm{tr}(\mathbf F\T\mathbf L\mathbf F)}\), Laplacian smoothness (move 3, <span class="pill pink">prior</span> “neighbours are similar”); for knowledge graphs, a margin loss against corrupted triples (move 1)</div>
+      <div><h4>Evaluation</h4>node accuracy over <b>several random splits</b>; filtered MRR and Hits@\(k\) for links; transductive versus inductive; <b>test edges kept out</b> of message passing</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~20 min) -->
+<section class="slide divider" data-title="Graphs and what we ask of them">
+  <p class="tagline">Nodes, edges, three matrices, and three kinds of question.</p>
+  <aside class="notes">Part 1 · ~20 min. Book §9.1.</aside>
+</section>
+
+<section class="slide">
+  <h2>What is a graph?</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <div>
+        <p style="margin-top:0">A <b>graph</b> \(G=(V,E)\): a set of <b>nodes</b> (vertices) \(V\) and a set of <b>edges</b> \(E\) between them.</p>
+        <ul class="clean">
+          <li><b>Undirected</b> \(\{u,v\}\): friendship, a chemical bond. <b>Directed</b> \((u,v)\): a citation, a hyperlink; \((v,u)\) may or may not exist</li>
+          <li class="fragment" data-step="1"><b>Node</b> attributes: an atom's element, a paper's words, a user's age</li>
+          <li class="fragment" data-step="2"><b>Edge</b> attributes: a bond's type, a road's length, a citation's year</li>
+          <li class="fragment" data-step="3"><b>Global</b> attributes: a molecule's total charge, the number of nodes</li>
+          <li class="fragment" data-step="4">Nodes and edges of several <b>types</b>: a <b>heterogeneous</b> graph. A <b>knowledge graph</b> stores facts as triples (head, relation, tail)</li>
+        </ul>
+      </div>
+      <svg viewBox="0 0 440 320" width="440" class="chart" aria-label="Our four-node graph with node features on nodes 1 and 2, an edge feature 2019 on the edge between 3 and 4, and a global attribute of 4 papers">
+        <g stroke="#9AA0A6" stroke-width="3"><line x1="170" y1="70" x2="170" y2="220"/><line x1="170" y1="70" x2="290" y2="145"/><line x1="170" y1="220" x2="290" y2="145"/><line x1="290" y1="145" x2="400" y2="145"/></g>
+        <g fill="#AECBFA"><circle cx="170" cy="70" r="24"/><circle cx="170" cy="220" r="24"/><circle cx="290" cy="145" r="24"/><circle cx="400" cy="145" r="24"/></g>
+        <g text-anchor="middle" style="font-size:20px;font-weight:700;fill:#1A2B4C"><text x="170" y="77">1</text><text x="170" y="227">2</text><text x="290" y="152">3</text><text x="400" y="152">4</text></g>
+        <g class="fragment" data-step="1">
+          <rect x="62" y="56" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="94" y="56" width="30" height="30" rx="4" fill="#AECBFA"/>
+          <rect x="62" y="206" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="94" y="206" width="30" height="30" rx="4" fill="#AECBFA"/>
+          <g text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C"><text x="77" y="77">1</text><text x="109" y="77">0</text><text x="77" y="227">0</text><text x="109" y="227">1</text></g>
+          <text x="93" y="140" text-anchor="middle" style="font-size:15px;fill:#5F6368">node features</text>
+        </g>
+        <g class="fragment" data-step="2"><text x="345" y="133" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#E0006C">2019</text><text x="345" y="178" text-anchor="middle" style="font-size:14px;fill:#5F6368">edge feature</text></g>
+        <g class="fragment" data-step="3"><rect x="200" y="262" width="170" height="38" rx="8" fill="#EEF4FE" stroke="#AECBFA"/><text x="285" y="287" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#1A2B4C">global: 4 papers</text></g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The source notes describe a directed graph as one whose edges go both ways; it's the opposite: in a directed graph (u, v) can exist without (v, u). A model may have to read any of the three kinds of attribute, and predict any of them (Battaglia et al. 2018).</aside>
+</section>
+
+<section class="slide">
+  <h2>Our running example: a small citation graph <span class="sub">Every hand computation today uses this graph</span></h2>
+  <div class="content">
+    <div style="display:flex;align-items:center;gap:10px">
+    <svg viewBox="0 0 880 340" width="880" class="chart" aria-label="(a) A knowledge graph: survey cites method A and method B, method B cites method A, tutorial cites survey, method B is written by an author, survey is published at a venue. (b) Its four papers as an undirected graph, with adjacency matrix and degrees.">
+      <defs><marker id="kg-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#kg-a)" fill="none">
+        <line x1="240" y1="128" x2="140" y2="80"/><line x1="240" y1="152" x2="140" y2="200"/>
+        <path d="M80 190 C 40 160, 40 110, 80 88"/>
+        <line x1="380" y1="140" x2="312" y2="140"/>
+        <line x1="120" y1="232" x2="220" y2="270"/><line x1="300" y1="158" x2="380" y2="250"/>
+      </g>
+      <g style="font-size:15px;fill:#5F6368" text-anchor="middle"><text x="190" y="92">cites</text><text x="182" y="198">cites</text><text x="30" y="145">cites</text><text x="346" y="130">cites</text><text x="150" y="268">written by</text><text x="372" y="200">published at</text></g>
+      <g style="font-size:17px;font-weight:700;fill:#1A2B4C" text-anchor="middle">
+        <rect x="50" y="52" width="110" height="36" rx="8" fill="#AECBFA"/><text x="105" y="76">method A</text>
+        <rect x="50" y="196" width="110" height="36" rx="8" fill="#AECBFA"/><text x="105" y="220">method B</text>
+        <rect x="235" y="122" width="80" height="36" rx="8" fill="#AECBFA"/><text x="275" y="146">survey</text>
+        <rect x="380" y="122" width="90" height="36" rx="8" fill="#AECBFA"/><text x="425" y="146">tutorial</text>
+        <rect x="200" y="258" width="90" height="36" rx="8" fill="#FFE8A3"/><text x="245" y="282">author</text>
+        <rect x="350" y="250" width="86" height="36" rx="8" fill="#C6F6D5"/><text x="393" y="274">venue</text>
+      </g>
+      <text x="260" y="330" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C">(a) a knowledge graph: typed, directed relations</text>
+      <g class="fragment" data-step="1">
+        <g stroke="#9AA0A6" stroke-width="3"><line x1="610" y1="70" x2="610" y2="230"/><line x1="610" y1="70" x2="720" y2="150"/><line x1="610" y1="230" x2="720" y2="150"/><line x1="720" y1="150" x2="830" y2="150"/></g>
+        <g fill="#AECBFA"><circle cx="610" cy="70" r="25"/><circle cx="610" cy="230" r="25"/><circle cx="720" cy="150" r="25"/><circle cx="830" cy="150" r="25"/></g>
+        <g text-anchor="middle" style="font-size:21px;font-weight:700;fill:#1A2B4C"><text x="610" y="77">1</text><text x="610" y="237">2</text><text x="720" y="157">3</text><text x="830" y="157">4</text></g>
+        <g text-anchor="middle" style="font-size:14px;fill:#5F6368"><text x="610" y="38">method A</text><text x="610" y="275">method B</text><text x="720" y="198">survey</text><text x="830" y="112">tutorial</text></g>
+        <text x="720" y="330" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C">(b) its four papers, undirected as in Cora</text>
+      </g>
+    </svg>
+    <div class="fragment" data-step="1" style="font-size:20px">\[\mA=\begin{pmatrix}0&amp;1&amp;1&amp;0\\1&amp;0&amp;1&amp;0\\1&amp;1&amp;0&amp;1\\0&amp;0&amp;1&amp;0\end{pmatrix}\]<p style="margin:0;text-align:center">degrees \(\mathbf d=(2,2,3,1)\)</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Read the triples aloud: (survey, cites, method A), (method B, written by, author)… Chapter 12 uses the same kind of graph to let a course assistant look up how concepts connect. Panel (b) keeps only the four papers and drops the directions, as the Cora dataset does. Node 3, the survey, is the hub: degree 3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three matrices describe the graph</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Adjacency \(\mA\)</h3><p>\(A_{ij}=1\) if there is an edge from \(i\) to \(j\). Symmetric for an undirected graph.</p><p class="center" style="font-size:19px">\(\begin{pmatrix}0&amp;1&amp;1&amp;0\\1&amp;0&amp;1&amp;0\\1&amp;1&amp;0&amp;1\\0&amp;0&amp;1&amp;0\end{pmatrix}\)</p></div>
+      <div class="card"><h3>Degree \(\mathbf D\)</h3><p>\(d_i=\sum_jA_{ij}\), the number of neighbours. \(\mathbf D=\mathrm{diag}(d_1,\dots,d_n)\).</p><p class="center" style="font-size:19px">\(\mathrm{diag}(2,\,2,\,3,\,1)\)</p></div>
+      <div class="card hero"><h3>Laplacian \(\mathbf L=\mathbf D-\mA\) <span class="small muted">(9.1)</span></h3><p>Degrees on the diagonal, −1 for each edge.</p><p class="center" style="font-size:19px">\(\begin{pmatrix}2&amp;-1&amp;-1&amp;0\\-1&amp;2&amp;-1&amp;0\\-1&amp;-1&amp;3&amp;-1\\0&amp;0&amp;-1&amp;1\end{pmatrix}\)</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="block info fragment"><div class="block-title">Powers of \(\mA\) count walks</div><div class="block-body small">\((\mA^k)_{ij}\) = the number of walks of length \(k\) from \(i\) to \(j\). \((\mA^2)_{14}=1\): the walk \(1\to3\to4\). The diagonal of \(\mA^2\) is the degrees. <b>Multiplying by \(\mA\) once moves information one hop.</b></div></div>
+      <div class="block info fragment"><div class="block-title">The Laplacian measures smoothness (9.2)</div><div class="block-body small">\[\vf\T\mathbf L\vf=\sum_{\{i,j\}\in E}(f_i-f_j)^2\] 0 when \(\vf\) is constant on each connected part; large when neighbours disagree.</div></div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. The eigenvalues of L are 0, 1, 3, 4; the 0 belongs to the constant vector. The eigenvectors play the role of frequencies: the starting point of spectral graph convolution (Part 2, "where the GCN comes from"). Ask: what is (A²)₁₁? 2, the degree: out to a neighbour and back.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: why \(\vf\T\mathbf L\vf\) is a sum over edges <span class="sub">We know: \(\mathbf L=\mathbf D-\mA\), \(d_i=\sum_jA_{ij}\), and \(\mA\) is symmetric</span></h2>
+  <div class="content">
+    <div class="derive">
+      <div>\[\vf\T\mathbf L\vf=\vf\T\mathbf D\vf-\vf\T\mA\vf=\sum_i d_if_i^2-\sum_{i,j}A_{ij}f_if_j\]</div><div class="why">expand the quadratic form</div>
+      <div class="fragment" data-step="1">\[=\sum_{\{i,j\}\in E}\big(f_i^2+f_j^2\big)-\sum_{\{i,j\}\in E}2f_if_j\]</div><div class="why fragment" data-step="1">each edge adds \(f_i^2\) to \(d_if_i^2\) and \(f_j^2\) to \(d_jf_j^2\); it appears twice in \(\sum_{i,j}\)</div>
+      <div class="fragment" data-step="2">\[=\hero{\sum_{\{i,j\}\in E}(f_i-f_j)^2}\;\ge 0\]</div><div class="why fragment" data-step="2">complete the square: \(\mathbf L\) is positive semidefinite</div>
+    </div>
+    <div class="block example mt fragment" data-step="3"><div class="block-title">On our graph, \(\vf=(1,\,0.5,\,1.5,\,1)\)</div><div class="block-body">Edges \(\{1,2\},\{1,3\},\{2,3\},\{3,4\}\): \(\;0.25+0.25+1+0.25=\mathbf{1.75}\). Keep this \(\vf\): it returns as \(\mX\mW\) in the GCN example.</div></div>
+  </div>
+  <aside class="notes">~3 min. Give students 1 minute to try the first line before revealing. Exercise E2 continues: L·1 = 0, and a graph with two components has two orthogonal null vectors.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: walks and smoothness on our graph</h2>
+  <div class="content top">
+    <div class="demo" data-demo="graph-mats" data-k="2"></div>
+  </div>
+  <aside class="notes">~4 min. (1) k = 2, click cell (1,4): one walk, 1→3→4. Click (3,3): 3, the degree. (2) k = 3, cell (4,4): 0; a closed walk of length 3 needs a triangle, and node 4 is in none (Learning check 1a). Cell (1,1) at k = 3: 2, the two directions round the triangle. (3) "book f": 1.75. "constant": 0. "neighbours disagree": large. Ask: which f with values in [0, 1] makes fᵀLf as large as possible?</aside>
+</section>
+
+<section class="slide">
+  <h2>Text, images and molecules are graphs too</h2>
+  <div class="content">
+    <svg viewBox="0 0 1160 380" width="1160" class="chart" aria-label="A sentence as a directed path, an image as a grid of pixels joined to 8 neighbours, and methanol as atoms joined by bonds, each with its adjacency matrix" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif"><defs><marker id="dg-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs><circle cx="40" cy="80" r="24" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="40" y="85" text-anchor="middle" style="font-size:14px;font-weight:600;fill:#1A2B4C">the</text><line x1="65" y1="80" x2="84" y2="80" stroke="#5F6368" stroke-width="2" marker-end="url(#dg-a)"/><circle cx="110" cy="80" r="24" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="110" y="85" text-anchor="middle" style="font-size:14px;font-weight:600;fill:#1A2B4C">film</text><line x1="135" y1="80" x2="154" y2="80" stroke="#5F6368" stroke-width="2" marker-end="url(#dg-a)"/><circle cx="180" cy="80" r="24" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="180" y="85" text-anchor="middle" style="font-size:14px;font-weight:600;fill:#1A2B4C">was</text><line x1="205" y1="80" x2="224" y2="80" stroke="#5F6368" stroke-width="2" marker-end="url(#dg-a)"/><circle cx="250" cy="80" r="24" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="250" y="85" text-anchor="middle" style="font-size:14px;font-weight:600;fill:#1A2B4C">very</text><line x1="275" y1="80" x2="294" y2="80" stroke="#5F6368" stroke-width="2" marker-end="url(#dg-a)"/><circle cx="320" cy="80" r="24" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="320" y="85" text-anchor="middle" style="font-size:14px;font-weight:600;fill:#1A2B4C">good</text><rect x="110" y="150" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="136" y="150" width="24.5" height="24.5" rx="1.5" fill="#3B5BA9"/><rect x="162" y="150" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="188" y="150" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="214" y="150" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="110" y="176" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="136" y="176" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="162" y="176" width="24.5" height="24.5" rx="1.5" fill="#3B5BA9"/><rect x="188" y="176" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="214" y="176" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="110" y="202" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="136" y="202" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="162" y="202" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="188" y="202" width="24.5" height="24.5" rx="1.5" fill="#3B5BA9"/><rect x="214" y="202" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="110" y="228" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="136" y="228" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="162" y="228" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="188" y="228" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="214" y="228" width="24.5" height="24.5" rx="1.5" fill="#3B5BA9"/><rect x="110" y="254" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="136" y="254" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="162" y="254" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="188" y="254" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><rect x="214" y="254" width="24.5" height="24.5" rx="1.5" fill="#F1F3F4"/><text x="180" y="22" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#1A2B4C">(a) text: a directed path</text><text x="180" y="300" text-anchor="middle" style="font-size:15px;fill:#5F6368">one line of ones above the diagonal</text><text x="180" y="322" text-anchor="middle" style="font-size:15px;fill:#5F6368">an RNN reads it in order</text><line x1="470" y1="45" x2="522" y2="45" stroke="#9AA0A6" stroke-width="1.6"/><line x1="470" y1="45" x2="470" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="470" y1="45" x2="522" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="45" x2="574" y2="45" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="45" x2="522" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="45" x2="574" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="45" x2="470" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="574" y1="45" x2="574" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="574" y1="45" x2="522" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="470" y1="97" x2="522" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="470" y1="97" x2="470" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="470" y1="97" x2="522" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="97" x2="574" y2="97" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="97" x2="522" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="97" x2="574" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="97" x2="470" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="574" y1="97" x2="574" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="574" y1="97" x2="522" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="470" y1="149" x2="522" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><line x1="522" y1="149" x2="574" y2="149" stroke="#9AA0A6" stroke-width="1.6"/><rect x="455" y="30" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="507" y="30" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="559" y="30" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="455" y="82" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="507" y="82" width="30" height="30" rx="4" fill="#E0006C"/><rect x="559" y="82" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="455" y="134" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="507" y="134" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="559" y="134" width="30" height="30" rx="4" fill="#AECBFA"/><rect x="635" y="30" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="650" y="30" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="665" y="30" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="680" y="30" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="695" y="30" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="30" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="725" y="30" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="740" y="30" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="755" y="30" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="635" y="45" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="650" y="45" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="665" y="45" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="680" y="45" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="695" y="45" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="45" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="725" y="45" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="740" y="45" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="755" y="45" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="635" y="60" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="650" y="60" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="665" y="60" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="680" y="60" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="695" y="60" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="60" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="725" y="60" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="740" y="60" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="755" y="60" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="635" y="75" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="650" y="75" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="665" y="75" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="680" y="75" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="695" y="75" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="75" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="725" y="75" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="740" y="75" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="755" y="75" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="635" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="650" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="665" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="680" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="695" y="90" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="710" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="725" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="740" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="755" y="90" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="635" y="105" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="650" y="105" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="665" y="105" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="680" y="105" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="695" y="105" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="105" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="725" y="105" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="740" y="105" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="755" y="105" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="635" y="120" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="650" y="120" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="665" y="120" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="680" y="120" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="695" y="120" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="120" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="725" y="120" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="740" y="120" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="755" y="120" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="635" y="135" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="650" y="135" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="665" y="135" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="680" y="135" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="695" y="135" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="135" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="725" y="135" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="740" y="135" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="755" y="135" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="635" y="150" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="650" y="150" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="665" y="150" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="680" y="150" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="695" y="150" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="710" y="150" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="725" y="150" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="740" y="150" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="755" y="150" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><text x="600" y="22" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#1A2B4C">(b) an image: a grid</text><text x="600" y="300" text-anchor="middle" style="font-size:15px;fill:#5F6368">banded; every interior pixel has the</text><text x="600" y="322" text-anchor="middle" style="font-size:15px;fill:#5F6368">same 8 neighbours: “above”, “left”, …</text><line x1="950" y1="110" x2="1040" y2="110" stroke="#9AA0A6" stroke-width="2.5"/><line x1="950" y1="110" x2="950" y2="45" stroke="#9AA0A6" stroke-width="2.5"/><line x1="950" y1="110" x2="890" y2="140" stroke="#9AA0A6" stroke-width="2.5"/><line x1="950" y1="110" x2="950" y2="175" stroke="#9AA0A6" stroke-width="2.5"/><line x1="1040" y1="110" x2="1095" y2="150" stroke="#9AA0A6" stroke-width="2.5"/><circle cx="950" cy="110" r="17" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="950" y="115.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">C</text><circle cx="1040" cy="110" r="17" fill="#F5B5CF" stroke="none" stroke-width="2"/><text x="1040" y="115.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">O</text><circle cx="950" cy="45" r="13" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="950" y="49.5" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#1A2B4C">H</text><circle cx="890" cy="140" r="13" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="890" y="144.6" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#1A2B4C">H</text><circle cx="950" cy="175" r="13" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="950" y="179.6" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#1A2B4C">H</text><circle cx="1095" cy="150" r="13" fill="#AECBFA" stroke="none" stroke-width="2"/><text x="1095" y="154.6" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#1A2B4C">H</text><rect x="955" y="200" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="970" y="200" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="985" y="200" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="1000" y="200" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="1015" y="200" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="1030" y="200" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="955" y="215" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="970" y="215" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="985" y="215" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1000" y="215" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1015" y="215" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1030" y="215" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="955" y="230" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="970" y="230" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="985" y="230" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1000" y="230" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1015" y="230" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1030" y="230" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="955" y="245" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="970" y="245" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="985" y="245" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1000" y="245" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1015" y="245" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1030" y="245" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="955" y="260" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="970" y="260" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="985" y="260" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1000" y="260" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1015" y="260" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1030" y="260" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="955" y="275" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="970" y="275" width="13.5" height="13.5" rx="1.5" fill="#3B5BA9"/><rect x="985" y="275" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1000" y="275" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1015" y="275" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><rect x="1030" y="275" width="13.5" height="13.5" rx="1.5" fill="#F1F3F4"/><text x="1005" y="22" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#1A2B4C">(c) a molecule: methanol</text><text x="1005" y="320" text-anchor="middle" style="font-size:15px;fill:#5F6368">no pattern: no first atom, no “above”</text></svg>
+    <p class="lead center" style="margin:4px 0 0">The path and the grid have regular patterns that an <b>RNN</b> and a <b>CNN</b> rely on. A molecule has no first atom and no “above”: <b>a GNN must work without an order and without directions.</b></p>
+  </div>
+  <aside class="notes">~2 min. A CNN has one weight for "the neighbour above" and another for "the neighbour to the left": that needs a grid. At the end of the chapter (Part 4) we turn this around: the CNN and the Transformer are graph networks on these special graphs.</aside>
+</section>
+
+<section class="slide">
+  <h2>What do we ask of a graph? <span class="sub">Three kinds of question, by the unit of prediction</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card blue"><h3>Node level</h3><p>A label per node. Which topic is this paper about? Is this account a bot?</p><p class="small muted">→ classify a node's vector</p></div>
+      <div class="card green fragment"><h3>Edge level</h3><p>Does an edge exist, and of which type? Will these two users become friends (<b>link prediction</b>)? Is (halicin, treats, <i>E. coli</i> infection) true (<b>knowledge-graph completion</b>)?</p><p class="small muted">→ score a pair of node vectors</p></div>
+      <div class="card yellow fragment"><h3>Graph level</h3><p>A label per graph. Is this molecule toxic? Every graph is one example.</p><p class="small muted">→ classify a vector that summarises the whole graph</p></div>
+    </div>
+    <p class="lead center mt fragment">Each reduces to a problem we know. <b>The GNN's job is to produce those vectors.</b></p>
+  </div>
+  <aside class="notes">~2 min. Subgraph-level tasks, such as finding communities, sit in between.</aside>
+</section>
+
+<section class="slide">
+  <h2>Our dataset: Cora <span class="sub">Sen et al. (2008); the standard split of Yang et al. (2016) and Kipf &amp; Welling (2017)</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <ul class="clean">
+        <li><b>2,708</b> machine-learning papers, each a node</li>
+        <li class="fragment">Features: which of <b>1,433</b> dictionary words the paper contains (0/1)</li>
+        <li class="fragment">Edges: citations, undirected; 5,429 listed links, <b>5,278</b> distinct edges</li>
+        <li class="fragment">Labels: one of <b>7 topics</b>, such as neural networks or reinforcement learning</li>
+        <li class="fragment">Split: <b>140</b> labelled papers for training (20 per topic), 500 validation, 1,000 test</li>
+      </ul>
+      <div>
+        <div class="block info fragment"><div class="block-title">Semi-supervised node classification</div><div class="block-body">The model sees the <b>whole graph</b> and <b>every</b> node's features, but only <b>5%</b> of the labels.</div></div>
+        <div class="block example mt fragment"><div class="block-title">Why the graph helps: homophily</div><div class="block-body"><b>81%</b> of Cora's edges join two papers on the same topic. Papers tend to cite papers like themselves.</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The always-predict-the-most-common-topic baseline is 31.9%; keep it in mind for the depth experiment in Part 4.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: transductive versus inductive</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">“We held out 1,000 test nodes, so the model never saw them.”</div>
+        <div class="cline fragment">Say which setting you're in. <b>Transductive</b> (Cora): the test nodes and their edges are in the graph during training; only their labels are hidden. <b>Inductive</b>: the model must handle nodes, or whole graphs, it never saw: new users, new molecules.</div>
+        <div class="cline fragment">Transductive results don't tell you how a model does on new nodes, and some methods (shallow embeddings, book §9.5) can't handle new nodes at all.</div>
+      </div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">How to detect it</div><div class="block-body">Check whether test nodes or test edges take part in message passing during training. For <b>link prediction</b>, the test edges must be removed from the graph the model passes messages on: otherwise the answer is in the input.</div></div>
+  </div>
+  <aside class="notes">~2 min. The case study at the end builds its user–product graph from training reviews only, for exactly this reason.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">A bank wants to know whether a <b>new</b> transfer between two existing accounts is likely to be fraud. Which kind of task is it, and which setting?</div>
+      <ol class="options" style="max-width:860px">
+        <li><b>A</b>Node level, transductive</li>
+        <li class="correct fragment"><b>B</b>Edge level, inductive for the new edge: score the pair of account vectors</li>
+        <li><b>C</b>Graph level: the whole transaction graph is one example</li>
+        <li><b>D</b>It can't be a graph task, because the edge doesn't exist yet</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. The prediction is about a pair of nodes: an edge-level task. The edge isn't in the graph yet, so the model must not have seen it during message passing: the link-prediction pitfall.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~35 min) -->
+<section class="slide divider" data-title="The symmetry problem and message passing">
+  <p class="tagline">One requirement, that the answer can't depend on how we number the nodes, gives us the GCN.</p>
+  <aside class="notes">Part 2 · ~35 min. Book §9.2. Two core derivations: the matrix form ÂHW, and the GCN normalisation.</aside>
+</section>
+
+<section class="slide">
+  <h2>The naive idea: an MLP on the adjacency matrix</h2>
+  <div class="content">
+    <svg viewBox="0 0 1160 330" width="1160" class="chart" aria-label="The same graph numbered two ways gives two different adjacency matrices; flattened, they are two different inputs to one MLP" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif"><defs><marker id="pm-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs><line x1="40" y1="40" x2="40" y2="130" stroke="#9AA0A6" stroke-width="2"/><line x1="40" y1="40" x2="110" y2="85" stroke="#9AA0A6" stroke-width="2"/><line x1="40" y1="130" x2="110" y2="85" stroke="#9AA0A6" stroke-width="2"/><line x1="110" y1="85" x2="180" y2="85" stroke="#9AA0A6" stroke-width="2"/><circle cx="40" cy="40" r="18" fill="#AECBFA" stroke="none" stroke-width="3"/><text x="40" y="45.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">1</text><circle cx="40" cy="130" r="18" fill="#AECBFA" stroke="none" stroke-width="3"/><text x="40" y="135.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">2</text><circle cx="110" cy="85" r="18" fill="#AECBFA" stroke="#E0006C" stroke-width="3"/><text x="110" y="90.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">3</text><circle cx="180" cy="85" r="18" fill="#AECBFA" stroke="none" stroke-width="3"/><text x="180" y="90.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">4</text><text x="110" y="168" text-anchor="middle" style="font-size:14px;fill:#5F6368">numbering 1: survey is node 3</text><rect x="250" y="30" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="277" y="30" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="304" y="30" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="331" y="30" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="250" y="57" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="277" y="57" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="304" y="57" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="331" y="57" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="250" y="84" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="277" y="84" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="304" y="84" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="331" y="84" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="250" y="111" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="277" y="111" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="304" y="111" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="331" y="111" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><text x="303" y="160" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">A</text><line x1="372" y1="83" x2="420" y2="83" stroke="#5F6368" stroke-width="2" marker-end="url(#pm-a)"/><text x="396" y="72" text-anchor="middle" style="font-size:13px;fill:#5F6368">flatten</text><rect x="428" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="442" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="459" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="473" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="490" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="504" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="521" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="535" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="552" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="566" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="583" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="597" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="614" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="628" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="645" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="659" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="676" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="690" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="707" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="721" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="738" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="752" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="769" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="783" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="800" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="814" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="831" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="845" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="862" y="68" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="876" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="893" y="68" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="907" y="89" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><line x1="928" y1="83" x2="975" y2="83" stroke="#5F6368" stroke-width="2" marker-end="url(#pm-a)"/><text x="1142" y="90" text-anchor="end" style="font-size:20px;font-weight:700;fill:#1A2B4C">ŷ</text><line x1="40" y1="200" x2="40" y2="290" stroke="#9AA0A6" stroke-width="2"/><line x1="40" y1="200" x2="110" y2="245" stroke="#9AA0A6" stroke-width="2"/><line x1="40" y1="290" x2="110" y2="245" stroke="#9AA0A6" stroke-width="2"/><line x1="110" y1="245" x2="180" y2="245" stroke="#9AA0A6" stroke-width="2"/><circle cx="40" cy="200" r="18" fill="#AECBFA" stroke="none" stroke-width="3"/><text x="40" y="205.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">2</text><circle cx="40" cy="290" r="18" fill="#AECBFA" stroke="none" stroke-width="3"/><text x="40" y="295.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">3</text><circle cx="110" cy="245" r="18" fill="#AECBFA" stroke="#E0006C" stroke-width="3"/><text x="110" y="250.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">1</text><circle cx="180" cy="245" r="18" fill="#AECBFA" stroke="none" stroke-width="3"/><text x="180" y="250.6" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">4</text><text x="110" y="328" text-anchor="middle" style="font-size:14px;fill:#5F6368">numbering 2: survey is node 1</text><rect x="250" y="190" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="277" y="190" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="304" y="190" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="331" y="190" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="250" y="217" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="277" y="217" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="304" y="217" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="331" y="217" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="250" y="244" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="277" y="244" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="304" y="244" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="331" y="244" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="250" y="271" width="25.5" height="25.5" rx="1.5" fill="#3B5BA9"/><rect x="277" y="271" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="304" y="271" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><rect x="331" y="271" width="25.5" height="25.5" rx="1.5" fill="#F1F3F4"/><text x="303" y="320" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">A′ = PAPᵀ</text><line x1="372" y1="243" x2="420" y2="243" stroke="#5F6368" stroke-width="2" marker-end="url(#pm-a)"/><text x="396" y="232" text-anchor="middle" style="font-size:13px;fill:#5F6368">flatten</text><rect x="428" y="228" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="442" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="459" y="228" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="473" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="490" y="228" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="504" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="521" y="228" width="28" height="30" rx="3" fill="#E0006C"/><text x="535" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="552" y="228" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="566" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="583" y="228" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="597" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="614" y="228" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="628" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="645" y="228" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="659" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="676" y="228" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="690" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="707" y="228" width="28" height="30" rx="3" fill="#3B5BA9"/><text x="721" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="738" y="228" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="752" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="769" y="228" width="28" height="30" rx="3" fill="#F8C9DC"/><text x="783" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="800" y="228" width="28" height="30" rx="3" fill="#E0006C"/><text x="814" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">1</text><rect x="831" y="228" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="845" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="862" y="228" width="28" height="30" rx="3" fill="#F8C9DC"/><text x="876" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><rect x="893" y="228" width="28" height="30" rx="3" fill="#F1F3F4"/><text x="907" y="249" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">0</text><line x1="928" y1="243" x2="975" y2="243" stroke="#5F6368" stroke-width="2" marker-end="url(#pm-a)"/><text x="1142" y="250" text-anchor="end" style="font-size:20px;font-weight:700;fill:#E0006C">ŷ′ ≠ ŷ</text><rect x="980" y="40" width="70" height="210" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="1015" y="150" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#E0006C">MLP</text><text x="676" y="316" text-anchor="middle" style="font-size:14px;fill:#5F6368">16 inputs; pink cells differ between the two numberings: same weights, same graph, two answers</text></svg>
+    <div class="cols stretch mt">
+      <div class="card fragment"><h3>Failure 1: fixed size</h3><p>The input size is fixed by \(n\). A graph with one more node needs a new network.</p></div>
+      <div class="card red fragment"><h3>Failure 2: the numbering is arbitrary</h3><p>\(\mA'=\mathbf P\mA\mathbf P\T\) for a permutation matrix \(\mathbf P\). The MLP sees two inputs and gives two answers about <b>one</b> graph. Of the \(n!\) numberings, which should it learn from?</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The survey (framed) is node 3 on top and node 1 below. For a molecule with 20 atoms there are 20! ≈ 2.4 × 10¹⁸ numberings. Data augmentation over numberings is hopeless; we need the symmetry built into the architecture, as Chapter 4 built in shifts.</aside>
+</section>
+
+<section class="slide">
+  <h2>What we want: invariance and equivariance</h2>
+  <div class="content">
+    <p style="margin-top:0">\(\mX\in\R^{n\times m}\): node features, one row per node. For every permutation matrix \(\mathbf P\), a function \(f\) of a graph is</p>
+    <div class="cols">
+      <div class="eq"><div class="eq-label">permutation invariant (9.3)</div>\[f(\mathbf P\mA\mathbf P\T,\mathbf P\mX)=f(\mA,\mX)\]</div>
+      <div class="eq"><div class="eq-label">permutation equivariant (9.3)</div>\[f(\mathbf P\mA\mathbf P\T,\mathbf P\mX)=\mathbf P\,f(\mA,\mX)\]</div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card fragment"><h3>Graph-level output</h3><p>“Toxic?” must <b>not change</b> when we renumber the nodes.</p></div>
+      <div class="card fragment"><h3>Node-level output</h3><p>One vector per node must change in exactly one way: <b>its rows move with their nodes</b>. Node \(v\)'s output is still node \(v\)'s output, in its new row.</p></div>
+    </div>
+    <p class="small muted mt fragment">Left side: permute the input first, then apply \(f\). Right side: apply \(f\) first, then permute the output. (The source notes call this “equivalence” and swap the two sides.) We met equivariance for shifts of an image in Chapter 4, and for permutations of tokens in Chapter 8.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Equivariance with numbers <span class="sub">One GCN layer \(\hat{\mA}\mX\mW\) on our graph, under the two numberings (computed later today)</span></h2>
+  <div class="content">
+    <div style="display:flex;gap:30px;align-items:flex-start;justify-content:center">
+        <table class="dt" style="font-size:17px">
+          <caption>numbering 1</caption>
+          <tr><th>#</th><th>paper</th><th>\(\mX\)</th><th>\(\hat{\mA}\mX\mW\)</th></tr>
+          <tr><td>1</td><td>method A</td><td>(1, 0)</td><td>0.933</td></tr>
+          <tr><td>2</td><td>method B</td><td>(0, 1)</td><td>0.933</td></tr>
+          <tr class="hit"><td><b>3</b></td><td><b>survey</b></td><td>(1, 1)</td><td><b>1.162</b></td></tr>
+          <tr><td>4</td><td>tutorial</td><td>(0, 2)</td><td>1.030</td></tr>
+        </table>
+        <table class="dt fragment" style="font-size:17px">
+          <caption>numbering 2</caption>
+          <tr><th>#</th><th>paper</th><th>\(\mX\)</th><th>\(\hat{\mA}\mX\mW\)</th></tr>
+          <tr class="hit"><td><b>1</b></td><td><b>survey</b></td><td>(1, 1)</td><td><b>1.162</b></td></tr>
+          <tr><td>2</td><td>method A</td><td>(1, 0)</td><td>0.933</td></tr>
+          <tr><td>3</td><td>method B</td><td>(0, 1)</td><td>0.933</td></tr>
+          <tr><td>4</td><td>tutorial</td><td>(0, 2)</td><td>1.030</td></tr>
+        </table>
+    </div>
+    <div class="flow fragment mt" style="justify-content:center;gap:8px;font-size:17px">
+      <div class="node blue">graph \((\mA,\mX)\)</div><div class="arrow short"></div>
+      <div class="node green">GNN layer<br><span class="small">equivariant</span></div><div class="arrow short"></div>
+      <div class="node green">GNN layer<br><span class="small">equivariant</span></div><div class="arrow short"></div>
+      <div class="node yellow">readout: sum, mean, max<br><span class="small">invariant</span></div><div class="arrow short"></div>
+      <div class="node hero">one vector \(\vh_G\)</div>
+      <span class="small muted" style="margin-left:10px">a graph-level model</span>
+    </div>
+    <p class="lead center mt fragment" style="margin-bottom:0">Renumber: the survey moves from row 3 to row 1 <b>in the input and the output alike</b>, and keeps its value 1.162.</p>
+  </div>
+  <aside class="notes">~2 min. Equivariant layers keep one vector per node; a final invariant step, the readout of Part 3, turns them into one answer for the graph.</aside>
+</section>
+
+<section class="slide">
+  <h2>Message passing <span class="sub">Every node does the same thing, using only its own vector and the <b>set</b> of its neighbours' vectors (Gilmer et al., 2017)</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">One layer (9.4); start from \(\vh_v^{(0)}=\vx_v\)</div>\[\vh_v^{(l+1)}=\mathrm{UPDATE}^{(l)}\Big(\vh_v^{(l)},\ \mathop{\mathrm{AGG}}_{u\in\mathcal N(v)}\ \mathrm{MSG}^{(l)}\big(\vh_u^{(l)},\vh_v^{(l)}\big)\Big)\]</div>
+    <svg viewBox="0 0 1160 250" width="1160" class="chart" aria-label="Four panels: neighbours send messages to node 3; the messages are combined by a sum or mean; the result is node 3's new vector; after two layers node 4 has heard from nodes 1 and 2 through node 3">
+      <defs><marker id="mp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs>
+      <!-- panel 1 -->
+      <g transform="translate(20,20)">
+        <g stroke="#E3E6EA" stroke-width="3"><line x1="40" y1="30" x2="40" y2="170"/></g>
+        <g stroke="#E0006C" stroke-width="3" marker-end="url(#mp-a)"><line x1="58" y1="40" x2="135" y2="88"/><line x1="58" y1="160" x2="135" y2="112"/><line x1="240" y1="100" x2="180" y2="100"/></g>
+        <path d="M145 76 C 135 40, 175 40, 165 76" fill="none" stroke="#E0006C" stroke-width="3" marker-end="url(#mp-a)"/>
+        <g fill="#AECBFA"><circle cx="40" cy="30" r="20"/><circle cx="40" cy="170" r="20"/><circle cx="155" cy="100" r="22" fill="#fff" stroke="#E0006C" stroke-width="3"/><circle cx="260" cy="100" r="20"/></g>
+        <g text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C"><text x="40" y="36">1</text><text x="40" y="176">2</text><text x="155" y="106">3</text><text x="260" y="106">4</text></g>
+        <text x="140" y="222" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">① neighbours (and 3 itself) send messages</text>
+      </g>
+      <g transform="translate(320,20)"><g class="fragment" data-step="1">
+        <rect x="60" y="60" width="120" height="80" rx="12" fill="#FFFBEB" stroke="#E9C46A" stroke-width="2"/>
+        <text x="120" y="100" text-anchor="middle" style="font-size:22px;font-weight:700;fill:#1A2B4C">AGG</text><text x="120" y="124" text-anchor="middle" style="font-size:14px;fill:#5F6368">sum · mean · max</text>
+        <g stroke="#E0006C" stroke-width="3" marker-end="url(#mp-a)"><line x1="0" y1="55" x2="56" y2="80"/><line x1="0" y1="85" x2="56" y2="92"/><line x1="0" y1="115" x2="56" y2="106"/><line x1="0" y1="145" x2="56" y2="120"/></g>
+        <text x="120" y="222" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">② combine them, ignoring order</text>
+      </g></g>
+      <g transform="translate(560,20)"><g class="fragment" data-step="2">
+        <line x1="10" y1="100" x2="70" y2="100" stroke="#E0006C" stroke-width="3" marker-end="url(#mp-a)"/>
+        <rect x="75" y="68" width="110" height="64" rx="12" fill="#F0FDF4" stroke="#34A853" stroke-width="2"/><text x="130" y="106" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#1A2B4C">UPDATE</text>
+        <line x1="185" y1="100" x2="225" y2="100" stroke="#E0006C" stroke-width="3" marker-end="url(#mp-a)"/>
+        <circle cx="250" cy="100" r="22" fill="#E0006C"/><text x="250" y="106" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#fff">3</text>
+        <text x="140" y="222" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">③ node 3's new vector</text>
+      </g></g>
+      <g transform="translate(860,20)"><g class="fragment" data-step="3">
+        <circle cx="160" cy="100" r="70" fill="#FCE4EC" opacity=".6"/><ellipse cx="110" cy="100" rx="125" ry="95" fill="none" stroke="#E0006C" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <g stroke="#9AA0A6" stroke-width="3"><line x1="30" y1="40" x2="30" y2="160"/><line x1="30" y1="40" x2="130" y2="100"/><line x1="30" y1="160" x2="130" y2="100"/><line x1="130" y1="100" x2="210" y2="100"/></g>
+        <g fill="#AECBFA"><circle cx="30" cy="40" r="18"/><circle cx="30" cy="160" r="18"/><circle cx="130" cy="100" r="18"/><circle cx="210" cy="100" r="20" fill="#fff" stroke="#E0006C" stroke-width="3"/></g>
+        <g text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C"><text x="30" y="46">1</text><text x="30" y="166">2</text><text x="130" y="106">3</text><text x="210" y="106">4</text></g>
+        <text x="140" y="222" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#1A2B4C">④ after 2 layers, 4 hears 1 and 2 via 3</text>
+      </g></g>
+    </svg>
+  </div>
+  <aside class="notes">~3 min. MSG computes what u tells v, AGG combines the messages, UPDATE gives the new vector. Panel 4: the shaded disc is node 4's 1-hop neighbourhood (layer 1), the dashed ellipse its 2-hop neighbourhood (layer 2).</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: two rules make it equivariant</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><h3>1. AGG must ignore order</h3><p>A <b>sum</b>, a <b>mean</b> or a <b>max</b> over the neighbours. Never “the first neighbour, the second neighbour”: the order of the neighbours is part of the arbitrary numbering.</p></div>
+      <div class="card hero fragment"><h3>2. Every node uses the same MSG and UPDATE</h3><p>The same weights for every node, so renumbering the nodes only renumbers the outputs. It's the <b>weight sharing</b> of Chapter 4 again, across nodes instead of across pixels: motif 4.</p></div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">Shared across nodes, not across layers</div><div class="block-body">Different <b>layers</b> can and usually do have different weights, like the layers of a CNN. (The source notes say the weights are shared across layers; that's a different, recurrent model: the original GNN of Scarselli et al. (2009) iterated one update to a fixed point.)</div></div>
+  </div>
+  <aside class="notes">~2 min. Ask: is "max" order-free? Yes. Is "concatenate the neighbours sorted by node number"? No: renumber and the concatenation changes. Learning check 1(b).</aside>
+</section>
+
+<section class="slide">
+  <h2>The computation tree <span class="sub">Two layers unrolled for node 3; read from the bottom</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1160 380" width="1160" class="chart" aria-label="Node 3 at the top aggregates layer-1 vectors of nodes 1, 2, 3, 4 through W1; each of those aggregates its own neighbourhood with self-loop through the shared W0; node 3's features appear four times among the leaves">
+      <g style="font-size:15px;fill:#5F6368;font-weight:600"><text x="10" y="48">layer 2</text><text x="10" y="178">layer 1</text><text x="10" y="318">layer 0 (input)</text></g>
+      <!-- edges leaves -> layer1 -->
+      <g stroke="#9AA0A6" stroke-width="2">
+        <line x1="180" y1="300" x2="250" y2="200"/><line x1="240" y1="300" x2="250" y2="200"/><line x1="300" y1="300" x2="250" y2="200"/>
+        <line x1="400" y1="300" x2="470" y2="200"/><line x1="460" y1="300" x2="470" y2="200"/><line x1="520" y1="300" x2="470" y2="200"/>
+        <line x1="620" y1="300" x2="720" y2="200"/><line x1="690" y1="300" x2="720" y2="200"/><line x1="760" y1="300" x2="720" y2="200"/><line x1="830" y1="300" x2="720" y2="200"/>
+        <line x1="930" y1="300" x2="965" y2="200"/><line x1="1000" y1="300" x2="965" y2="200"/>
+      </g>
+      <g stroke="#E0006C" stroke-width="2.5"><line x1="250" y1="160" x2="590" y2="60"/><line x1="470" y1="160" x2="590" y2="60"/><line x1="720" y1="160" x2="590" y2="60"/><line x1="965" y1="160" x2="590" y2="60"/></g>
+      <!-- W boxes -->
+      <g style="font-size:14px;font-weight:700" text-anchor="middle">
+        <rect x="222" y="206" width="56" height="26" rx="6" fill="#FFE8A3"/><text x="250" y="224">W⁽⁰⁾</text>
+        <rect x="442" y="206" width="56" height="26" rx="6" fill="#FFE8A3"/><text x="470" y="224">W⁽⁰⁾</text>
+        <rect x="692" y="206" width="56" height="26" rx="6" fill="#FFE8A3"/><text x="720" y="224">W⁽⁰⁾</text>
+        <rect x="937" y="206" width="56" height="26" rx="6" fill="#FFE8A3"/><text x="965" y="224">W⁽⁰⁾</text>
+        <rect x="560" y="76" width="60" height="26" rx="6" fill="#F5B5CF"/><text x="590" y="94">W⁽¹⁾</text>
+      </g>
+      <!-- nodes -->
+      <g text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C">
+        <circle cx="590" cy="40" r="24" fill="#E0006C"/><text x="590" y="47" style="fill:#fff">3</text>
+        <circle cx="250" cy="175" r="21" fill="#AECBFA"/><text x="250" y="181">1</text>
+        <circle cx="470" cy="175" r="21" fill="#AECBFA"/><text x="470" y="181">2</text>
+        <circle cx="720" cy="175" r="21" fill="#AECBFA"/><text x="720" y="181">3</text>
+        <circle cx="965" cy="175" r="21" fill="#AECBFA"/><text x="965" y="181">4</text>
+        <g fill="#EEF4FE" stroke="#AECBFA" stroke-width="2"><circle cx="180" cy="315" r="18"/><circle cx="240" cy="315" r="18"/><circle cx="400" cy="315" r="18"/><circle cx="460" cy="315" r="18"/><circle cx="620" cy="315" r="18"/><circle cx="690" cy="315" r="18"/><circle cx="830" cy="315" r="18"/><circle cx="1000" cy="315" r="18"/></g>
+        <g fill="#FCE4EC" stroke="#E0006C" stroke-width="2.5"><circle cx="300" cy="315" r="18"/><circle cx="520" cy="315" r="18"/><circle cx="760" cy="315" r="18"/><circle cx="930" cy="315" r="18"/></g>
+        <text x="180" y="321">1</text><text x="240" y="321">2</text><text x="300" y="321">3</text><text x="400" y="321">1</text><text x="460" y="321">2</text><text x="520" y="321">3</text>
+        <text x="620" y="321">1</text><text x="690" y="321">2</text><text x="760" y="321">3</text><text x="830" y="321">4</text><text x="930" y="321">3</text><text x="1000" y="321">4</text>
+      </g>
+      <text x="590" y="370" text-anchor="middle" style="font-size:16px;fill:#5F6368">The four W⁽⁰⁾ boxes are <tspan style="font-weight:700;fill:#1A2B4C">one</tspan> weight matrix. Node 3's own features (pink) enter its tree four times.</text>
+    </svg>
+    <p class="small" style="margin:4px 0 0">After \(L\) layers a node depends on everything within \(L\) hops: the graph version of a <b>receptive field</b> (Ch 4). Every node has a tree of its own shape (node 4's is narrower than node 3's), but all trees are built from the same two boxes.</p>
+  </div>
+  <aside class="notes">~2 min. This is also why GNNs are cheap: the trees share computation, and in matrix form (next slide) we compute every node's tree at once.</aside>
+</section>
+
+<section class="slide">
+  <h2>From one node to a matrix product <span class="sub">We know: row \(v\) of a product \(\mathbf M\mH\) is \(\sum_uM_{vu}\vh_u\T\); stack the vectors as the rows of \(\mH\in\R^{n\times d}\)</span></h2>
+  <div class="content">
+    <p class="small" style="margin:0 0 6px">The simplest message passing: MSG = a linear map \(\mW\), AGG = a weighted sum over the neighbours and the node itself, UPDATE = a nonlinearity \(\sigma\).</p>
+    <div class="derive tight">
+      <div>\[\vh_v'=\sigma\Big(\textstyle\sum_{u\in\mathcal N(v)\cup\{v\}}\hat A_{vu}\,\mW\T\vh_u\Big)\]</div><div class="why">weighted sum of the messages \(\mW\T\vh_u\)</div>
+      <div class="fragment" data-step="1">\[=\sigma\Big(\mW\T\textstyle\sum_{u=1}^{n}\hero{\hat A_{vu}}\vh_u\Big)\]</div><div class="why fragment" data-step="1">\(\hat A_{vu}=0\) unless \(u\) is \(v\) or a neighbour: sum over all nodes</div>
+      <div class="fragment" data-step="2">\[(\vh_v')\T=\sigma\Big(\hero{\big(\hat{\mA}\mH\big)_{v,:}}\,\mW\Big)\]</div><div class="why fragment" data-step="2">row \(v\) of a matrix product; transpose</div>
+      <div class="fragment" data-step="3">\[\mH'=\sigma\big(\hat{\mA}\,\mH\,\mW\big)\]</div><div class="why fragment" data-step="3">stack the rows: all nodes at once</div>
+    </div>
+    <p class="fragment" data-step="4" style="margin:8px 0 0">One layer is two matrix products: \(\mH\mW\) transforms every node with the <b>same</b> weights; \(\hat{\mA}\) sums each node's neighbourhood. Shapes: \(\shaped{\hat{\mA}}{n\times n}\,\shaped{\mH}{n\times d}\,\shaped{\mW}{d\times d'}\). \(\hat{\mA}\) is <b>sparse</b> (Cora: 13,264 nonzeros out of 7.3 million), so the cost grows with the number of edges, not \(n^2\).</p>
+  </div>
+  <aside class="notes">~4 min. First core derivation. Ask for each line before revealing it. Â is A with self-loops and some normalisation: which one is the second derivation.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: \(\sigma(\hat{\mA}\mH\mW)\) is equivariant <span class="sub">If \(\hat{\mA}\) is built from \(\mA\) by a rule that doesn't depend on the numbering</span></h2>
+  <div class="content">
+    <div class="derive">
+      <div>\[\hat{\mA}\to\mathbf P\hat{\mA}\mathbf P\T,\qquad \mH\to\mathbf P\mH\]</div><div class="why">renumber the nodes</div>
+      <div class="fragment" data-step="1">\[\sigma\big(\mathbf P\hat{\mA}\mathbf P\T\mathbf P\mH\mW\big)=\sigma\big(\mathbf P\hat{\mA}\mH\mW\big)\]</div><div class="why fragment" data-step="1">\(\mathbf P\T\mathbf P=\mI\): a permutation matrix is orthogonal</div>
+      <div class="fragment" data-step="2">\[=\hero{\mathbf P\,\sigma\big(\hat{\mA}\mH\mW\big)}\]</div><div class="why fragment" data-step="2">\(\sigma\) acts entry by entry, so it commutes with moving rows</div>
+    </div>
+    <div class="block info mt fragment" data-step="3"><div class="block-title">And stacking layers?</div><div class="block-body">A composition of equivariant layers is equivariant. Add a sum readout: \(\symbf1\T\mathbf P\mH=\symbf1\T\mH\), since \(\mathbf P\) only reorders the rows being summed: <b>invariant</b> (Exercise E3).</div></div>
+  </div>
+  <aside class="notes">~3 min. Give 2 minutes in pairs before revealing. Note where the weight sharing appears: W is the same for every row, so it doesn't care which row a node sits in.</aside>
+</section>
+
+<section class="slide">
+  <h2>Which \(\hat{\mA}\)? Three problems decide it</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>1. The node itself</h3><p>With \(\hat{\mA}=\mA\), a node's new vector ignores its own old vector. Add <b>self-loops</b>: \(\tilde{\mA}=\mA+\mI\), degrees \(\tilde d_i=d_i+1\).</p></div>
+      <div class="card fragment"><h3>2. Scale</h3><p>With plain sums, a node with 168 neighbours (Cora has one) gets a vector ~168× larger than a node with one, and layers multiply the problem. Our graph: the largest eigenvalue of \(\tilde{\mA}\) is 3.17, and \(\norm{\tilde{\mA}^{10}\symbf1}=1.99\times10^5\).</p></div>
+      <div class="card fragment"><h3>3. Symmetry</h3><p>Dividing by the degree, \(\tilde{\mathbf D}^{-1}\tilde{\mA}\), averages and fixes the scale, but it is <b>not symmetric</b>, and a neighbour with many neighbours of its own counts as much as one with a single neighbour.</p></div>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">Kipf &amp; Welling (2017): the symmetric normalisation (9.5) and the GCN layer (9.6)</div>\[\hat{\mA}=\tilde{\mathbf D}^{-1/2}\,\tilde{\mA}\,\tilde{\mathbf D}^{-1/2},\quad \hat A_{ij}=\frac{\tilde A_{ij}}{\sqrt{\tilde d_i\,\tilde d_j}},\qquad\quad \mH^{(l+1)}=\sigma\big(\hat{\mA}\,\mH^{(l)}\mW^{(l)}\big)\]</div>
+  </div>
+  <aside class="notes">~3 min. Second core derivation, as reasoning rather than algebra: each problem rules out one candidate.</aside>
+</section>
+
+<section class="slide">
+  <h2>What the equation says <span class="sub">Three candidates for \(\hat{\mA}\) on our graph; each node labelled with \(\tilde d\), each edge with its GCN weight</span></h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <svg viewBox="0 0 400 270" width="400" class="chart" aria-label="Our graph with self-loops: self-loop weights 1/3, 1/3, 1/4 and 1/2; edge weights 1/3 between 1 and 2, 0.289 from 1 and 2 to 3, and 0.354 between 3 and 4">
+        <g stroke="#9AA0A6" stroke-width="3" fill="none">
+          <line x1="80" y1="50" x2="80" y2="210"/><line x1="80" y1="50" x2="210" y2="130"/><line x1="80" y1="210" x2="210" y2="130"/><line x1="210" y1="130" x2="340" y2="130"/>
+          <path d="M60 38 C 20 20, 20 70, 58 60"/><path d="M60 222 C 20 240, 20 190, 58 198"/><path d="M198 108 C 180 70, 240 70, 222 108"/><path d="M352 112 C 380 80, 395 140, 360 145"/>
+        </g>
+        <g fill="#AECBFA"><circle cx="80" cy="50" r="22"/><circle cx="80" cy="210" r="22"/><circle cx="210" cy="130" r="22"/><circle cx="340" cy="130" r="22"/></g>
+        <g text-anchor="middle" style="font-size:19px;font-weight:700;fill:#1A2B4C"><text x="80" y="57">1</text><text x="80" y="217">2</text><text x="210" y="137">3</text><text x="340" y="137">4</text></g>
+        <g text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C"><text x="18" y="50">1/3</text><text x="18" y="216">1/3</text><text x="210" y="70">.25</text><text x="385" y="105">.5</text><text x="62" y="135">1/3</text><text x="155" y="80">.289</text><text x="155" y="196">.289</text><text x="275" y="122">.354</text></g>
+        <g text-anchor="middle" style="font-size:14px;fill:#5F6368"><text x="125" y="44">d̃ = 3</text><text x="125" y="232">d̃ = 3</text><text x="210" y="172">d̃ = 4</text><text x="340" y="172">d̃ = 2</text></g>
+      </svg>
+      <div>
+        <div class="cols c3" style="gap:10px;font-size:15px">
+          <div class="center">\(\tilde{\mA}=\left(\begin{smallmatrix}1&amp;1&amp;1&amp;0\\1&amp;1&amp;1&amp;0\\1&amp;1&amp;1&amp;1\\0&amp;0&amp;1&amp;1\end{smallmatrix}\right)\)<br><b>sum</b><br><span class="muted">hubs dominate, grows with depth</span></div>
+          <div class="center fragment">\(\tilde{\mathbf D}^{-1}\tilde{\mA}=\left(\begin{smallmatrix}.333&amp;.333&amp;.333&amp;0\\.333&amp;.333&amp;.333&amp;0\\.25&amp;.25&amp;.25&amp;\color{E0006C}{.25}\\0&amp;0&amp;\color{E0006C}{.5}&amp;.5\end{smallmatrix}\right)\)<br><b>mean</b><br><span class="muted">rows sum to 1, not symmetric</span></div>
+          <div class="center fragment">\(\hat{\mA}=\left(\begin{smallmatrix}.333&amp;.333&amp;.289&amp;0\\.333&amp;.333&amp;.289&amp;0\\.289&amp;.289&amp;.25&amp;.354\\0&amp;0&amp;.354&amp;.5\end{smallmatrix}\right)\)<br><b>symmetric (GCN)</b><br><span class="muted">scale kept, symmetric</span></div>
+        </div>
+        <div class="block info mt fragment"><div class="block-title">Read it</div><div class="block-body small">The message from \(j\) to \(i\) is weighted by \(1/\sqrt{\tilde d_i\tilde d_j}\): the geometric mean of “divide by my degree” and “divide by yours”. A hub that talks to everyone counts less in each neighbourhood. The eigenvalues of \(\hat{\mA}\) lie in \((-1,1]\) (ours: −0.148 to 1), so \(\norm{\hat{\mA}^{10}\symbf1}=1.99\): neither explodes nor dies out.</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The mean matrix gives node 4's message to node 3 the weight 1/4 and node 3's message to node 4 the weight 1/2: one edge, two weights (pink). The symmetric normalisation gives it one weight, 1/√(4·2) = 0.354, both ways.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: one GCN layer by hand</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start;grid-template-columns:1fr 1.25fr">
+      <div>
+        <p style="margin-top:0">Two features per node, one output feature:<br>\(\mX=\left(\begin{smallmatrix}1&amp;0\\0&amp;1\\1&amp;1\\0&amp;2\end{smallmatrix}\right),\ \mW=\left(\begin{smallmatrix}1\\0.5\end{smallmatrix}\right)\)</p>
+        <ul class="clean" style="font-size:19px">
+          <li class="fragment" data-step="1">Same weights for every node: \(\mX\mW=(1,\,0.5,\,1.5,\,1)\T\)</li>
+          <li class="fragment" data-step="2">Degrees with self-loops \(\tilde{\mathbf d}=(3,3,4,2)\): \(\hat A_{13}=1/\sqrt{12}=0.289\), \(\hat A_{33}=1/4\), \(\hat A_{34}=1/\sqrt8=0.354\)</li>
+          <li class="fragment" data-step="3">Node 3 hears from 1 and 2, itself, and 4</li>
+        </ul>
+      </div>
+      <div>
+        <div class="eq fragment" data-step="3">\[(\hat{\mA}\mX\mW)_3=\underbrace{0.289\cdot1+0.289\cdot0.5}_{0.433}+\underbrace{0.25\cdot1.5}_{0.375}+\underbrace{0.354\cdot1}_{0.354}=\mathbf{1.162}\]</div>
+        <p class="fragment" data-step="4" style="margin:8px 0">All four: \(\hat{\mA}\mX\mW=(0.933,\,0.933,\,1.162,\,1.030)\T\); a ReLU leaves it unchanged. Nodes 1 and 2 agree: <b>same neighbourhood</b>. A plain sum gives node 3 \(4.0\); a plain mean, \(1.0\).</p>
+        <div class="think fragment" data-step="5" style="padding:10px 16px"><div class="label"><i data-icon="pen"></i> YOUR TURN · 1 MIN</div><p style="margin:0">Compute node 4's value.</p><p class="answer fragment" data-step="6" style="margin:4px 0 0">\(\hat A_{43}\cdot1.5+\hat A_{44}\cdot1=0.354\cdot1.5+0.5=1.030\)</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Same numbers as f in the Laplacian example: XW is that f. Script: ch09_check_numbers.py in the book's code.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: one message-passing layer, five choices of \(\hat{\mA}\)</h2>
+  <div class="content top">
+    <div class="demo" data-demo="gcn-layer" data-mode="gcn"></div>
+  </div>
+  <aside class="notes">~5 min. (1) GCN, node 3: 1.162, with the four weights of the worked example; they sum to 1.18, not 1. (2) Click node 4: 0.354·1.5 + 0.5·1 = 1.030. (3) "Renumber the nodes": the survey becomes node 1 and its row moves to the top; every paper keeps its output. That's equivariance. (4) Switch Â: "A, no self-loops" (node 3 = 2.5, node 4 = 1.5: just node 3's z); "plain sum" (node 3 = 4.0); "mean" (node 3 = 1.0; node 4's weight for node 3 is 1/2, node 3's for node 4 is 1/4). (5) Make W₂ negative: ReLU clips some outputs to 0. Keep GAT for Part 3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: where the GCN comes from</h2>
+  <div class="content">
+    <div class="flow stretch" style="align-items:stretch">
+      <div class="card"><h3>Spectral convolution</h3><p>Bruna et al. (2014): define convolution on a graph through the eigenvectors of \(\mathbf L\), its “frequencies”. Needs an eigendecomposition: \(O(n^3)\), and the filter isn't local.</p></div>
+      <div class="arrow"></div>
+      <div class="card fragment"><h3>ChebNet</h3><p>Defferrard et al. (2016): filters that are <b>polynomials of the Laplacian</b> of degree \(K\). Cheap, and local: they mix nodes up to \(K\) hops apart.</p></div>
+      <div class="arrow fragment"></div>
+      <div class="card hero fragment"><h3>GCN</h3><p>Kipf &amp; Welling (2017): \(K=1\), plus the “renormalisation trick” (use \(\tilde{\mA}\) inside the normalisation), which keeps the eigenvalues in a safe range when layers are stacked.</p></div>
+    </div>
+    <p class="lead center mt fragment">So the GCN is a <b>convolution</b>: a filter one hop wide, with one shared weight matrix. Kipf and Welling didn't guess the formula.</p>
+  </div>
+  <aside class="notes">~2 min. The book's Going Further box in §9.4 has the derivation. Optional if time is short.</aside>
+</section>
+
+<section class="slide">
+  <h2>A GCN in plain PyTorch <span class="sub">Build \(\hat{\mA}\) once as a sparse matrix; each layer is a linear map, then a sparse product</span></h2>
+  <div class="content">
+<pre class="code" style="font-size:14.5px;line-height:1.42"><span class="k">def</span> <span class="f">adjacency</span>(ei, n):                 <span class="c"># Eq. (9.5), sparse (n, n); ei: (2, E) edge index</span>
+    loops = torch.<span class="f">arange</span>(n).<span class="f">repeat</span>(<span class="n">2</span>, <span class="n">1</span>)
+    ei = torch.<span class="f">cat</span>([ei, loops], <span class="n">1</span>)    <span class="c"># A + I</span>
+    ones = torch.<span class="f">ones</span>(ei.shape[<span class="n">1</span>])
+    deg = torch.<span class="f">zeros</span>(n).<span class="f">scatter_add_</span>(<span class="n">0</span>, ei[<span class="n">0</span>], ones)
+    w = deg[ei[<span class="n">0</span>]].<span class="f">rsqrt</span>() * deg[ei[<span class="n">1</span>]].<span class="f">rsqrt</span>()  <span class="c"># 1/sqrt(d_i d_j)</span>
+    <span class="k">return</span> torch.<span class="f">sparse_coo_tensor</span>(ei, w, (n, n))
+
+<span class="k">class</span> <span class="f">GCN</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self, d_in, d_hid, n_cls):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.lin1 = nn.<span class="f">Linear</span>(d_in, d_hid)  <span class="c"># W(0), shared by all nodes</span>
+        self.lin2 = nn.<span class="f">Linear</span>(d_hid, n_cls) <span class="c"># W(1)</span>
+    <span class="k">def</span> <span class="f">forward</span>(self, X, A_hat):        <span class="c"># X: (n, d_in)</span>
+        H = F.<span class="f">dropout</span>(X, <span class="n">0.5</span>, self.training)
+        H = torch.sparse.<span class="f">mm</span>(A_hat, self.<span class="f">lin1</span>(H))  <span class="c"># (n, d_hid)</span>
+        H = F.<span class="f">dropout</span>(F.<span class="f">relu</span>(H), <span class="n">0.5</span>, self.training)
+        <span class="k">return</span> torch.sparse.<span class="f">mm</span>(A_hat, self.<span class="f">lin2</span>(H))  <span class="c"># (n, C) logits for EVERY node</span>
+
+loss = F.<span class="f">cross_entropy</span>(model(X, A_hat)[train_mask], y[train_mask])  <span class="c"># 140 labelled nodes only</span></pre>
+    <div class="code-cap">book script ch09_gnn.py (trimmed). PyTorch Geometric's <code>GCNConv</code> computes the same layer; the script checks it.</div>
+  </div>
+  <aside class="notes">~3 min. Training as Kipf and Welling: 16 hidden units, dropout 0.5, Adam lr 0.01, weight decay 5e-4, 200 epochs, keep the epoch with the best validation accuracy. The model predicts every node at every step; only the labelled ones enter the loss.</aside>
+</section>
+
+<section class="slide">
+  <h2>GCN on Cora <span class="sub">Test accuracy, standard split (140 labelled nodes), mean ± std over 10 seeds</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <table class="dt compare">
+        <tr><th>model</th><th>test acc. (%)</th><th>parameters</th></tr>
+        <tr><td class="rowhead">MLP, no graph</td><td class="bad">54.9 ± 1.3</td><td>23,063</td></tr>
+        <tr class="hit"><td class="rowhead">GCN, Eq. (9.6)</td><td class="good">80.3 ± 0.7</td><td>23,063</td></tr>
+        <tr class="fragment" data-step="1"><td>&nbsp;&nbsp;without self-loops</td><td>79.1 ± 0.6</td><td>23,063</td></tr>
+        <tr class="fragment" data-step="1"><td>&nbsp;&nbsp;mean, \(\tilde{\mathbf D}^{-1}\tilde{\mA}\)</td><td>80.0 ± 0.8</td><td>23,063</td></tr>
+        <tr class="fragment" data-step="1"><td>&nbsp;&nbsp;sum, no normalisation</td><td>76.1 ± 1.1</td><td>23,063</td></tr>
+        <tr class="fragment" data-step="3"><td class="rowhead">GraphSAGE (mean)</td><td>80.4 ± 0.6</td><td>184,391</td></tr>
+        <tr class="fragment" data-step="3"><td class="rowhead">GAT (8 heads)</td><td>81.2 ± 1.0</td><td>92,373</td></tr>
+      </table>
+      <div>
+        <div class="block example"><div class="block-title">The graph is worth 25 points</div><div class="block-body">Same words, same parameters; the GCN adds the citations: 54.9% → <b>80.3%</b> (the original paper: 81.5%).</div></div>
+        <div class="block info mt fragment" data-step="2"><div class="block-title">Ablations</div><div class="block-body small">No self-loops: a node forgets its own words (−1.2). Mean ≈ symmetric. No normalisation: hubs dominate (−4.2).</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. GraphSAGE and GAT come in Part 3; they're here so the table is complete. Script: ch09_cora.py.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: one split, one seed</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Reporting one number on Cora's standard split and calling a 0.5-point gain an improvement.</div>
+        <div class="cline fragment">Report the mean and spread over several seeds <b>and</b> several random splits.</div>
+        <div class="cline fragment">With 140 labels, <b>which</b> nodes are labelled matters. On 10 random splits of the same sizes our GCN scored between <b>77.3% and 82.9%</b> (mean 80.0%). Shchur et al. (2018) showed that the ranking of published GNNs changes with the split.</div>
+      </div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">How to detect it</div><div class="block-body">Rerun with three other splits. If the gap is smaller than the spread, it isn't one. (GAT's 81.2% vs GCN's 80.3% is a gap the size of the spread over seeds.)</div></div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: the graph as a soft prior</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">An MLP (no graph) + a Laplacian penalty on its predictions \(\mathbf P\) for all nodes (9.7)</div>\[\loss=\dataterm{\frac{1}{\abs{V_L}}\sum_{v\in V_L}\mathrm{CE}(\vy_v,\vp_v)}+\regterm{\lambda\sum_{(i,j)\in E}\norm{\vp_i-\vp_j}^2}=\dataterm{\mathrm{CE}}+\regterm{2\lambda\,\mathrm{tr}\big(\mathbf P\T\mathbf L\mathbf P\big)}\]</div>
+    <div class="cols wide-right mt" style="align-items:center">
+      <svg viewBox="0 0 440 250" width="400" class="chart fragment" aria-label="Test accuracy on Cora: MLP 54.2, MLP with lambda 0.3 54.8, lambda 1 52.8, lambda 10 36.6, GCN 80.3">
+        <line x1="50" y1="210" x2="430" y2="210" stroke="#5F6368"/>
+        <g style="font-size:13px;fill:#5F6368" text-anchor="end"><text x="44" y="214">0</text><text x="44" y="134">40</text><text x="44" y="54">80</text></g>
+        <g stroke="#E3E6EA"><line x1="50" y1="130" x2="430" y2="130"/><line x1="50" y1="50" x2="430" y2="50"/></g>
+        <g><rect x="65" y="101.6" width="56" height="108.4" fill="#6B83AC"/><rect x="137" y="100.4" width="56" height="109.6" fill="#F5B5CF"/><rect x="209" y="104.4" width="56" height="105.6" fill="#F5B5CF"/><rect x="281" y="136.8" width="56" height="73.2" fill="#E0006C"/><rect x="353" y="49.4" width="56" height="160.6" fill="#1A2B4C"/></g>
+        <g style="font-size:15px;font-weight:700;fill:#1A2B4C" text-anchor="middle"><text x="93" y="95">54.2</text><text x="165" y="94">54.8</text><text x="237" y="98">52.8</text><text x="309" y="130">36.6</text><text x="381" y="43">80.3</text></g>
+        <g style="font-size:14px;fill:#5F6368" text-anchor="middle"><text x="93" y="230">MLP</text><text x="165" y="230">λ = 0.3</text><text x="237" y="230">λ = 1</text><text x="309" y="230">λ = 10</text><text x="381" y="230">GCN</text></g>
+        <text x="20" y="130" transform="rotate(-90 20 130)" text-anchor="middle" style="font-size:14px;fill:#5F6368">test accuracy (%)</text>
+      </svg>
+      <div>
+        <p style="margin-top:0;font-size:18px">Move 3, an added term, <span class="pill pink">prior</span> homophily: “linked papers have the same topic” (graph-based semi-supervised learning, Zhou et al. 2004).</p>
+        <div class="block alert fragment"><div class="block-title">Did it help? No</div><div class="block-body small">The penalty is smallest, <b>exactly zero</b>, when every node predicts the same distribution, and only 140 labels pull the other way. Larger \(\lambda\) drags the graph toward that trivial solution: the <b>collapse</b> of Ch 5's contrastive loss and Ch 7's SGNS.</div></div>
+        <p class="small fragment" style="margin-bottom:0">\(\lambda\to\infty\): one class per connected part. The hard prior wins here; the soft one keeps a fast MLP and needs no graph for a new node.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. MLP 54.2% in this run (54.9% in the table: different runs; within noise). Means over 5 seeds. Our code divides the penalty by the number of edges, so λ is on the scale of the cross-entropy. λ → ∞ is the over-smoothing of Part 4, reached through the loss instead of through depth.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Semi-Supervised Classification with Graph Convolutional Networks</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Thomas N. Kipf and Max Welling. University of Amsterdam; ICLR 2017.</p></div>
+      <div class="card"><h3>Problem</h3><p>Classify nodes when only a few are labelled. Spectral graph convolutions were principled but expensive; graph-based regularisers put the graph only in the loss.</p></div>
+      <div class="card"><h3>Key idea</h3><p>A first-order approximation of spectral convolution: \(\sigma(\hat{\mA}\mH\mW)\) with \(\hat{\mA}=\tilde{\mathbf D}^{-1/2}\tilde{\mA}\tilde{\mathbf D}^{-1/2}\). Linear in the number of edges.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>81.5% on Cora with 140 labels, ahead of the Laplacian-regularisation and embedding baselines of the time; a two-layer model with 16 hidden units.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>A layer simple enough to write in five lines made GNNs a standard tool. It is still the first baseline in almost every graph paper.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Our reproduction: 80.3 ± 0.7 over 10 seeds.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1 <span class="sub">Our graph: edges {1,2}, {1,3}, {2,3}, {3,4}</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) What are \((\mA^2)_{12}\) and \((\mA^3)_{44}\)? What do they count?</h3>
+        <p class="answer fragment" data-step="2">\((\mA^2)_{12}=1\): the walk \(1\to3\to2\). \((\mA^3)_{44}=0\): a closed walk of length 3 needs a triangle, and node 4 is in none.</p></div>
+      <div class="card"><h3>(b) Which keep message passing equivariant: sum, mean, max, “the neighbour with the smallest node number”?</h3>
+        <p class="answer fragment" data-step="2">Sum, mean and max. The last depends on the numbering.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) Compute \(\hat A_{12}\) and \(\hat A_{44}\).</h3>
+        <p class="answer fragment" data-step="2">\(\hat A_{12}=1/\sqrt{3\cdot3}=1/3\); \(\hat A_{44}=1/2\).</p></div>
+      <div class="card"><h3>(d) A GCN has 3 layers. How far away can a node be and still influence another's output?</h3>
+        <p class="answer fragment" data-step="2">3 hops: one hop per layer.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span> <span class="small muted">&nbsp;Work alone, then compare with your neighbour.</span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: sample the neighbours, learn their weights, and summarise a whole graph.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~25 min) -->
+<section class="slide divider" data-title="GraphSAGE, graph attention and readout">
+  <p class="tagline">Relax the GCN's fixed choices, then go from nodes to whole graphs.</p>
+  <aside class="notes">Part 3 · ~25 min. Book §9.3. The GCN fixes every neighbour's weight in advance, from the degrees, and needs the whole graph in memory.</aside>
+</section>
+
+<section class="slide">
+  <h2>GraphSAGE: sample the neighbours, keep yourself separate <span class="sub">Hamilton et al. (2017), for graphs that are huge and keep growing</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">One layer (9.8): concatenate the node's own vector with its sampled neighbourhood's</div>\[\vh_v^{(l+1)}=\sigma\Big(\mW^{(l)}\big[\vh_v^{(l)}\,;\ \mathop{\mathrm{AGG}}_{u\in\mathcal S(v)}\vh_u^{(l)}\big]\Big)\]</div>
+    <svg viewBox="0 0 1160 230" width="1160" class="chart" aria-label="Node v with six neighbours, three sampled; the sampled vectors are aggregated, concatenated with v's own vector, multiplied by W and passed through sigma">
+      <defs><marker id="gs-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs>
+      <g stroke="#9AA0A6" stroke-width="2" stroke-dasharray="5 4"><line x1="140" y1="110" x2="60" y2="40"/><line x1="140" y1="110" x2="40" y2="140"/><line x1="140" y1="110" x2="200" y2="200"/></g>
+      <g stroke="#E0006C" stroke-width="3"><line x1="140" y1="110" x2="150" y2="25"/><line x1="140" y1="110" x2="240" y2="70"/><line x1="140" y1="110" x2="80" y2="200"/></g>
+      <g fill="#EEF4FE" stroke="#C9D5EA" stroke-width="2" stroke-dasharray="4 3"><circle cx="60" cy="40" r="16"/><circle cx="40" cy="140" r="16"/><circle cx="200" cy="200" r="16"/></g>
+      <g fill="#AECBFA"><circle cx="150" cy="25" r="17"/><circle cx="240" cy="70" r="17"/><circle cx="80" cy="200" r="17"/></g>
+      <circle cx="140" cy="110" r="22" fill="#fff" stroke="#E0006C" stroke-width="3"/><text x="140" y="117" text-anchor="middle" style="font-size:19px;font-style:italic;font-weight:700;fill:#1A2B4C">v</text>
+      <text x="150" y="228" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">① sample 3 of 6 neighbours</text>
+      <g class="fragment" data-step="1">
+        <line x1="270" y1="110" x2="350" y2="110" stroke="#E0006C" stroke-width="3" marker-end="url(#gs-a)"/>
+        <rect x="355" y="80" width="120" height="60" rx="10" fill="#FFFBEB" stroke="#E9C46A" stroke-width="2"/><text x="415" y="108" text-anchor="middle" style="font-size:18px;font-weight:700">AGG</text><text x="415" y="128" text-anchor="middle" style="font-size:13px;fill:#5F6368">mean · max-pool · LSTM</text>
+        <line x1="475" y1="110" x2="560" y2="110" stroke="#E0006C" stroke-width="3" marker-end="url(#gs-a)"/>
+        <g><rect x="565" y="60" width="44" height="100" rx="6" fill="#E0006C" opacity=".85"/><rect x="611" y="60" width="44" height="100" rx="6" fill="#FFE8A3"/></g>
+        <g text-anchor="middle" style="font-size:15px;font-weight:700"><text x="587" y="115" style="fill:#fff">h_v</text><text x="633" y="115">agg</text></g>
+        <text x="610" y="228" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">② aggregate, concatenate with yourself</text>
+      </g>
+      <g class="fragment" data-step="2">
+        <line x1="665" y1="110" x2="760" y2="110" stroke="#E0006C" stroke-width="3" marker-end="url(#gs-a)"/>
+        <rect x="765" y="80" width="110" height="60" rx="10" fill="#F0FDF4" stroke="#34A853" stroke-width="2"/><text x="820" y="117" text-anchor="middle" style="font-size:19px;font-weight:700">σ(W · )</text>
+        <line x1="875" y1="110" x2="950" y2="110" stroke="#E0006C" stroke-width="3" marker-end="url(#gs-a)"/>
+        <circle cx="980" cy="110" r="24" fill="#E0006C"/><text x="980" y="117" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#fff">v′</text>
+        <text x="900" y="228" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">③ shared W and σ</text>
+      </g>
+    </svg>
+    <div class="cols stretch">
+      <div class="card fragment" data-step="3"><h3>Sampling caps the cost</h3><p>A fixed number of neighbours per layer (25, then 10 in the paper), drawn anew every step: at most \(25\times10\) two-hop neighbours however many a node has. Mini-batches of nodes on graphs of any size.</p></div>
+      <div class="card fragment" data-step="4"><h3>Concatenation keeps “me” apart from “them”</h3><p>The node's own vector isn't averaged away with its neighbours'. That helps when neighbours are <b>unlike</b> the node (heterophily, Part 4).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The LSTM aggregator reads the neighbours in a random order (Exercise E3c asks what that buys). On Cora, mean-aggregator GraphSAGE: 80.4%, the same as the GCN.</aside>
+</section>
+
+<section class="slide">
+  <h2>A function, not a table: inductive learning <span class="sub">GraphSAGE learns a function of a node's features and neighbourhood, so it applies to nodes it never saw</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p style="margin-top:0">So is the GCN, for the same reason: the weights don't belong to any node. <b>We tested it.</b></p>
+        <ol class="steps" style="font-size:19px">
+          <li class="fragment"><span>Remove every edge that touches a test node: <b>3,059</b> of the 5,278 edges</span></li>
+          <li class="fragment"><span>Train a GCN on what's left; the model never sees a test paper's citations</span></li>
+          <li class="fragment"><span>Apply the trained model, <b>unchanged</b>, to the full graph</span></li>
+        </ol>
+      </div>
+      <div>
+        <table class="dt compare fragment">
+          <tr><th>setting</th><th>test acc.</th></tr>
+          <tr><td class="rowhead">transductive GCN</td><td>80.3%</td></tr>
+          <tr class="hit"><td class="rowhead">inductive GCN (test edges unseen)</td><td class="good">80.4%</td></tr>
+        </table>
+        <p class="fragment">The learned function transfers to new nodes. A method that gives every node its own learned vector, such as DeepWalk (book §9.5), <b>can't even be asked this question</b>: a new node has no row.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Graph attention (GAT): learn the neighbour weights <span class="sub">Veličković et al. (2018): Chapter 8's attention, restricted to the edges</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">One head (9.9)</div>\[e_{ij}=\mathrm{LeakyReLU}\big(\mathbf a\T[\mW\vh_i\,;\,\mW\vh_j]\big),\qquad
+\alpha_{ij}=\frac{\exp(e_{ij})}{\sum_{k\in\mathcal N(i)\cup\{i\}}\exp(e_{ik})},\qquad
+\vh_i'=\sigma\Big(\textstyle\sum_{j\in\mathcal N(i)\cup\{i\}}\alpha_{ij}\,\mW\vh_j\Big)\]</div>
+    <div class="cols c3 stretch mt">
+      <div class="card fragment"><h3>The graph is the mask</h3><p>The softmax runs only over the node's neighbours and itself: the adjacency matrix acts as the attention <b>mask</b> of Chapter 8 (motif 5).</p></div>
+      <div class="card fragment"><h3>Additive score</h3><p>A small learned vector \(\mathbf a\) on the concatenated pair, rather than a scaled dot product.</p></div>
+      <div class="card fragment"><h3>No positions</h3><p>No positional encoding: nodes have no order. Several heads, concatenated in hidden layers and averaged in the last.</p></div>
+    </div>
+    <p class="lead center mt fragment">Weights from <b>content</b>, not from degrees. Some citations matter more than others.</p>
+  </div>
+  <aside class="notes">~3 min. On Cora our 8-head GAT: 81.2% vs 80.3% for the GCN, a gap the size of the spread over seeds. Learned weights help most when neighbours differ in relevance; on Cora most neighbours share the topic, so a fixed average is already good.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: fixed versus learned weights on node 3</h2>
+  <div class="content top">
+    <div class="demo" data-demo="gcn-layer" data-mode="gat"></div>
+  </div>
+  <aside class="notes">~3 min. Book example: z = W h = (1, 0.5, 1.5, 1) and an untrained a = (1, 1). Node 3: e₃ⱼ = LeakyReLU(z₃ + zⱼ) = (2.5, 2, 3, 2.5), softmax α₃ⱼ = (0.235, 0.143, 0.387, 0.235). Node 2, with the smallest feature, gets the least weight; the weights sum to 1. Switch to GCN: weights (0.289, 0.289, 0.25, 0.354) set by the degrees, summing to 1.18. Then move a₂: make it negative and node 3 prefers neighbours with small z. Training would set a.</aside>
+</section>
+
+<section class="slide">
+  <h2>Readout: from nodes to a graph</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">A readout combines the final node vectors with an order-free function (9.10); then an MLP classifies \(\vh_G\)</div>\[\vh_G=\mathop{\mathrm{READOUT}}_{v\in V}\ \vh_v^{(L)},\qquad \mathrm{READOUT}\in\{\textstyle\sum,\ \text{mean},\ \max\}\]</div>
+    <p class="small" style="margin:6px 0">Equivariant layers + an invariant readout = an invariant function of the graph, exactly what a graph-level output must be. <b>Sum</b> keeps the size: twice the carbon atoms, twice the carbon signal. <b>Mean</b> sees only proportions.</p>
+    <div class="cols wide-left" style="align-items:center">
+      <table class="dt compare fragment">
+        <caption>MUTAG: 188 molecules, does it cause mutations in a bacterium? 10-fold CV</caption>
+        <tr><th>model</th><th>accuracy</th></tr>
+        <tr><td class="rowhead">MLP on <b>counts</b> of each atom type (ignores bonds)</td><td>83.0%</td></tr>
+        <tr><td class="rowhead">GCN, <b>mean</b> readout</td><td class="bad">74.3%</td></tr>
+        <tr class="hit"><td class="rowhead">GIN, <b>sum</b> readout</td><td class="good">84.4%</td></tr>
+      </table>
+      <div class="block alert fragment"><div class="block-title">Worse than ignoring the bonds</div><div class="block-body">Averaging threw away the <b>counts</b> that the simple model relies on. Next: why the sum is the right aggregator when counting matters.</div></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Script ch09_graphs.py. The source notes average node embeddings, like averaging word vectors into a sentence vector: that's the mean readout.</aside>
+</section>
+
+<section class="slide">
+  <h2>How powerful is message passing? The WL test <span class="sub">Weisfeiler &amp; Leman (1968); Xu et al. (2019)</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p style="margin-top:0"><b>Colour refinement</b>: give every node the same colour; then repeatedly recolour each node by (its colour, the <b>multiset</b> of its neighbours' colours). If the two graphs' colour counts ever differ, they aren't isomorphic.</p>
+        <div class="block info fragment"><div class="block-title">The theorem</div><div class="block-body">Each message-passing layer is one round of refinement, with vectors for colours. So message passing can tell two graphs apart <b>at most when this test can</b>.</div></div>
+      </div>
+      <div class="block alert fragment"><div class="block-title">A pair no message-passing GNN can separate</div><div class="block-body">A 6-cycle and two triangles, with no node features: every node has two neighbours that look like it, in every round. Same colour counts forever, so the same GNN output.</div></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Next slide: run it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: colour refinement, and sum versus mean</h2>
+  <div class="content top">
+    <div class="demo" data-demo="wl" data-pair="cyc"></div>
+  </div>
+  <aside class="notes">~4 min. (1) 6-cycle vs two triangles: "Refine once": still one colour, six nodes each; the colouring stops changing: WL, and every message-passing GNN, can't tell them apart. (2) Path vs star (Exercise E5): one round separates them (degrees 1,2,2,1 vs 3,1,1,1). Look at the table: the mean gives {1,1,1,1} for both, the sum separates them. (3) But the sum readout of the sums is 6 for both (twice the number of edges)! That's why GIN applies an MLP to each node before the sum readout: e.g. squaring gives 10 vs 12. (4) Our graph vs a path: separated in one round.</aside>
+</section>
+
+<section class="slide">
+  <h2>GIN: as strong as the test <span class="sub">The aggregator must be <b>injective on multisets</b></span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card red"><h3>Mean: not injective</h3><p>Two neighbours with feature 1, or four: the mean is 1 both times. The sums are 2 and 4.</p></div>
+      <div class="card red"><h3>Max: weaker still</h3><p>{1, 1, 1} and {1}: the max is 1. It sees only which values occur.</p></div>
+      <div class="card green"><h3>Sum: injective</h3><p>With suitable features, a sum of transformed elements tells multisets apart.</p></div>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">Graph isomorphism network (9.11), with a sum readout: reaches the power of the WL test</div>\[\vh_v^{(l+1)}=\mathrm{MLP}^{(l)}\Big((1+\epsilon^{(l)})\,\vh_v^{(l)}+\textstyle\sum_{u\in\mathcal N(v)}\vh_u^{(l)}\Big)\]</div>
+    <p class="lead center mt fragment">Use a <b>sum</b> where counting matters (molecules, graph classification); a <b>mean</b> where degrees vary wildly and proportions matter (social networks, node classification).</p>
+  </div>
+  <aside class="notes">~2 min. ε can be learned or fixed at 0; it lets the node weight itself differently from its neighbours.</aside>
+</section>
+
+<section class="slide">
+  <h2>One template, many models <span class="sub">Every layer fills the two slots of Eq. (9.4): an order-free AGGREGATE, and any differentiable UPDATE</span></h2>
+  <div class="content">
+    <table class="dt full" style="font-size:17px">
+      <tr><th>model</th><th>AGGREGATE (for node \(v\))</th><th>UPDATE</th></tr>
+      <tr><td class="rowhead">GCN</td><td>\(\sum_{u\in\mathcal N(v)\cup\{v\}}\vh_u/\sqrt{\tilde d_u\tilde d_v}\)</td><td>\(\sigma(\mW\T\,\cdot\,)\)</td></tr>
+      <tr><td class="rowhead">GraphSAGE</td><td>mean, max-pool or LSTM over a sample \(\mathcal S(v)\)</td><td>\(\sigma(\mW[\vh_v;\,\cdot\,])\)</td></tr>
+      <tr><td class="rowhead">GAT</td><td>\(\sum_{u\in\mathcal N(v)\cup\{v\}}\alpha_{vu}\mW\vh_u\), \(\alpha\) from content</td><td>\(\sigma(\,\cdot\,)\)</td></tr>
+      <tr><td class="rowhead">GIN</td><td>\(\sum_{u\in\mathcal N(v)}\vh_u\)</td><td>\(\mathrm{MLP}\big((1+\epsilon)\vh_v+\,\cdot\,\big)\)</td></tr>
+      <tr class="fragment" data-step="1"><td class="rowhead">MLP aggregator</td><td>\(\sum_{u\in\mathcal N(v)}\mathrm{MLP}_\phi(\vh_u)\)</td><td>\(\mathrm{MLP}_\theta(\,\cdot\,)\)</td></tr>
+      <tr class="fragment" data-step="2"><td class="rowhead">Gated GNN</td><td>\(\sum_{u\in\mathcal N(v)}\mW\vh_u\)</td><td>\(\mathrm{GRU}(\vh_v,\,\cdot\,)\)</td></tr>
+    </table>
+    <div class="cols stretch mt">
+      <div class="card fragment" data-step="1"><h3>How general can an order-free aggregator be?</h3><p>Very. <b>Deep Sets</b> (Zaheer et al., 2017): every permutation-invariant function of a countable set is \(\rho\big(\sum_x\phi(x)\big)\). Make \(\phi,\rho\) MLPs.</p></div>
+      <div class="card fragment" data-step="2"><h3>Must every layer have its own weights?</h3><p>No. Gated GNNs (Li et al., 2016) run a fixed number of steps with <b>one</b> set of weights and Chapter 7's GRU: messages as the input, the node's vector as the hidden state.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The gated GNN is the recurrent kind that Scarselli et al. (2009) started with, trained by backpropagation through the steps.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">You classify molecules by toxicity, and the number of nitro groups matters. Which design?</div>
+      <ol class="options" style="max-width:880px">
+        <li><b>A</b>GCN layers, mean readout: the normalisation keeps the scale safe</li>
+        <li><b>B</b>An MLP on the flattened adjacency matrix, padded to 50 atoms</li>
+        <li class="correct fragment"><b>C</b>GIN layers (sum aggregation) with a sum readout</li>
+        <li><b>D</b>GAT layers, max readout: attention finds the nitro groups</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Counts matter, so sums. Mean readout loses the count (MUTAG: 74.3%); max sees only whether a pattern occurs; the MLP on A isn't permutation invariant.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~20 min) -->
+<section class="slide divider" data-title="One idea, three architectures, and the limits of depth">
+  <p class="tagline">CNN, Transformer, GNN: message passing on three graphs. And why GNNs stay shallow.</p>
+  <aside class="notes">Part 4 · ~20 min. Book §9.4. The payoff of the architecture thread of Chapters 4–9.</aside>
+</section>
+
+<section class="slide">
+  <h2>The grand unification <span class="sub">Every architecture of Chapters 4–9 updates each position from a set of others, with weights shared across positions</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1160 300" width="1160" class="chart" aria-label="(a) CNN: a grid, each of 8 neighbours with its own weight; (b) Transformer: a complete graph with weights from content; (c) GNN: the data's own graph with one shared weight">
+      <defs><marker id="un-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs>
+      <!-- (a) grid -->
+      <g transform="translate(60,20)">
+        <g stroke="#C6F6D5" stroke-width="2"><line x1="20" y1="20" x2="260" y2="20"/><line x1="20" y1="80" x2="260" y2="80"/><line x1="20" y1="140" x2="260" y2="140"/><line x1="20" y1="200" x2="260" y2="200"/><line x1="20" y1="20" x2="20" y2="200"/><line x1="80" y1="20" x2="80" y2="200"/><line x1="140" y1="20" x2="140" y2="200"/><line x1="200" y1="20" x2="200" y2="200"/><line x1="260" y1="20" x2="260" y2="200"/></g>
+        <g fill="#C6F6D5"><circle cx="20" cy="20" r="11"/><circle cx="80" cy="20" r="11"/><circle cx="140" cy="20" r="11"/><circle cx="200" cy="20" r="11"/><circle cx="260" cy="20" r="11"/><circle cx="20" cy="80" r="11"/><circle cx="260" cy="80" r="11"/><circle cx="20" cy="140" r="11"/><circle cx="260" cy="140" r="11"/><circle cx="20" cy="200" r="11"/><circle cx="80" cy="200" r="11"/><circle cx="140" cy="200" r="11"/><circle cx="200" cy="200" r="11"/><circle cx="260" cy="200" r="11"/></g>
+        <g stroke-width="3" marker-end="url(#un-a)"><line x1="80" y1="80" x2="124" y2="124" stroke="#E0006C"/><line x1="140" y1="80" x2="140" y2="122" stroke="#3B5BA9"/><line x1="200" y1="80" x2="156" y2="124" stroke="#34A853"/><line x1="80" y1="140" x2="122" y2="140" stroke="#E9C46A"/><line x1="200" y1="140" x2="158" y2="140" stroke="#9334E6"/><line x1="80" y1="200" x2="124" y2="156" stroke="#EA4335"/><line x1="140" y1="200" x2="140" y2="158" stroke="#00897B"/><line x1="200" y1="200" x2="156" y2="156" stroke="#F29900"/></g>
+        <g fill="#C6F6D5"><circle cx="80" cy="80" r="11"/><circle cx="140" cy="80" r="11"/><circle cx="200" cy="80" r="11"/><circle cx="80" cy="140" r="11"/><circle cx="200" cy="140" r="11"/></g>
+        <circle cx="140" cy="140" r="13" fill="#fff" stroke="#E0006C" stroke-width="3"/>
+        <text x="140" y="240" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C">(a) CNN: a grid</text>
+        <text x="140" y="262" text-anchor="middle" style="font-size:14px;fill:#5F6368">fixed neighbours, one weight per relative position</text>
+      </g>
+      <!-- (b) complete graph -->
+      <g transform="translate(450,0)"><g class="fragment" data-step="1">
+        <g stroke="#C9CDD2" stroke-width="1.3"><line x1="130" y1="20" x2="230" y2="80"/><line x1="130" y1="20" x2="230" y2="170"/><line x1="130" y1="20" x2="30" y2="170"/><line x1="130" y1="20" x2="30" y2="80"/><line x1="130" y1="20" x2="130" y2="220"/><line x1="230" y1="80" x2="230" y2="170"/><line x1="230" y1="80" x2="130" y2="220"/><line x1="230" y1="80" x2="30" y2="170"/><line x1="230" y1="80" x2="30" y2="80"/><line x1="230" y1="170" x2="130" y2="220"/><line x1="230" y1="170" x2="30" y2="80"/><line x1="230" y1="170" x2="30" y2="170"/><line x1="130" y1="220" x2="30" y2="170"/><line x1="130" y1="220" x2="30" y2="80"/><line x1="30" y1="170" x2="30" y2="80"/></g>
+        <g stroke="#E0006C" marker-end="url(#un-a)"><line x1="225" y1="86" x2="140" y2="30" stroke-width="4"/><line x1="225" y1="164" x2="137" y2="32" stroke-width="1.5"/><line x1="130" y1="212" x2="130" y2="34" stroke-width="2.5"/><line x1="35" y1="164" x2="123" y2="32" stroke-width="1"/><line x1="36" y1="78" x2="120" y2="26" stroke-width="3"/></g>
+        <g fill="#C6F6D5"><circle cx="230" cy="80" r="12"/><circle cx="230" cy="170" r="12"/><circle cx="130" cy="220" r="12"/><circle cx="30" cy="170" r="12"/><circle cx="30" cy="80" r="12"/></g>
+        <circle cx="130" cy="20" r="14" fill="#fff" stroke="#E0006C" stroke-width="3"/>
+        <text x="130" y="262" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C">(b) Transformer: a complete graph</text>
+        <text x="130" y="284" text-anchor="middle" style="font-size:14px;fill:#5F6368">every token; weights from content (attention)</text>
+      </g></g>
+      <!-- (c) data's own graph -->
+      <g transform="translate(820,0)"><g class="fragment" data-step="2">
+        <g stroke="#9AA0A6" stroke-width="2"><line x1="40" y1="60" x2="140" y2="20"/><line x1="140" y1="20" x2="240" y2="70"/><line x1="240" y1="70" x2="200" y2="190"/><line x1="40" y1="60" x2="20" y2="170"/><line x1="140" y1="20" x2="130" y2="130"/></g>
+        <g stroke="#E0006C" stroke-width="2.5" marker-end="url(#un-a)"><line x1="40" y1="64" x2="116" y2="124"/><line x1="235" y1="76" x2="144" y2="126"/><line x1="200" y1="182" x2="144" y2="138"/><line x1="40" y1="186" x2="116" y2="138"/></g>
+        <g stroke="#9AA0A6" stroke-width="2"><line x1="20" y1="170" x2="40" y2="190"/></g>
+        <g fill="#C6F6D5"><circle cx="40" cy="60" r="12"/><circle cx="140" cy="20" r="12"/><circle cx="240" cy="70" r="12"/><circle cx="200" cy="190" r="12"/><circle cx="20" cy="170" r="12"/><circle cx="40" cy="190" r="12"/></g>
+        <circle cx="130" cy="130" r="14" fill="#fff" stroke="#E0006C" stroke-width="3"/>
+        <text x="130" y="262" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C">(c) GNN: the data's own graph</text>
+        <text x="130" y="284" text-anchor="middle" style="font-size:14px;fill:#5F6368">neighbours given by edges; one shared weight</text>
+      </g></g>
+    </svg>
+    <div class="cols c3 stretch" style="font-size:16px">
+      <div class="card"><p style="margin:0"><b>A CNN is a GNN on a grid.</b> The neighbour at \((\delta_x,\delta_y)\) gets its own \(\mW_{\delta_x\delta_y}\). A grid gives every neighbour a <b>direction</b>; a general graph has no “up”, so a GNN must treat its neighbours alike.</p></div>
+      <div class="card fragment" data-step="1"><p style="margin:0"><b>A Transformer is a GNN on a complete graph.</b> The message is the value \(\vv_j\), the weight \(\alpha_{ij}\) comes from attention. Without positional encoding it is permutation equivariant (Ch 8).</p></div>
+      <div class="card fragment" data-step="2"><p style="margin:0"><b>A GNN</b> uses the graph that comes with the data, and sets the weights from the degrees (GCN) or from content over the existing edges (GAT).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask before revealing (b): "In self-attention, which tokens send a message to which?" Every token to every token: a complete graph. Positional encodings are the node features that tell the tokens apart.</aside>
+</section>
+
+<section class="slide">
+  <h2>Relational inductive biases <span class="sub">Battaglia et al. (2018); Bronstein et al. (2021): choose the symmetry of your data, build layers that respect it</span></h2>
+  <div class="content">
+    <table class="dt full compare">
+      <tr><th>architecture</th><th>the graph</th><th>weight of a message</th><th>symmetry built in</th></tr>
+      <tr><td class="rowhead">MLP</td><td>none: every input to every unit</td><td>one per input</td><td>none</td></tr>
+      <tr><td class="rowhead">CNN (Ch 4–5)</td><td>a grid</td><td>one per relative position</td><td>shifts</td></tr>
+      <tr><td class="rowhead">RNN (Ch 7)</td><td>a directed path</td><td>one cell, shared across time</td><td>shifts in time</td></tr>
+      <tr><td class="rowhead">Transformer (Ch 8)</td><td>a complete graph</td><td>attention, from content</td><td>permutations (+ positions)</td></tr>
+      <tr class="hit"><td class="rowhead">GNN (Ch 9)</td><td>the data's own graph</td><td>from degrees (GCN) or content (GAT)</td><td>permutations</td></tr>
+    </table>
+    <p class="lead center mt fragment">That's the architecture thread of the book in one table. It also explains <b>graph transformers</b> (e.g. GPS, Rampášek et al. 2022): local message passing on the data's edges plus global attention over all nodes, the two extremes in one layer.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Over-smoothing: when depth hurts <span class="sub">CNNs got better with depth (Ch 5). Most GNNs use 2 or 3 layers. Why?</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:center">
+      <div>
+        <p style="margin-top:0">Drop the weights and the nonlinearity: a layer is \(\mH\leftarrow\hat{\mA}\mH\), a <b>weighted average</b> of each node with its neighbours. Repeat it, and every node becomes an average of a wider neighbourhood…</p>
+        <p class="fragment">…until all nodes in a connected graph hold nearly the same vector. When two nodes are computed from nearly the same inputs, their vectors end up nearly the same: <b>over-smoothing</b> (Li et al., 2018).</p>
+        <p class="fragment">The GCN is <b>Laplacian smoothing</b> (Eq. 9.2). Smoothing many times erases the differences that classification needs.</p>
+      </div>
+      <div class="fig" style="margin:0"><svg viewBox="0 0 560 290" width="560" class="chart" aria-label="On a path of 9 nodes, u and v are four hops apart; after k layers their k-hop neighbourhoods share 0, 1, 3 and 5 nodes" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif"><line x1="70" y1="30" x2="486" y2="30" stroke="#9AA0A6" stroke-width="2"/><circle cx="70" cy="30" r="15" fill="#F1F3F4" stroke="none" stroke-width="3.5"/><circle cx="122" cy="30" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="174" cy="30" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="174" y="35.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">u</text><circle cx="226" cy="30" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="278" cy="30" r="15" fill="#F1F3F4" stroke="none" stroke-width="3.5"/><circle cx="330" cy="30" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="382" cy="30" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="382" y="35.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">v</text><circle cx="434" cy="30" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="486" cy="30" r="15" fill="#F1F3F4" stroke="none" stroke-width="3.5"/><text x="12" y="36" style="font-size:16px;font-weight:700;fill:#1A2B4C">k = 1</text><text x="516" y="36" style="font-size:15px;fill:#5F6368;font-weight:600">0 of 9 shared</text><line x1="70" y1="92" x2="486" y2="92" stroke="#9AA0A6" stroke-width="2"/><circle cx="70" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="122" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="174" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="174" y="97.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">u</text><circle cx="226" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="278" cy="92" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><circle cx="330" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="382" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="382" y="97.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">v</text><circle cx="434" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="486" cy="92" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="12" y="98" style="font-size:16px;font-weight:700;fill:#1A2B4C">k = 2</text><text x="516" y="98" style="font-size:15px;fill:#E0006C;font-weight:600">1 of 9 shared</text><line x1="70" y1="154" x2="486" y2="154" stroke="#9AA0A6" stroke-width="2"/><circle cx="70" cy="154" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="122" cy="154" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="174" cy="154" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="174" y="159.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">u</text><circle cx="226" cy="154" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><circle cx="278" cy="154" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><circle cx="330" cy="154" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><circle cx="382" cy="154" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="382" y="159.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">v</text><circle cx="434" cy="154" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="486" cy="154" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="12" y="160" style="font-size:16px;font-weight:700;fill:#1A2B4C">k = 3</text><text x="516" y="160" style="font-size:15px;fill:#E0006C;font-weight:600">3 of 9 shared</text><line x1="70" y1="216" x2="486" y2="216" stroke="#9AA0A6" stroke-width="2"/><circle cx="70" cy="216" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="122" cy="216" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="174" cy="216" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><text x="174" y="221.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">u</text><circle cx="226" cy="216" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><circle cx="278" cy="216" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><circle cx="330" cy="216" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><circle cx="382" cy="216" r="15" fill="#AECBFA" stroke="#E0006C" stroke-width="3.5"/><text x="382" y="221.2" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#1A2B4C">v</text><circle cx="434" cy="216" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><circle cx="486" cy="216" r="15" fill="#AECBFA" stroke="none" stroke-width="3.5"/><text x="12" y="222" style="font-size:16px;font-weight:700;fill:#1A2B4C">k = 4</text><text x="516" y="222" style="font-size:15px;fill:#E0006C;font-weight:600">5 of 9 shared</text><circle cx="80" cy="270" r="8" fill="#AECBFA"/><text x="94" y="275" style="font-size:14px;fill:#5F6368">within k hops of u or v</text><circle cx="300" cy="270" r="8" fill="#AECBFA" stroke="#E0006C" stroke-width="3"/><text x="314" y="275" style="font-size:14px;fill:#5F6368">within k hops of both</text></svg><p class="small muted center" style="margin:4px 0 0">u and v are 4 hops apart on a path of 9 nodes: what their vectors depend on after \(k\) layers</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The book's figure uses a 12-node graph (0, 2, 6, 8 of 12 shared); a path shows the same growth.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: averaging until nothing is left</h2>
+  <div class="content top">
+    <div class="demo" data-demo="smoothing" data-k="0"></div>
+  </div>
+  <aside class="notes">~4 min. Book example, P = D̃⁻¹Ã, x = (1, 0.5, 1.5, 1). k = 1: (1, 1, 1, 1.25); k = 2: (1, 1, 1.063, 1.125); k = 8: (1.040, 1.040, 1.042, 1.045). Spread 1 → 0.25 → 0.125 → 0.004. Every node converges to 1.042 = πᵀx, with π = (3, 3, 4, 2)/12, proportional to the degrees. Switch the start to (4, 0, 0, 0): limit 1 (Learning check 2c). Switch to Â: converges up to a degree scale. Switch to the plain sum: explodes (largest eigenvalue 3.17): why we normalise.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: why every node converges to the same value</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <ul class="clean">
+        <li>\(\mathbf P=\tilde{\mathbf D}^{-1}\tilde{\mA}\) has non-negative entries and rows that sum to 1: the transition matrix of a <b>random walk</b> that moves to a uniformly chosen neighbour (or stays, thanks to the self-loop)</li>
+        <li class="fragment">\((\mathbf P^k\vx)_i\) = the expected value of \(\vx\) where a \(k\)-step walk from \(i\) ends up</li>
+        <li class="fragment">Connected, with self-loops: the walk <b>forgets where it started</b>. Perron–Frobenius: eigenvalue 1 once, with right eigenvector \(\symbf1\); all others \(\abs{\lambda}&lt;1\)</li>
+      </ul>
+      <div>
+        <div class="eq fragment"><div class="eq-label">Limit (9.12)</div>\[\mathbf P^k\ \xrightarrow{\ k\to\infty\ }\ \symbf1\boldsymbol\pi\T,\qquad \pi_i=\frac{\tilde d_i}{\sum_j\tilde d_j}\]</div>
+        <p class="small fragment">Every row of \(\mathbf P^k\mH\) tends to the same vector \(\boldsymbol\pi\T\mH\). The rate is set by the second-largest \(\abs{\lambda}\): a well-connected graph smooths <b>fast</b>. The symmetric \(\hat{\mA}\) behaves the same way up to a degree scale: its rows converge to multiples of \(\sqrt{\tilde d_i}\).</p>
+        <p class="small muted fragment">Check stationarity: \(\pi_iP_{ij}=\tilde A_{ij}/\sum_l\tilde d_l\) is symmetric in \(i,j\), so \(\boldsymbol\pi\T\mathbf P=\boldsymbol\pi\T\).</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. Exercise E4 does this on the path 1–2–3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Depth on Cora <span class="sub">Smoothing alone versus trained GCNs</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div>
+        <table class="dt compare full">
+          <caption>(a) No training: a linear classifier on \(\hat{\mA}^k\mX\) (SGC, Wu et al. 2019)</caption>
+          <tr><th>steps \(k\)</th><th>0</th><th>2</th><th>≤ 32</th><th>64</th><th>128</th></tr>
+          <tr><td class="rowhead">test acc.</td><td>47.4%</td><td class="good">79.5%</td><td class="good">~80%</td><td>72.3%</td><td class="bad">59.2%</td></tr>
+        </table>
+        <p class="small">Mean cosine similarity between random pairs of nodes: from <b>0.06</b> (k = 0) to <b>0.86</b> (k = 128). The node vectors become alike.</p>
+      </div>
+      <div class="fragment">
+        <table class="dt compare full">
+          <caption>(b) Trained GCNs (mean of 3 seeds)</caption>
+          <tr><th>layers</th><th>2</th><th>4</th><th>8</th><th>16</th><th>32</th></tr>
+          <tr><td class="rowhead">GCN</td><td class="good">81.2%</td><td>79.8%</td><td class="bad">38.7%</td><td class="bad">~25%</td><td class="bad">~25%</td></tr>
+          <tr><td class="rowhead">+ residual</td><td colspan="2" class="muted">same</td><td class="good">79.6%</td><td class="bad">31.8%</td><td class="bad">30.5%</td></tr>
+        </table>
+        <p class="small">Below the <b>31.9%</b> of always predicting the most common topic.</p>
+      </div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">Depth costs a GNN twice</div><div class="block-body">Smoothing alone still gives 80% after 32 steps, so at 8 layers the main problem is <b>training</b> a deep stack of randomly initialised layers with dropout, not the smoothing itself. It smooths, <b>and</b> it is hard to train.</div></div>
+  </div>
+  <aside class="notes">~3 min. Script ch09_cora.py; the book's Figure 9.15 plots both curves. Residual rows at 2 and 4 layers are within noise of the plain GCN.</aside>
+</section>
+
+<section class="slide">
+  <h2>Remedies, and two more limits</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card green"><h3>Remedies for over-smoothing</h3><p>Use <b>few layers</b>: on most graphs, enough. Add <b>residual connections</b> (motif 3) so a layer can keep its input. Normalise features between layers. For far-away information: a <b>global attention</b> layer, or a <b>virtual node</b> joined to all others.</p></div>
+      <div class="card fragment"><h3>Over-squashing</h3><p>With \(L\) layers a computation tree can hold exponentially many nodes, all squeezed through fixed-size vectors, often across a few bottleneck edges (Alon &amp; Yahav, 2021). Chapter 8's encoder–decoder bottleneck, on a graph.</p></div>
+      <div class="card red fragment"><h3>Heterophily</h3><p>Edges that usually join <b>different</b> classes: fraudsters transacting with honest users, proteins binding unlike proteins. Averaging mixes in the wrong signal. Keeping self and neighbours apart, as GraphSAGE's concatenation does, helps (Zhu et al., 2020).</p></div>
+    </div>
+    <p class="lead center mt fragment">Before you reach for a GNN, <b>measure the homophily</b> of your graph: Cora's is 0.81.</p>
+  </div>
+  <aside class="notes">~2 min. Edge homophily = fraction of edges whose two ends share a label.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A 3×3 convolution and a GCN layer both update a node from its neighbours. Why can the convolution give each neighbour a different weight matrix, while the GCN can't?</h3>
+        <p class="answer fragment" data-step="2">On a grid every neighbour has a well-defined relative position, the same at every pixel. A general graph has no directions: a per-neighbour weight would depend on the numbering.</p></div>
+      <div class="card"><h3>(b) Why does a sum readout tell a chain of 3 carbon atoms from one of 6, when a mean readout doesn't?</h3>
+        <p class="answer fragment" data-step="2">Every node vector is about the same \(\vc\) (ignoring the ends): the sum is \(n\vc\), the mean is \(\vc\) whatever \(n\) is.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) On our graph, what does \(\mathbf P^k\vx\) converge to for \(\vx=(4,0,0,0)\)?</h3>
+        <p class="answer fragment" data-step="2">\(\boldsymbol\pi\T\vx=\tfrac{3}{12}\cdot4=1\), at every node.</p></div>
+      <div class="card"><h3>(d) A GNN for fraud detection does worse than an MLP on the same features. Two possible reasons?</h3>
+        <p class="answer fragment" data-step="2">Heterophily (fraudsters link to honest users), or over-smoothing (too many layers). Also check the split.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== BOOK ONLY + CLOSE (~12 min) -->
+<section class="slide">
+  <h2>Book only: before GNNs, shallow node embeddings</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p style="margin-top:0"><b>Hand-crafted features</b> on our graph, fed to any classifier:</p>
+        <table class="dt" style="font-size:16px">
+          <tr><th>node</th><th>degree</th><th>clustering coef.</th><th>betweenness</th></tr>
+          <tr><td>1 method A</td><td>2</td><td>1 (its 2 neighbours are linked)</td><td>0</td></tr>
+          <tr><td>3 survey</td><td>3</td><td>1/3 (only {1, 2} linked)</td><td>2 (paths 4→1, 4→2)</td></tr>
+        </table>
+        <p class="small">Every feature must be designed, and whether it helps depends on the task. Representation learning replaces the design, as learned kernels replaced edge detectors (Ch 4).</p>
+      </div>
+      <div>
+        <div class="eq fragment"><div class="eq-label">Encoder–decoder view (Hamilton et al., 2017), Eq. (9.13)</div>\[\mathbf z_u\T\mathbf z_v\ \approx\ \mathrm{similarity}_G(u,v),\qquad \text{shallow: } \mathbf z_u=\mathbf Z_{u,:}\]</div>
+        <div class="block example fragment"><div class="block-title">Similarity = “joined by an edge”: factorise \(\mA\)</div><div class="block-body small">\(\mathbf z_1=\mathbf z_2=(1,0)\), \(\mathbf z_3=(1,1)\), \(\mathbf z_4=(0,1)\) give every off-diagonal entry of \(\mA\) <b>exactly</b>: dot product 1 on the four edges, 0 on the two non-edges. Rotate all four by 90°: the same six dot products. <b>Only dot products within one run mean anything.</b></div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. Book §9.5. A lookup table, like the word embeddings of Chapter 7. Coordinates read as "in the triangle" and "next to the tutorial".</aside>
+</section>
+
+<section class="slide">
+  <h2>Book only: random walks as sentences <span class="sub">DeepWalk (Perozzi et al., 2014) and node2vec (Grover &amp; Leskovec, 2016)</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p style="margin-top:0">Chapter 7's word2vec, on a graph: a random walk is a “sentence”; nodes near each other on walks get similar vectors.</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="small muted">a walk on our graph:</span><div class="tokens" style="font-size:20px"><span class="tok">4</span><span class="tok">3</span><span class="tok" style="background:var(--chula-pink);color:#fff">1</span><span class="tok">2</span><span class="tok">3</span></div></div>
+        <p class="small fragment" style="margin-top:8px">Skip-gram pairs, window ±1 around node 1: (1, 3), (1, 2). Train SGNS; row \(v\) of the table is node \(v\)'s embedding.</p>
+        <p class="small fragment"><b>node2vec</b> biases the walk: after \(t\to v\), weight \(1/p\) to step back, 1 to stay near \(t\), \(1/q\) to move outward. \(q&gt;1\): BFS-like, <b>structural roles</b>. \(q&lt;1\): DFS-like, <b>communities</b>.</p>
+      </div>
+      <div>
+        <table class="dt compare fragment">
+          <tr><th>on Cora</th><th>test acc.</th></tr>
+          <tr><td class="rowhead">MLP on the words</td><td>54.9%</td></tr>
+          <tr><td class="rowhead">DeepWalk, citations only (10 walks × 40, d = 128)</td><td>68.4%</td></tr>
+          <tr class="hit"><td class="rowhead">GCN, words + citations</td><td class="good">80.3%</td></tr>
+        </table>
+        <div class="block alert mt fragment"><div class="block-title">Three limits that GNNs remove</div><div class="block-body small"><b>Transductive</b>: a new node has no row. <b>No node features</b>: DeepWalk never sees a paper's words. <b>Parameters grow</b> with the number of nodes. (DeepWalk implicitly factorises a random-walk co-occurrence matrix, as SGNS factorises PMI: Qiu et al., 2018.)</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. Learning check 9.3 in the book: two DeepWalk runs give different tables, related roughly by a rotation; compare dot products or nearest neighbours within a run, never coordinates across runs.</aside>
+</section>
+
+<section class="slide">
+  <h2>Book only: knowledge graphs and TransE <span class="sub">Facts as (head, relation, tail); most true facts are missing: knowledge-graph completion</span></h2>
+  <div class="content">
+    <p class="small" style="margin-top:0">Built by hand (Cyc, since 1984), extracted (DBpedia from Wikipedia infoboxes), crowdsourced (Wikidata), lexical (WordNet), common sense (ConceptNet); linked across sources by <code>owl:sameAs</code>.</p>
+    <div class="eq"><div class="eq-label">TransE (Bordes et al., 2013), Eq. (9.14): a relation is a translation, \(\mathbf h+\mathbf r\approx\mathbf t\)</div>\[d(h,r,t)=\norm{\mathbf h+\mathbf r-\mathbf t},\qquad
+\loss=\sum_{(h,r,t)}\Big[\gamma+d(h,r,t)-d(h',r,t')\Big]_+\]</div>
+    <div class="cols stretch mt">
+      <div class="card fragment"><h3>Corrupted triples</h3><p>Replace the head <b>or</b> the tail (not both) with a random entity. Entity vectors stay on the unit sphere; otherwise the loss falls by making every vector longer.</p></div>
+      <div class="card hero fragment"><h3>Loss design: a triplet loss</h3><p>Chapter 5's \([d(a,p)-d(a,n)+m]_+\) with anchor \(\mathbf h+\mathbf r\), positive \(\mathbf t\), negative \(\mathbf t'\). Move 1. The margin prevents collapse; easy negatives give no gradient once beyond it.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. On a Freebase subset with ~15,000 entities, TransE ranked the true answer in the top 10 for 47.1% of the test questions, then the best result. Without the negative term, every entity at one point and every relation at 0 gives zero loss.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: translations and rotations</h2>
+  <div class="content top">
+    <div class="demo" data-demo="transe" data-preset="e6b"></div>
+  </div>
+  <aside class="notes">~3 min, optional. (1) Exercise E6, L1: d(h,r,t) = 0.2. t′ = (1, 0.5): d = 0.5, loss [1 + 0.2 − 0.5]₊ = 0.7, a gradient. t′ = (0, 1): d = 2, loss 0: no gradient, an easy negative. (2) "symmetric relation, TransE": d(h,r,t) = 0 but the reverse d(t,r,h) = 2. Drag to make both small: only r = 0 and t = h. (3) "symmetric relation, RotatE": θ = 180°, a = 1, b = −1: both directions score 0, with t ≠ h (Exercise E6c).</aside>
+</section>
+
+<section class="slide">
+  <h2>Book only: geometry decides what a model can express</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <ul class="clean small">
+          <li><b>Symmetric</b> relations (“is married to”): TransE needs \(\mathbf a+\mathbf r=\mathbf b\) and \(\mathbf b+\mathbf r=\mathbf a\), so \(\mathbf r=\vzero\), \(\mathbf a=\mathbf b\)</li>
+          <li><b>One-to-many</b> (a country and its cities): all tails at the one point \(\mathbf h+\mathbf r\)</li>
+          <li class="fragment"><b>RotatE</b> (Sun et al., 2019), Eq. (9.15): entities in \(\mathbb C^k\), \(\mathbf t\approx\mathbf h\circ\mathbf r\), \(\abs{r_i}=1\). Symmetric = rotation by \(\pi\); inverse = \(\bar{\mathbf r}\); composition adds angles. E.g. \(h=0.6+0.8i\), \(r=-1\): \(t=-0.6-0.8i\), \(tr=h\)</li>
+        </ul>
+        <p class="small fragment">Same parameters per entity (200 reals), same margin loss and negatives: only the geometry differs. <b>Filtered</b> ranking among all 40,943 entities.</p>
+      </div>
+      <table class="dt fragment" style="font-size:16px">
+        <caption>WN18RR, test, filtered (book script ch09_kg.py)</caption>
+        <tr><th></th><th>symmetric</th><th>TransE</th><th>RotatE</th></tr>
+        <tr class="hit"><td class="rowhead">all: MRR</td><td></td><td>0.195</td><td class="good">0.459</td></tr>
+        <tr><td class="rowhead">Hits@10</td><td></td><td>0.460</td><td>0.527</td></tr>
+        <tr><td>derivationally related form</td><td>93%</td><td class="bad">0.398</td><td class="good">0.938</td></tr>
+        <tr><td>verb group</td><td>93%</td><td class="bad">0.305</td><td class="good">0.907</td></tr>
+        <tr><td>similar to</td><td>92%</td><td class="bad">0.227</td><td class="good">1.000</td></tr>
+        <tr><td>also see</td><td>64%</td><td>0.249</td><td>0.602</td></tr>
+        <tr><td>hypernym</td><td>0%</td><td>0.048</td><td>0.165</td></tr>
+        <tr><td>has part</td><td>0%</td><td>0.081</td><td>0.148</td></tr>
+      </table>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. TransE puts the true answer first for 1.7% of test triples, RotatE for 42.2%. Published RotatE: 0.476 MRR. Hierarchies are hard for both: one vector per entity can't place the many children of a node in a tree. Successors of TransE: TransH, TransR, TransD, TorusE. Pitfall: WN18 and FB15k leak inverse triples; an inverse-rule baseline gets 96.9% Hits@10 on WN18. Use WN18RR or FB15k-237.</aside>
+</section>
+
+<section class="slide">
+  <h2>Book only: beyond the basic GNN</h2>
+  <div class="content">
+    <p class="small" style="margin-top:0"><b>Designing a GNN</b> (Zhou et al., 2020): ① find the graph (given, or build it) → ② say what kind it is (directed? typed? changing? fits in memory?) → ③ design the loss (level; supervised, semi- or self-supervised) → ④ build from modules (propagation, sampling, pooling, skips).</p>
+    <div class="cols c4 stretch">
+      <div class="card"><h3>Graph transformers: Graphormer</h3><p>Full attention plus the graph as <b>encodings</b>: a degree vector per node, a learned bias \(b_{\phi(i,j)}\) by shortest-path distance. Validation MAE 0.1234 vs 0.1395 (GIN + virtual node) on PCQM4M; won KDD Cup 2021.</p><p class="small pink"><b>Lesson:</b> attention forgets the graph; put it back as encodings.</p></div>
+      <div class="card"><h3>Space-time: ST-GCN</h3><p>Skeleton joints per frame; <b>temporal edges</b> join the same joint across frames. Three neighbour groups with separate weights. Kinetics 30.7% vs 20.3%; NTU-RGB+D 81.5% / 88.3%.</p><p class="small pink"><b>Lesson:</b> time can become more edges.</p></div>
+      <div class="card"><h3>Heterogeneous: PharmHGT</h3><p>Atoms and BRICS fragments, three edge types, attention per view (R-GCN's idea: weights per relation). ROC-AUC vs D-MPNN: BBBP 95.4 vs 91.9, BACE 86.5 vs 80.9, ClinTox 94.5 vs 89.7.</p><p class="small pink"><b>Lesson:</b> typed edges deserve their own weights.</p></div>
+      <div class="card"><h3>Contrastive: GraphCL, MolCLR</h3><p>Two augmented views, Chapter 5's InfoNCE. MolCLR on ~10 M PubChem molecules: ClinTox 93.2 vs 58.0 from scratch. GraphCL: edge perturbation <b>hurts</b> some molecules.</p><p class="small pink"><b>Lesson:</b> an augmentation claims the label doesn't change.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min, optional. Book §9.6. Ying et al. 2021; Yan et al. 2018; Jiang et al. 2023 (scaffold splits, D-MPNN rerun by the authors); Schlichtkrull et al. 2018; You et al. 2020; Wang et al. 2022. Deleting a bond makes a different molecule, so bond deletion is risky; MolCLR still gains with it, GraphCL's edge perturbation hurt on one molecule dataset: measure it on your data.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: reviews, users and products <span class="sub">Kertkeidkachorn &amp; Shirai (2023)</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1160 190" width="1160" class="chart" aria-label="GraphSAGE on a user-product graph built from training reviews gives a user vector and a product vector; RoBERTa gives a text vector; the three are concatenated and classified into a star rating">
+      <defs><marker id="cs-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <g stroke="#9AA0A6" stroke-width="2"><line x1="40" y1="30" x2="140" y2="20"/><line x1="40" y1="30" x2="140" y2="70"/><line x1="40" y1="80" x2="140" y2="70"/><line x1="40" y1="80" x2="140" y2="120"/><line x1="40" y1="130" x2="140" y2="20"/></g>
+      <g fill="#AECBFA"><circle cx="40" cy="30" r="12"/><circle cx="40" cy="80" r="12"/><circle cx="40" cy="130" r="12"/></g>
+      <g fill="#FFE8A3"><rect x="130" y="10" width="22" height="22" rx="4"/><rect x="130" y="59" width="22" height="22" rx="4"/><rect x="130" y="109" width="22" height="22" rx="4"/></g>
+      <text x="95" y="150" text-anchor="middle" style="font-size:14px;fill:#5F6368">users · products (training reviews only)</text>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#cs-a)"><line x1="180" y1="70" x2="250" y2="70"/><line x1="410" y1="55" x2="520" y2="45"/><line x1="410" y1="85" x2="520" y2="95"/><line x1="410" y1="152" x2="520" y2="148"/><line x1="660" y1="95" x2="730" y2="95"/><line x1="880" y1="95" x2="950" y2="95"/></g>
+      <rect x="255" y="40" width="155" height="60" rx="10" fill="#F0FDF4" stroke="#34A853" stroke-width="2"/><text x="332" y="76" text-anchor="middle" style="font-size:18px;font-weight:700">GraphSAGE</text>
+      <rect x="255" y="125" width="155" height="55" rx="10" fill="#EEF4FE" stroke="#AECBFA" stroke-width="2"/><text x="332" y="158" text-anchor="middle" style="font-size:18px;font-weight:700">RoBERTa</text>
+      <text x="240" y="182" text-anchor="end" style="font-size:15px;font-style:italic;fill:#1A2B4C">“great pad thai, slow service”</text>
+      <g text-anchor="middle" style="font-size:15px;font-weight:700"><rect x="525" y="25" width="130" height="34" rx="6" fill="#AECBFA"/><text x="590" y="47">user vector</text><rect x="525" y="78" width="130" height="34" rx="6" fill="#FFE8A3"/><text x="590" y="100">product vector</text><rect x="525" y="131" width="130" height="34" rx="6" fill="#F5B5CF"/><text x="590" y="153">text vector</text></g>
+      <rect x="735" y="65" width="145" height="60" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="807" y="91" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#E0006C">concatenate,</text><text x="807" y="112" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#E0006C">classify (CE)</text>
+      <text x="1030" y="102" text-anchor="middle" style="font-size:22px;fill:#F29900">★★★★☆</text>
+    </svg>
+    <div class="cols wide-left mt" style="align-items:start">
+      <table class="dt compare">
+        <tr><th>accuracy (%)</th><th>IMDB</th><th>Yelp-2013</th><th>Yelp-2014</th></tr>
+        <tr><td class="rowhead">graph alone</td><td>32.6</td><td>46.7</td><td>46.2</td></tr>
+        <tr><td class="rowhead">text alone (RoBERTa)</td><td>48.3</td><td>67.2</td><td>67.3</td></tr>
+        <tr class="hit fragment"><td class="rowhead">text + user–product graph</td><td class="good">54.4</td><td class="good">72.2</td><td class="good">72.1</td></tr>
+      </table>
+      <div class="fragment"><p style="margin-top:0"><b>Structure and content are complementary</b>: the graph says who and what; the text says how this review feels. Best published on both Yelp sets at the time (MA-BERT stayed ahead on IMDB, 57.3).</p><p class="small">Split discipline: the graph uses <b>training reviews only</b>, or a test review's own edge would leak into its prediction. Limit: sparse users and products.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. Tang et al. 2015 benchmarks: IMDB 84,919 reviews by 1,310 users of 1,635 movies, 10 levels; Yelp-2013 78,966 and Yelp-2014 231,163, 5 levels. Gains +6.1, +5.0, +4.8 points. RoBERTa comes in Chapter 10. The gain depends on the density of each graph.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: the state of the art</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="globe"></i></div><h3>Science</h3><p>The largest successes are where the graph is physical: GraphCast forecasts weather on a multi-mesh over the sphere; GNoME screens crystals; message-passing networks screen molecules for drugs.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="layers"></i></div><h3>Architecture</h3><p>Graph transformers that combine local message passing with global attention and graph positional encodings, such as GPS, lead many molecular benchmarks. The Open Graph Benchmark gives large, realistically split datasets.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="chainlink"></i></div><h3>Graphs and LLMs</h3><p>As of 2026, the most visible use of graphs beside language models is <b>retrieval</b>: GraphRAG builds a knowledge graph from documents with an LLM and retrieves from it (Chapter 12). FourCorners grounds Thai legal answers in statutes and court decisions.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min, optional. Lam et al. 2023; Merchant et al. 2023; Stokes et al. 2020; Rampášek et al. 2022; Hu et al. 2020 (OGB); Edge et al. 2024.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:16px;gap:6px">
+      <li class="fragment"><span>A graph is described by \(\mA\), \(\mathbf D\) and \(\mathbf L=\mathbf D-\mA\). \(\mA^k\) counts walks; \(\vf\T\mathbf L\vf\) measures smoothness</span></li>
+      <li class="fragment"><span>Node numbering is arbitrary, so graph models must be <b>permutation equivariant</b> (node outputs) or <b>invariant</b> (graph outputs): shared weights and order-free aggregation</span></li>
+      <li class="fragment"><span>In matrix form a layer is \(\sigma(\hat{\mA}\mH\mW)\). The GCN's \(\tilde{\mathbf D}^{-1/2}(\mA+\mI)\tilde{\mathbf D}^{-1/2}\): self-loops keep the node, normalisation keeps the scale. Cora: 54.9% → 80.3%</span></li>
+      <li class="fragment"><span><b>GraphSAGE</b> samples and concatenates; <b>GAT</b> learns weights with attention masked by \(\mA\); a <b>readout</b> gives graph vectors; use a <b>sum</b> when counts matter (GIN, WL)</span></li>
+      <li class="fragment"><span>CNNs, Transformers and GNNs are all <b>message passing</b>: on a grid, a complete graph and the data's graph. The graph can also enter the loss as a soft prior</span></li>
+      <li class="fragment"><span>Depth hurts GNNs: <b>over-smoothing</b> and over-squashing. <b>Homophily</b> is an assumption to check</span></li>
+      <li class="fragment"><span>Book: shallow embeddings are transductive and defined up to a rotation; TransE translates (a triplet loss), RotatE rotates and handles symmetric relations</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:14.5px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Stack many GNN layers, as with a CNN</td><td>2–3 layers; residuals or global information if far nodes matter</td><td>Accuracy falls and node vectors become alike as layers are added</td></tr>
+      <tr><td>Forget self-loops or normalisation</td><td>\(\tilde{\mA}=\mA+\mI\) and \(\tilde{\mathbf D}^{-1/2}\tilde{\mA}\tilde{\mathbf D}^{-1/2}\) (or a mean)</td><td>Cora: 79.1% without self-loops, 76.1% unnormalised, vs 80.3%</td></tr>
+      <tr><td>Let test edges into message passing for link prediction</td><td>Remove test (and validation) edges from the propagation graph</td><td>Suspiciously high scores that drop on a time-based split</td></tr>
+      <tr><td>Feed an adjacency matrix to an MLP or CNN</td><td>Message passing with an order-free aggregator</td><td>Renumber the nodes: the prediction changes</td></tr>
+      <tr><td>Use shallow embeddings for new nodes</td><td>A GNN (GraphSAGE, GCN) computing vectors from features and neighbours</td><td>New users get no, or random, embeddings</td></tr>
+      <tr><td>Use a mean where counts matter</td><td>Sum aggregation and sum readout (GIN)</td><td>MUTAG: GCN with mean readout below an MLP on atom counts</td></tr>
+      <tr><td>Report one split and one seed</td><td>Mean and spread over seeds and random splits</td><td>Our GCN ranged 77.3–82.9% over 10 splits</td></tr>
+      <tr><td>Assume neighbours are similar</td><td>Measure homophily; separate self and neighbours if it is low</td><td>A GNN does worse than an MLP on the node features</td></tr>
+      <tr><td>Benchmark on WN18 or FB15k</td><td>WN18RR or FB15k-237</td><td>A “look up the inverse” rule scores highly</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>node classification of learned node vectors (semi-supervised: few labels, whole graph); link prediction and KG completion by scoring pairs or triples; graph classification of a pooled vector</div>
+      <div><h4>Model</h4>graphs: <b>message passing</b> with shared weights and order-free aggregation (GCN with symmetric normalisation, GraphSAGE, GAT, GIN); sum, mean or max readout; <b>few layers</b>. CNN = grid, Transformer = complete graph</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{CE}}\) on labelled nodes (move 1); \(\regterm{\lambda\,\mathrm{tr}(\mathbf P\T\mathbf L\mathbf P)}\) as a soft homophily prior (move 3, <span class="pill pink">prior</span>); TransE margin loss against corrupted triples (move 1, the triplet loss)</div>
+      <div><h4>Evaluation</h4>accuracy as mean and spread over seeds and splits; filtered MRR and Hits@10; transductive versus inductive; test edges out of message passing; leak-free KG benchmarks</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist" style="font-size:15.5px">
+      <li><div><span class="pill green">compute</span> The path \(1-2-3-4\), \(\mX=(1,0,0,1)\T\), \(\mW=(2)\). (a) \(\tilde{\mA}\) and \(\tilde d_i\). (b) \(\hat{\mA}\) of Eq. (9.5). (c) \(\hat{\mA}\mX\mW\). (d) Node 2's value with the mean \(\tilde{\mathbf D}^{-1}\tilde{\mA}\) instead.</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Prove \(\vf\T\mathbf L\vf=\sum_{\text{edges}}(f_i-f_j)^2\). (b) Conclude \(\mathbf L\) is positive semidefinite. (c) Show \(\mathbf L\symbf1=\vzero\). (d) For a graph with two connected components, find two orthogonal vectors with \(\mathbf L\vf=\vzero\).</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Show one GCN layer is permutation equivariant. (b) Show a GCN followed by a sum readout is invariant. (c) Is GraphSAGE with an LSTM aggregator over neighbours in a fixed order equivariant? What does the paper's random order buy?</div></li>
+      <li><div><span class="pill green">compute</span> On the path \(1-2-3\) with self-loops, \(\mathbf P=\tilde{\mathbf D}^{-1}\tilde{\mA}\). (a) Write \(\mathbf P\) and its stationary distribution \(\boldsymbol\pi\). (b) For \(\vx=(7,0,0)\), compute \(\mathbf P\vx\) and \(\lim\mathbf P^k\vx\). (c) What does this say about a 50-layer GCN on this graph?</div></li>
+      <li><div><span class="pill yellow">concept</span> (a) Run 1-WL on the 4-node path and the 4-node star: can it tell them apart? (b) All features 1, no self-loops: one layer of mean and of sum aggregation. Which separates them? (c) Sum each graph's node values from (b). Why does GIN apply an MLP before the sum readout?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: d̃ = (2, 3, 3, 2); Â₁₁ = Â₄₄ = 1/2, Â₂₂ = Â₃₃ = Â₂₃ = 1/3, Â₁₂ = Â₃₄ = 1/√6 = 0.408; XW = (2, 0, 0, 2); ÂXW = (1, 0.816, 0.816, 1); mean, node 2: (2 + 0 + 0)/3 = 0.667. E2: (a) the Laplacian derivation slide; (b) a sum of squares ≥ 0; (c) each row of L sums to d_i − d_i = 0; (d) the indicator vectors of the two components (disjoint supports, so orthogonal). E3: (a) P Â Pᵀ P H W = P Â H W, σ entrywise; (b) 1ᵀ P H = 1ᵀ H; (c) no: the output depends on the order the neighbours are read; a random order at every step trains it to be roughly order-insensitive (equivariant in expectation, not exactly). E4: P = [[1/2, 1/2, 0], [1/3, 1/3, 1/3], [0, 1/2, 1/2]]; π = (2, 3, 2)/7; Px = (3.5, 2.333, 0); limit πᵀx = 2 at every node; (c) a 50-layer GCN gives every node (almost) the same vector, up to degree scaling: over-smoothing. E5: (a) round 1 gives path {1,1,2,2} and star {3,1,1,1} as degree colours: different, WL separates them; (b) mean: {1,1,1,1} for both; sum: {1,2,2,1} vs {3,1,1,1}: the sum separates them; (c) 6 and 6 (twice the edges): the sum readout of the raw sums can't tell them apart; an MLP first (e.g. squares: 10 vs 12) makes the readout injective.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist" style="font-size:15.5px;counter-reset:ex 5">
+      <li><div><span class="pill green">compute</span> L1 distance in 2-D: \(\mathbf h=(0,0)\), \(\mathbf r=(1,0)\), \(\mathbf t=(1,0.2)\). (a) \(d(h,r,t)\), and \(d\) for the corrupted tails \((0,1)\) and \((1,0.5)\). (b) The margin loss of each with \(\gamma=1\). Which gives a gradient? (c) Show with RotatE in one complex coordinate that a rotation can model a symmetric relation between \(a=1\) and \(b=-1\).</div></li>
+      <li><div><span class="pill green">compute</span> Count the parameters of (a) our 2-layer GCN on Cora (1,433 features, 16 hidden, 7 classes, with biases); (b) a GraphSAGE layer from 1,433 to 64 features. Why does (b) have about twice the weights of a GCN layer of the same size?</div></li>
+      <li><div><span class="pill pink">design a loss</span> A Thai online marketplace recommends products. It has a user–product purchase graph, product descriptions, and many <b>new products every day</b> with no purchases yet. Propose the model, the loss (which move; any prior, tagged <span class="pill pink">prior</span> or <span class="pill red">fix</span>), the metric and the split. What happens to a new product in your design?</div></li>
+      <li><div><span class="pill red">debug</span> A student's link predictor: a 10-layer GCN without self-loops; messages passed on the full graph, test edges included; DeepWalk vectors for new users, trained before they joined; Hits@10 on one random split. A GNN then loses to an MLP on a fraud graph: “GNNs don't work”. Find every problem and the fix.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E6: (a) 0.2; 2 and 0.5; (b) [1 + 0.2 − 2]₊ = 0 (no gradient: an easy negative); [1 + 0.2 − 0.5]₊ = 0.7 (gradient); (c) r = e^{iπ} = −1: a·r = −1 = b and b·r = 1 = a. E7: (a) 1,433·16 + 16 + 16·7 + 7 = 23,063 (the table's count); (b) 64·(2·1,433) + 64 = 183,488 vs 1,433·64 + 64 = 91,776 for a GCN layer: the concatenation [h_v; agg] doubles the input. E8: GraphSAGE (inductive) on the purchase graph with description features as node inputs; link prediction loss: binary CE on purchased pairs vs sampled non-purchased pairs (move 1), or BPR; optionally a homophily prior; metric recall@k / Hits@k or MRR on future purchases; split by time, future edges removed from message passing; a new product gets a vector from its description through the shared weights (cold start), and improves as purchases arrive. E9: (1) 10 layers: over-smoothing → 2–3, residuals; (2) no self-loops → add; (3) test edges in message passing → remove; (4) DeepWalk for new users → transductive, use GraphSAGE/GCN; (5) one split → several seeds and splits, time-based; (6) GNN < MLP on fraud: heterophily or over-smoothing; measure homophily, separate self and neighbours. The conclusion doesn't follow.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="sparkle"></i></div><h3>Chapter 10: Pre-training, Large Language Models, and Multimodal Learning</h3><p>We now have an architecture for every structure in this course: vectors, grids, sequences, sets and graphs. But every one was trained on labels, and labels are scarce: Cora gave us 140. Chapter 7's word2vec learned from text with no labels at all. Next: let the data <b>label itself</b>, predict the next token of billions of sentences, and the Transformer becomes a large language model. <b>The task, not the architecture, changes from here on.</b></p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Try exercises E1–E9. Play with the demos again from the course site. Further reading: Kipf &amp; Welling (2017) is short and clear; Hamilton (2020), <em>Graph Representation Learning</em>, covers the field; Bronstein et al. (2021) develop the grand unification in full.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 5 · Modern CNN Architectures and Transfer Learning · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 5"
+      data-pdf="pdf/ch05-modern-cnns.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 5</div>
+    <h1>Modern CNN Architectures and Transfer Learning</h1>
+    <div class="subtitle">Residual and efficient networks, too little data, and learning a distance</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 5 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 15 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 (ResNet) 28 · Part 2 (cheaper convolutions) 17 · break 10 · Part 3 (augmentation and transfer learning) 32 · Part 4 (Siamese networks) 30 · case study and wrap-up 10. Four live demos (residual gradient, depthwise cost, augmentation, triplet): present from the browser, not the PDF. Students should know convolution arithmetic, GAP and the FashionMNIST CNN from Chapter 4. The Going-further slides are optional if time is short.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 2 MIN</div>
+      <p>(1) In Chapter 4, VGG-16 beat VGG-11. Train a plain 20-layer and a plain 56-layer CNN with the same recipe. Which one has the lower <b>training</b> error?</p>
+      <p>(2) Our waste sorter has about 300 photos per bin. ResNet-50 has 25.6 million parameters. Would you train it from scratch?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How do we train a network that is very deep, run it on a phone, teach it with a few hundred photos, and let it recognise a class it has never seen?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. (1) Most students say the deeper one. It's the 20-layer one, even on the training set: the degradation problem, Part 1. (2) No: it would memorise 300 photos. Start from a network that has already learned to see (Part 3). The last clause of the big question is Part 4: one photo of a new item should be enough.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>explain the <b>degradation problem</b>, and derive why a residual block's gradient contains an identity term, \(\mI+\pd{F}{\vx}\)</span></li>
+      <li><span>count the parameters and multiply–adds of <b>bottleneck, 1×1, depthwise-separable</b> and inverted-residual blocks, and derive the cost ratio \(1/C_{\text{out}}+1/f^2\)</span></li>
+      <li><span>use <b>data augmentation</b> correctly: label-preserving transforms, on the training set only</span></li>
+      <li><span><b>fine-tune</b> a pretrained network: freeze or unfreeze, the right input normalisation, discriminative learning rates</span></li>
+      <li><span>build a <b>Siamese network</b>, and derive what the contrastive and triplet losses do to the embedding, including why most random triplets give no gradient</span></li>
+      <li><span>evaluate a <b>verification</b> system with a threshold chosen on validation data</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Start from a pretrained network, or compare embeddings instead of predicting a fixed class</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card pink"><div class="icon-lg"><i data-icon="fingerprint"></i></div><h3>e-KYC</h3><p>A selfie against the ID-card photo when opening a bank account: a Siamese comparison, required by BoT rules.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="smartphone"></i></div><h3>On-device vision</h3><p>MobileNets run in real time on phones, built from depthwise-separable blocks.</p></div>
+      <div class="card pink"><div class="icon-lg"><i data-icon="health"></i></div><h3>Chest X-rays</h3><p>A Chula team's heatmaps, far sharper than Grad-CAM: today's case study.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cart"></i></div><h3>Visual search</h3><p>Photograph a product, get similar items, searched by embedding distance.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="user"></i></div><h3>Face recognition</h3><p>FaceNet: 128 numbers per face; the same person lands close together.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="camera"></i></div><h3>Re-identification</h3><p>The same pedestrian across cameras, with a triplet loss.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="sun"></i></div><h3>Agriculture</h3><p>ImageNet networks fine-tuned on leaf photos: 26 diseases of 14 crops.</p></div>
+      <div class="card hero"><div class="icon-lg"><i data-icon="box"></i></div><h3>Running example</h3><p>The waste sorter: a few hundred photos per bin, new brands every month.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Sources: BoT e-KYC and biometric guidelines (2019, 2023); Howard et al. (2019) MobileNetV3; Preechakul et al. (2022) PYLON; Jing et al. (2015, Pinterest), Zhang et al. (2018, Alibaba); Schroff et al. (2015); Hermans et al. (2017); Mohanty et al. (2016). Remote sensing (EuroSAT, fine-tuned ImageNet networks) is a ninth example in the book.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Same heart again: the model gets deeper, θ starts somewhere better, and ℓ gets a new job</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the model M highlighted: today M is a CNN">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hb-b)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;font-weight:700;fill:#E0006C">M</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-p)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: an image; <span style="color:#3B5BA9;font-weight:700">y</span>: a class, <em>or</em> "same / different" for a pair of images</li>
+        <li class="fragment"><b class="pink">M</b>: a <b>residual</b> CNN (deep) or an <b>efficient</b> one (cheap)</li>
+        <li class="fragment">\(\vtheta\): no longer random. It starts at \(\vtheta^0\), <b>pretrained</b> on ImageNet</li>
+        <li class="fragment">\(\ell\): cross-entropy, or a new loss on <b>distances</b> between embeddings</li>
+        <li class="fragment">Learning: the same loop as Chapters 2–4</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Three of the four parts change one element of the heartbeat: Part 1–2 the model, Part 3 the starting point θ⁰ (and the data, through augmentation), Part 4 the loss.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Two tasks today: classification with little data, and verification</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>image → class (as in Ch 4), and a new task: <b>are these two images of the same thing?</b> Labels, or same/different pairs; verification reduces to a <b>distance plus a threshold</b></div>
+      <div><h4>Model</h4>grid → CNN, made deep with <b>residual blocks</b> and cheap with 1×1 and depthwise-separable convolutions; for verification, <b>one shared encoder</b> applied to both images</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{cross-entropy}}+\reg\,\regterm{\norm{\vw-\vw^0}_2^2}\) to stay near the pretrained weights; for embeddings a \(\dataterm{\text{contrastive}}\) or \(\dataterm{\text{triplet}}\) loss whose <b>margin</b> prevents collapse</div>
+      <div><h4>Evaluation</h4>top-1 accuracy; for verification the true-positive rate at a <b>fixed false-positive rate</b>, threshold set on validation; no identity (person, item, class) in both training and test</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~28 min) -->
+<section class="slide divider" data-title="Going deeper: residual networks">
+  <p class="tagline">Deeper plain networks train worse. One identity shortcut per block fixes it.</p>
+  <aside class="notes">Part 1 · ~28 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>An experiment that shouldn't happen <span class="sub">He, Zhang, Ren &amp; Sun, Microsoft Research, 2015</span></h2>
+  <div class="content">
+    <p>Two plain CNNs on CIFAR-10, 20 and 56 layers, both with He initialisation and batch normalisation. The 56-layer network has <b>higher training error</b>, not just higher test error.</p>
+    <div class="block info mt fragment">
+      <div class="block-title">Why that's strange</div>
+      <div class="block-body">Take the trained 20-layer network and add 36 layers that compute the <b>identity</b>. That's a 56-layer network exactly as good. So a solution at least as good as the shallow one <b>exists</b>. The optimiser just doesn't find it.</div>
+    </div>
+    <div class="poll mt fragment">
+      <div class="question">So what is the deeper network's problem?</div>
+      <ol class="options" style="max-width:820px">
+        <li><b>A</b>Overfitting: it has too many parameters</li>
+        <li><b>B</b>Vanishing gradients: nothing reaches the first layers</li>
+        <li class="correct fragment"><b>C</b>Optimisation: it is harder to train, even with healthy gradients</li>
+        <li><b>D</b>A bug in the test set</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~3 min. A: overfitting means low training error and high test error; here the training error is the problem. B: both networks use He init and batch norm, which keep the forward signal and the gradients at a reasonable scale (Ch 3); next slide shows the gradient doesn't vanish. He et al. called this the degradation problem.</aside>
+</section>
+
+<section class="slide">
+  <h2>We can reproduce it on FashionMNIST</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <figure class="fig"><svg viewBox="0 0 620 330" width="560" class="chart" aria-label="Training error: plain 20 layers 9.0%, plain 56 layers 21.1%; residual 20 layers 5.4%, residual 56 layers 9.2%" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><line x1="70" y1="290" x2="600" y2="290" stroke="#EEF0F2" stroke-width="1"/><text x="60" y="295" text-anchor="end" style="font-size:14px;font-weight:400;fill:#5F6368">0%</text><line x1="70" y1="245" x2="600" y2="245" stroke="#EEF0F2" stroke-width="1"/><text x="60" y="250" text-anchor="end" style="font-size:14px;font-weight:400;fill:#5F6368">5%</text><line x1="70" y1="200" x2="600" y2="200" stroke="#EEF0F2" stroke-width="1"/><text x="60" y="205" text-anchor="end" style="font-size:14px;font-weight:400;fill:#5F6368">10%</text><line x1="70" y1="155" x2="600" y2="155" stroke="#EEF0F2" stroke-width="1"/><text x="60" y="160" text-anchor="end" style="font-size:14px;font-weight:400;fill:#5F6368">15%</text><line x1="70" y1="110" x2="600" y2="110" stroke="#EEF0F2" stroke-width="1"/><text x="60" y="115" text-anchor="end" style="font-size:14px;font-weight:400;fill:#5F6368">20%</text><line x1="70" y1="65" x2="600" y2="65" stroke="#EEF0F2" stroke-width="1"/><text x="60" y="70" text-anchor="end" style="font-size:14px;font-weight:400;fill:#5F6368">25%</text><line x1="70" y1="290" x2="600" y2="290" stroke="#5F6368" stroke-width="1.4"/><rect x="145" y="209" width="80" height="81" rx="4" fill="#6B83AC"/><text x="185" y="201" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C">9.0%</text><rect x="235" y="241.4" width="80" height="48.6" rx="4" fill="#E0006C"/><text x="275" y="233.4" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#E0006C">5.4%</text><text x="230" y="316" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124">20 layers</text><rect x="385" y="100.1" width="80" height="189.9" rx="4" fill="#6B83AC"/><text x="425" y="92.1" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1A2B4C">21.1%</text><rect x="475" y="207.2" width="80" height="82.8" rx="4" fill="#E0006C"/><text x="515" y="199.2" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#E0006C">9.2%</text><text x="470" y="316" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124">56 layers</text><text x="22" y="160" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368" transform="rotate(-90 22 160)">training error</text><rect x="250" y="14" width="16" height="16" rx="3" fill="#6B83AC" stroke="none" stroke-width="1.5"/><text x="273" y="27" text-anchor="start" style="font-size:15px;font-weight:400;fill:#202124">plain</text><rect x="330" y="14" width="16" height="16" rx="3" fill="#E0006C" stroke="none" stroke-width="1.5"/><text x="353" y="27" text-anchor="start" style="font-size:15px;font-weight:400;fill:#202124">with identity shortcuts</text></svg><figcaption>Depth \(6n+2\), batch norm everywhere, SGD with momentum, 8 epochs on 10,000 images. Same recipe for every network.</figcaption></figure>
+      <div>
+        <div class="card red fragment"><h3>Plain: deeper is worse</h3><p>56 layers: <b>21.1%</b> training error, more than twice the 9.0% of 20 layers.</p></div>
+        <div class="card green mt fragment"><h3>Add identity shortcuts</h3><p>Change nothing else: the 56-layer network drops to <b>9.2%</b>, less than half its plain twin.</p></div>
+        <div class="card mt fragment"><h3>And the gradient doesn't vanish</h3><p>In the plain 56-layer net at initialisation, the gradient at the first block is <b>larger</b> than at the last. The problem is the landscape, not the gradient's size.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book script ch05_degradation.py. In this short budget the residual 56-layer network has only caught up with the plain 20-layer one (9.2% vs 9.0%), and the residual 20-layer is at 5.4%: the shortcut removes most of the penalty for depth; with longer training (as in the paper) depth starts to pay.</aside>
+</section>
+
+<section class="slide">
+  <h2>The residual block</h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <div>
+        <p>If identity layers are hard to learn, <b>build the identity in</b> and let the layers learn only the change:</p>
+        <div class="eq"><div class="eq-label">Residual block (Eq. 5.1)</div>\[\symbf{a}=\mathrm{ReLU}\big(\vx+F(\vx)\big)\]\[F(\vx)=\mathrm{BN}\big(\mW_2*\mathrm{ReLU}(\mathrm{BN}(\mW_1*\vx))\big)\]</div>
+        <ul class="clean small mt">
+          <li class="fragment">\(*\) is a 3×3 convolution; \(\vx\), \(F(\vx)\), \(\symbf{a}\) all have shape \((C,H,W)\)</li>
+          <li class="fragment">The path around the layers: the <b>shortcut</b> or <b>skip connection</b></li>
+          <li class="fragment">\(F\) is the <b>residual</b>: what must be added to the input to get the output</li>
+        </ul>
+      </div>
+      <figure class="fig"><svg viewBox="0 0 860 440" width="760" class="chart" aria-label="(a) a plain block: two 3x3 convolutions then ReLU. (b) the same with the input added before the last ReLU" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="rb-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="rb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs><text x="190" y="34" text-anchor="middle" style="font-size:20px;font-weight:600;fill:#EA4335;font-style:italic">x</text><line x1="190" y1="40" x2="190" y2="54" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="75" y="56" width="230" height="42" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="190" y="83" text-anchor="middle" style="font-size:18px;font-weight:600;fill:#202124">3×3 conv · BN · ReLU</text><line x1="190" y1="98" x2="190" y2="122" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="75" y="124" width="230" height="42" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="190" y="151" text-anchor="middle" style="font-size:18px;font-weight:600;fill:#202124">3×3 conv · BN</text><line x1="190" y1="166" x2="190" y2="190" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="130" y="192" width="120" height="34" rx="8" fill="#fff" stroke="#9AA0A6" stroke-width="1.5"/><text x="190" y="215" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">ReLU</text><line x1="190" y1="226" x2="190" y2="250" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><text x="190" y="272" text-anchor="middle" style="font-size:20px;font-weight:600;fill:#3B5BA9;font-style:italic">a</text><text x="190" y="304" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#202124">(a) plain block</text><text x="590" y="34" text-anchor="middle" style="font-size:20px;font-weight:600;fill:#EA4335;font-style:italic">x</text><line x1="590" y1="40" x2="590" y2="54" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="475" y="56" width="230" height="42" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="590" y="83" text-anchor="middle" style="font-size:18px;font-weight:600;fill:#202124">3×3 conv · BN · ReLU</text><line x1="590" y1="98" x2="590" y2="122" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="475" y="124" width="230" height="42" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="590" y="151" text-anchor="middle" style="font-size:18px;font-weight:600;fill:#202124">3×3 conv · BN</text><line x1="590" y1="166" x2="590" y2="183" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><circle cx="590" cy="198" r="14" fill="#fff" stroke="#E0006C" stroke-width="2.5"/><text x="590" y="205" text-anchor="middle" style="font-size:22px;font-weight:700;fill:#E0006C">+</text><path d="M590,44 H733.0 V198 H608" fill="none" stroke="#E0006C" stroke-width="3" marker-end="url(#rb-p)"/><text x="741" y="116" text-anchor="start" style="font-size:15px;font-weight:700;fill:#E0006C">identity: x</text><line x1="590" y1="212" x2="590" y2="236" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="530" y="238" width="120" height="34" rx="8" fill="#fff" stroke="#9AA0A6" stroke-width="1.5"/><text x="590" y="261" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">ReLU</text><line x1="590" y1="272" x2="590" y2="296" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><text x="590" y="318" text-anchor="middle" style="font-size:20px;font-weight:600;fill:#3B5BA9;font-style:italic">a</text><text x="590" y="350" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#202124">(b) residual block</text></svg></figure>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The addition happens before the last ReLU.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why it helps: what a block does by default</h2>
+  <div class="content">
+    <p>At initialisation, or when weight decay pushes them down, the weights are small, so \(F(\vx)\approx\vzero\).</p>
+    <div class="cols stretch mt">
+      <div class="card red fragment"><h3>Plain block</h3><p>\(\mathrm{ReLU}(\vzero)=\vzero\). It <b>destroys</b> its input. A deep plain stack starts as a chain of near-zero maps.</p></div>
+      <div class="card green fragment"><h3>Residual block</h3><p>\(\mathrm{ReLU}(\vx)=\vx\) (after a ReLU, \(\vx\ge0\)). It <b>passes its input through</b>. A deep residual network starts close to a shallow one.</p></div>
+    </div>
+    <p class="lead center mt-lg fragment">Each block only has to learn a <span class="em">correction</span>. A block that isn't needed can switch itself off: the network decides how deep it needs to be.</p>
+  </div>
+  <aside class="notes">~2 min. That's the forward-pass picture. Next: the backward pass.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why the shortcut helps the gradient <span class="sub">We know: the Jacobian of a sum is the sum of the Jacobians; the chain rule multiplies them (Ch 2). Drop the final ReLU: \(\vx_{l+1}=\vx_l+F_l(\vx_l)\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\pd{\vx_{l+1}}{\vx_l} = \pd{\vx_l}{\vx_l}+\pd{F_l}{\vx_l}\]</div><div class="why">derivative of a sum</div>
+      <div class="fragment" data-step="1">\[= \hero{\mI}+\pd{F_l}{\vx_l}\]</div><div class="why fragment" data-step="1">\(\partial\vx/\partial\vx=\mI\)</div>
+      <div class="fragment" data-step="2">\[\vx_L = \vx_l+\hero{\textstyle\sum_{i=l}^{L-1}F_i(\vx_i)}\]</div><div class="why fragment" data-step="2">unroll \(\vx_{i+1}=\vx_i+F_i\) from \(l\) to \(L\)</div>
+      <div class="fragment" data-step="3">\[\pd{\loss}{\vx_l} = \pd{\loss}{\vx_L}\,\pd{\vx_L}{\vx_l}\]</div><div class="why fragment" data-step="3">chain rule</div>
+      <div class="fragment" data-step="4">\[= \pd{\loss}{\vx_L}\Big(\hero{\mI}+\pd{}{\vx_l}\textstyle\sum_{i=l}^{L-1}F_i(\vx_i)\Big)\]</div><div class="why fragment" data-step="4">differentiate the unrolled sum</div>
+    </div>
+    <div class="eq mt fragment" data-step="5"><div class="eq-label">So (Eq. 5.2): the top gradient reaches every block directly, with no weight matrix in between</div>\[\pd{\loss}{\vx_l}=\underbrace{\pd{\loss}{\vx_L}}_{\text{passed straight down}}+\underbrace{\pd{\loss}{\vx_L}\,\pd{}{\vx_l}\sum_{i=l}^{L-1}F_i(\vx_i)}_{\text{through the layers}}\]</div>
+  </div>
+  <aside class="notes">~4 min. The identity-mapping version of ResNet (He et al. 2016b) drops the final ReLU exactly like this. In a plain network x_{l+1} = G_l(x_l), the gradient is a product of L − l Jacobians, which shrinks or grows exponentially unless every factor is close to the identity. The residual block gives each factor that identity for free.</aside>
+</section>
+
+<section class="slide">
+  <h2>The +1 in numbers</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div class="block example">
+        <div class="block-title">10 scalar layers, each layer's own derivative 0.1</div>
+        <div class="block-body">Plain: \(0.1^{10}=10^{-10}\). The bottom layers get essentially nothing.<br><span class="fragment">Residual: \((1+0.1)^{10}\approx\mathbf{2.59}\). The bottom gets the same order of magnitude as the top.</span></div>
+      </div>
+      <div>
+        <div class="think fragment">
+          <div class="label"><i data-icon="pen"></i> YOUR TURN · 1 MIN</div>
+          <p>Redo the residual product with layer derivatives of \(-0.1\).</p>
+        </div>
+        <p class="answer fragment" style="font-size:19px;margin:10px 0 0">\(0.9^{10}\approx0.35\): still of order one. Plain: \((-0.1)^{10}=10^{-10}\) again.</p>
+      </div>
+    </div>
+    <div class="block alert mt-lg fragment">
+      <div class="block-title">Careful with the conclusion</div>
+      <div class="block-body small">The shortcut doesn't make the gradient exactly right: Eq. 5.2 still has its second term, and a product of factors \(1+\varepsilon_i\) can still drift. What changes is the <b>default</b>: with small weights a plain block's Jacobian is close to zero, a residual block's close to \(\mI\).</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the gradient on its way down</h2>
+  <div class="content top">
+    <div class="demo" data-demo="resgrad" data-fprime="0.1" data-depth="10"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Default: F′ = 0.1, L = 10: plain 10⁻¹⁰, residual 2.594, as on the previous slide. (2) Set F′ = −0.1: residual 0.349 (the your-turn answer). (3) Push L to 50: plain vanishes off the chart, residual stays within a few orders of magnitude. (4) Add spread ±0.3 and click "new random layers": the plain curve jumps around by orders of magnitude, the residual one stays near 1. (5) Caveat: F′ = 0.5 with L = 50 explodes even with shortcuts; F′ near −1 cancels the shortcut. Exercise E1 is this with three blocks.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: an identity shortcut, not a learned one</h2>
+  <div class="content">
+    <p>The maths says the gradient benefits from a path whose Jacobian is <b>exactly</b> \(\mI\). So the shortcut has no weights, no ReLU and no scaling.</p>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>They tested the alternatives</h3><p>Scale the shortcut by 0.5, gate it, put a 1×1 conv or dropout on it: every one trained <b>worse</b> on a 110-layer network (He et al., 2016b).</p></div>
+      <div class="card fragment"><h3>Why</h3><p>Anything on the shortcut puts a <b>product of factors</b> back into the gradient: \(0.5^{L}\) is the plain network's problem again.</p></div>
+      <div class="card hero fragment"><h3>Pre-activation</h3><p>Move BN and ReLU <b>inside</b> the residual branch, so nothing sits on the path from \(\vx_l\) to \(\vx_L\). That trained a <b>1001-layer</b> network.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. "Identity Mappings in Deep Residual Networks", ECCV 2016. The same reasoning is why Transformers (Ch 8) use pre-norm residual blocks.</aside>
+</section>
+
+<section class="slide">
+  <h2>When the shapes change: the projection shortcut</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1.25fr;align-items:start">
+      <div>
+        <p class="small">Twice per stage a ResNet halves \(H,W\) (stride 2) and doubles the channels. Then \(\vx+F(\vx)\) doesn't fit. Put a strided 1×1 conv \(\mW_s\) on the shortcut:</p>
+        <div class="eq"><div class="eq-label">Eq. 5.3</div>\[\symbf{a}=\mathrm{ReLU}\big(\mW_s*\vx+F(\vx)\big)\]\[\shaped{\mW_s*\vx}{2C\times H/2\times W/2}\ \text{ from }\ \shaped{\vx}{C\times H\times W}\]</div>
+        <ul class="clean small mt">
+          <li class="fragment">\(C=64\): \(64\cdot128=8{,}192\) weights, tiny next to the block</li>
+          <li class="fragment">Used <b>only</b> where the shape changes; everywhere else the shortcut stays the identity</li>
+          <li class="fragment"><code>bias=False</code>: each conv is followed by BN, whose shift \(\beta\) makes a bias redundant (Ch 3)</li>
+        </ul>
+      </div>
+      <div>
+<pre class="code" style="font-size:14.5px"><span class="k">class</span> <span class="f">Block</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self, c_in, c_out, stride):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.conv1 = nn.<span class="f">Conv2d</span>(c_in, c_out, <span class="n">3</span>, stride, <span class="n">1</span>, bias=<span class="k">False</span>)
+        self.bn1 = nn.<span class="f">BatchNorm2d</span>(c_out)
+        self.conv2 = nn.<span class="f">Conv2d</span>(c_out, c_out, <span class="n">3</span>, <span class="n">1</span>, <span class="n">1</span>, bias=<span class="k">False</span>)
+        self.bn2 = nn.<span class="f">BatchNorm2d</span>(c_out)
+        self.short = nn.<span class="f">Identity</span>()            <span class="c"># the default</span>
+        <span class="k">if</span> stride != <span class="n">1</span> <span class="k">or</span> c_in != c_out:      <span class="c"># W_s, Eq. (5.3)</span>
+            self.short = nn.<span class="f">Sequential</span>(
+                nn.<span class="f">Conv2d</span>(c_in, c_out, <span class="n">1</span>, stride, bias=<span class="k">False</span>),
+                nn.<span class="f">BatchNorm2d</span>(c_out))
+
+    <span class="k">def</span> <span class="f">forward</span>(self, x):                     <span class="c"># x: (N,c_in,H,W)</span>
+        Fx = self.<span class="f">bn2</span>(self.<span class="f">conv2</span>(F.<span class="f">relu</span>(self.<span class="f">bn1</span>(self.<span class="f">conv1</span>(x)))))
+        <span class="k">return</span> F.<span class="f">relu</span>(self.<span class="f">short</span>(x) + Fx)     <span class="c"># Eq. (5.1)</span></pre>
+        <div class="code-cap">ch05_degradation.py (trimmed): the block of the degradation experiment</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The source's example of x with 128 dimensions and F(x) with 256 is this case: W_s is a 256 × 128 matrix.</aside>
+</section>
+
+<section class="slide">
+  <h2>The bottleneck block <span class="sub">ResNet-50, -101 and -152</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:auto 1fr;align-items:center;gap:30px">
+      <figure class="fig"><svg viewBox="0 0 470 470" width="400" class="chart" aria-label="Bottleneck: 1x1 conv to 64 channels, 3x3 conv, 1x1 conv back to 256, plus the identity" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="rb-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="rb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs><text x="200" y="30" text-anchor="middle" style="font-size:20px;font-weight:600;fill:#EA4335;font-style:italic">x: 256 channels</text><line x1="200" y1="36" x2="200" y2="50" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="85" y="52" width="230" height="40" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="200" y="78" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 64 · BN · ReLU</text><line x1="200" y1="92" x2="200" y2="116" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="85" y="118" width="230" height="40" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="200" y="144" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">3×3 conv, 64 · BN · ReLU</text><line x1="200" y1="158" x2="200" y2="182" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="85" y="184" width="230" height="40" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="200" y="210" text-anchor="middle" style="font-size:18px;font-weight:600;fill:#202124">1×1 conv, 256 · BN</text><line x1="200" y1="224" x2="200" y2="241" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><circle cx="200" cy="256" r="14" fill="#fff" stroke="#E0006C" stroke-width="2.5"/><text x="200" y="263" text-anchor="middle" style="font-size:22px;font-weight:700;fill:#E0006C">+</text><path d="M200,40 H343.0 V256 H218" fill="none" stroke="#E0006C" stroke-width="3" marker-end="url(#rb-p)"/><text x="351" y="143" text-anchor="start" style="font-size:15px;font-weight:700;fill:#E0006C">identity</text><line x1="200" y1="270" x2="200" y2="294" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><rect x="140" y="296" width="120" height="34" rx="8" fill="#fff" stroke="#9AA0A6" stroke-width="1.5"/><text x="200" y="319" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">ReLU</text><line x1="200" y1="330" x2="200" y2="354" stroke="#5F6368" stroke-width="2" marker-end="url(#rb-a)"/><text x="200" y="376" text-anchor="middle" style="font-size:20px;font-weight:600;fill:#3B5BA9;font-style:italic">a</text><text x="200" y="408" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#202124">(c) bottleneck block (ResNet-50)</text></svg></figure>
+      <div>
+        <p class="small">The expensive part is the 3×3 conv, whose cost grows with \(C_{\text{in}}\cdot C_{\text{out}}\). So <b>shrink</b> the channels with a 1×1 conv, do the 3×3 on the thin volume, <b>restore</b> with another 1×1. On 256 channels, squeezed to 64:</p>
+        <div class="eq">\[\underbrace{256\cdot64}_{1\times1\text{ reduce}}+\underbrace{3\cdot3\cdot64\cdot64}_{3\times3}+\underbrace{64\cdot256}_{1\times1\text{ restore}}=\mathbf{69{,}632}\]</div>
+        <p class="small fragment">Two 3×3 convs at full width: \(2\cdot3\cdot3\cdot256\cdot256=1{,}179{,}648\). <b>17 times fewer</b> weights.</p>
+        <div class="card hero mt fragment"><h3>Deeper and cheaper</h3><p>ResNet-152 runs on <b>11.3</b> billion multiply–adds; VGG-16 on <b>15.3</b>. Why a 1×1 conv can do this job: Part 2.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask for each of the three terms before revealing. 16,384 + 36,864 + 16,384. Exercise E2 compares a basic block with a bottleneck at 56×56.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Deep Residual Learning for Image Recognition</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Kaiming He, Xiangyu Zhang, Shaoqing Ren, Jian Sun. Microsoft Research; CVPR 2016.</p></div>
+      <div class="card"><h3>Problem</h3><p>Deeper plain networks had higher <b>training</b> error than shallower ones, even with batch norm: optimisation, not overfitting.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Let a block learn the residual \(F(\vx)\) and add the input back, \(\vx+F(\vx)\), with an identity shortcut that costs nothing.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>152 layers, eight times deeper than VGG and cheaper to run. An ensemble reached <b>3.57%</b> top-5 error and won ILSVRC 2015; the same backbone won ImageNet detection and localisation and COCO detection and segmentation.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>Depth stopped being the hard part. The residual connection is in almost every deep architecture since, including every Transformer (Ch 8) and every LLM (Ch 10). Over 240,000 citations by 2026.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: GoogLeNet and the Inception module (2014)</h2>
+  <div class="content">
+    <figure class="fig"><svg viewBox="0 0 1000 285" width="900" class="chart" aria-label="Inception module 3a: four parallel branches concatenated" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="in-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs><rect x="330" y="10" width="340" height="40" rx="8" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="500" y="36" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">previous layer: 28×28×192</text><path d="M500,50 L140,126" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="45" y="130" width="190" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="140" y="155" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 64</text><path d="M140,168 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><path d="M500,50 L380,92" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="285" y="96" width="190" height="38" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="380" y="121" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 96</text><line x1="380" y1="134" x2="380" y2="160" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="285" y="164" width="190" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="380" y="189" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">3×3 conv, 128</text><path d="M380,202 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><path d="M500,50 L620,92" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="525" y="96" width="190" height="38" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="620" y="121" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 16</text><line x1="620" y1="134" x2="620" y2="160" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="525" y="164" width="190" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="620" y="189" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">5×5 conv, 32</text><path d="M620,202 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><path d="M500,50 L860,92" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="765" y="96" width="190" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="860" y="121" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">3×3 max pool</text><line x1="860" y1="134" x2="860" y2="160" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="765" y="164" width="190" height="38" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="860" y="189" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 32</text><path d="M860,202 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="250" y="236" width="500" height="40" rx="8" fill="#FFE8A3" stroke="none" stroke-width="1.5"/><text x="500" y="262" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">concatenate channels: 64 + 128 + 32 + 32 = 256</text><rect x="780" y="236" width="16" height="16" rx="3" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="802" y="249" text-anchor="start" style="font-size:13px;font-weight:400;fill:#5F6368">1×1 conv that cuts channels</text></svg></figure>
+    <div class="cols mt">
+      <div class="block example fragment">
+        <div class="block-title">A 5×5 conv, 32 filters, on 28×28×192 (Eq. 4.5)</div>
+        <div class="block-body small">Multiplications \(28\cdot28\cdot32\cdot(5\cdot5\cdot192)\approx\mathbf{120.4}\) million; weights 153,600.</div>
+      </div>
+      <div class="block example fragment">
+        <div class="block-title">With a 1×1 conv to 16 channels first</div>
+        <div class="block-body small">\(2{,}408{,}448+10{,}035{,}200\approx\mathbf{12.4}\) million multiplications; weights \(3{,}072+12{,}800=15{,}872\). Both about 10× fewer.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional. ILSVRC 2014 winner, 22 layers, 6.67% top-5 with about 12 times fewer parameters than AlexNet. Four branches see small and large receptive fields at the same layer. Keep the two counts apart: 120 M and 12.4 M are multiplications; the parameters go from 153.6 k to 15.9 k (the source slides quoted the multiplication counts as parameters).</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: auxiliary classifiers, as a loss design</h2>
+  <div class="content">
+    <p>GoogLeNet predates batch norm, and 22 layers were already hard to train. So it attaches two small classifiers to intermediate layers (after modules 4a and 4d), each with its own softmax:</p>
+    <div class="eq">\[\loss=\dataterm{\loss_{\text{main}}}+0.3\,\regterm{\big(\loss_{\text{aux1}}+\loss_{\text{aux2}}\big)}\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Move 3: add a term</h3><p>A <b>fix</b> for weak gradients in the lower layers: each auxiliary loss injects gradient straight into the middle of the network.</p></div>
+      <div class="card fragment"><h3>The limits</h3><p>Weight \(0.3\to0\): the plain network. Larger: the middle layers are trained to be classifiers themselves. Heads are dropped at test time.</p></div>
+      <div class="card yellow fragment"><h3>What it really did</h3><p>A later analysis found the heads act more as a <b>regulariser</b> than a gradient fix (Szegedy et al., 2016). BN and residual connections made them unnecessary.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min, optional.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: changing the block, not the depth</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="chainlink"></i></div><h3>DenseNet (2017)</h3><p>Each layer gets <b>all</b> earlier layers of its stage, concatenated: \(\vx_l=H_l([\vx_0,\vx_1,\dots,\vx_{l-1}])\). Features are reused instead of recomputed.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="sliders"></i></div><h3>Squeeze-and-Excitation (2018)</h3><p>A tiny gate per channel: GAP each channel, pass the \(C\) numbers through a small MLP with a sigmoid, multiply each channel by its gate. Won ILSVRC 2017.</p></div>
+      <div class="card hero"><div class="icon-lg"><i data-icon="layers"></i></div><h3>ConvNeXt (2022)</h3><p>A ResNet-50 given ViT's design choices one at a time: 7×7 depthwise kernels, the inverted bottleneck (Part 2), LayerNorm, GELU. It <b>matched Transformers</b> of the same size.</p></div>
+    </div>
+    <p class="lead center mt fragment">ConvNeXt's message: much of what made ViT good was the training recipe and design details, not attention itself.</p>
+  </div>
+  <aside class="notes">~1 min, optional. Huang et al. 2017; Hu et al. 2018; Liu et al. 2022.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~17 min) -->
+<section class="slide divider" data-title="Cheaper convolutions">
+  <p class="tagline">Separate the two jobs of a convolution: looking at a neighbourhood, and mixing channels.</p>
+  <aside class="notes">Part 2 · ~17 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The 1×1 convolution</h2>
+  <div class="content">
+    <p>On one channel a 1×1 kernel just multiplies every pixel by a constant. On \(C_{\text{in}}\) channels it's \(1\times1\times C_{\text{in}}\): a weighted sum of all channels <b>at one position</b>.</p>
+    <div class="eq"><div class="eq-label">Eq. 5.4</div>\[Y_{k,i,j}=b_k+\sum_{c=1}^{C_{\text{in}}}W_{k,c}\,X_{c,i,j},\qquad\shaped{\mW}{C_{\text{out}}\times C_{\text{in}}}\]</div>
+    <p class="fragment">Read it per pixel: the vector of \(C_{\text{in}}\) channel values at \((i,j)\) goes through one linear layer \(\mW\). The same \(\mW\) at every pixel: <span class="em">a fully connected layer applied at every position</span>, \((C_{\text{in}}+1)\cdot C_{\text{out}}\) parameters.</p>
+    <div class="cols mt">
+      <div class="card blue fragment"><h3>Use 1: change the channel count</h3><p>Cheaply, without touching \(H,W\): the reduce and restore of the bottleneck and Inception, the projection shortcut \(\mW_s\).</p></div>
+      <div class="card green fragment"><h3>Use 2: mix the channels</h3><p>Which a depthwise convolution, next, can't do. Add a ReLU and every pixel gets a small MLP: <em>Network in Network</em> (Lin et al., 2014).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Depthwise-separable convolution <span class="sub">MobileNet (Howard et al., 2017) splits a standard convolution into two steps</span></h2>
+  <div class="content">
+    <figure class="fig"><svg viewBox="0 0 1120 430" width="1080" class="chart" aria-label="Standard 3x3 convolution with 5 filters versus a depthwise convolution followed by a pointwise 1x1 convolution" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><polygon points="30,78 126,78 134,72 38,72" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="126,78 134,72 134,168 126,174" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="38,72 134,72 142,66 46,66" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="134,72 142,66 142,162 134,168" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="46,66 142,66 150,60 54,60" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="142,66 150,60 150,156 142,162" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="30" y="78" width="96" height="96" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="78" y="200" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">input 6×6×3</text><text x="172" y="136" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">⊛</text><polygon points="200,102 248,102 256,96 208,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="248,102 256,96 256,144 248,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="208,96 256,96 264,90 216,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="256,96 264,90 264,138 256,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="216,90 264,90 272,84 224,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="264,90 272,84 272,132 264,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="200" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="266,102 314,102 322,96 274,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="314,102 322,96 322,144 314,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="274,96 322,96 330,90 282,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="322,96 330,90 330,138 322,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="282,90 330,90 338,84 290,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="330,90 338,84 338,132 330,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="266" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="332,102 380,102 388,96 340,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="380,102 388,96 388,144 380,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="340,96 388,96 396,90 348,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="388,96 396,90 396,138 388,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="348,90 396,90 404,84 356,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="396,90 404,84 404,132 396,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="332" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="398,102 446,102 454,96 406,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="446,102 454,96 454,144 446,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="406,96 454,96 462,90 414,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="454,96 462,90 462,138 454,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="414,90 462,90 470,84 422,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="462,90 470,84 470,132 462,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="398" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="464,102 512,102 520,96 472,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="512,102 520,96 520,144 512,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="472,96 520,96 528,90 480,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="520,96 528,90 528,138 520,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="480,90 528,90 536,84 488,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="528,90 536,84 536,132 528,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="464" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="345" y="200" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">5 filters, each 3×3×3</text><text x="560" y="136" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">=</text><polygon points="590,94 654,94 662,88 598,88" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="654,94 662,88 662,152 654,158" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="598,88 662,88 670,82 606,82" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="662,88 670,82 670,146 662,152" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="606,82 670,82 678,76 614,76" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="670,82 678,76 678,140 670,146" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="614,76 678,76 686,70 622,70" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="678,76 686,70 686,134 678,140" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="622,70 686,70 694,64 630,64" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="686,70 694,64 694,128 686,134" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="590" y="94" width="64" height="64" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><text x="640" y="200" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">output 4×4×5</text><text x="760" y="108" text-anchor="start" style="font-size:18px;font-weight:700;fill:#1A2B4C">① standard convolution</text><text x="760" y="134" text-anchor="start" style="font-size:15px;font-weight:400;fill:#5F6368">every filter looks at all 3 channels</text><text x="760" y="160" text-anchor="start" style="font-size:16px;font-weight:700;fill:#202124">16 · 5 · 27 = 2,160 multiply–adds</text><line x1="20" y1="222" x2="1100" y2="222" stroke="#E3E6EA" stroke-width="1.2"/><polygon points="30,290 126,290 134,284 38,284" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="126,290 134,284 134,380 126,386" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="38,284 134,284 142,278 46,278" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="134,284 142,278 142,374 134,380" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="46,278 142,278 150,272 54,272" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="142,278 150,272 150,368 142,374" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="30" y="290" width="96" height="96" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="78" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">input 6×6×3</text><text x="172" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">⊛</text><polygon points="200,314 248,314 256,308 208,308" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="248,314 256,308 256,356 248,362" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="200" y="314" width="48" height="48" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="262,314 310,314 318,308 270,308" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="310,314 318,308 318,356 310,362" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="262" y="314" width="48" height="48" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="324,314 372,314 380,308 332,308" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="372,314 380,308 380,356 372,362" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="324" y="314" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="270" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">3 kernels 3×3×1, one per channel</text><text x="410" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">=</text><polygon points="438,306 502,306 510,300 446,300" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="502,306 510,300 510,364 502,370" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="446,300 510,300 518,294 454,294" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="510,300 518,294 518,358 510,364" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="454,294 518,294 526,288 462,288" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="518,294 526,288 526,352 518,358" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="438" y="306" width="64" height="64" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><text x="488" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">4×4×3</text><text x="560" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">⊛</text><polygon points="590,330 606,330 614,324 598,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="606,330 614,324 614,340 606,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="598,324 614,324 622,318 606,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="614,324 622,318 622,334 614,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="606,318 622,318 630,312 614,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="622,318 630,312 630,328 622,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="590" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="632,330 648,330 656,324 640,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="648,330 656,324 656,340 648,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="640,324 656,324 664,318 648,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="656,324 664,318 664,334 656,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="648,318 664,318 672,312 656,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="664,318 672,312 672,328 664,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="632" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="674,330 690,330 698,324 682,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="690,330 698,324 698,340 690,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="682,324 698,324 706,318 690,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="698,324 706,318 706,334 698,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="690,318 706,318 714,312 698,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="706,318 714,312 714,328 706,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="674" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="716,330 732,330 740,324 724,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="732,330 740,324 740,340 732,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="724,324 740,324 748,318 732,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="740,324 748,318 748,334 740,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="732,318 748,318 756,312 740,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="748,318 756,312 756,328 748,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="716" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="758,330 774,330 782,324 766,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="774,330 782,324 782,340 774,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="766,324 782,324 790,318 774,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="782,324 790,318 790,334 782,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="774,318 790,318 798,312 782,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="790,318 798,312 798,328 790,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="758" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><text x="680" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">5 filters 1×1×3</text><text x="820" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">=</text><polygon points="850,306 914,306 922,300 858,300" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="914,306 922,300 922,364 914,370" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="858,300 922,300 930,294 866,294" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="922,300 930,294 930,358 922,364" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="866,294 930,294 938,288 874,288" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="930,294 938,288 938,352 930,358" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="874,288 938,288 946,282 882,282" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="938,288 946,282 946,346 938,352" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="882,282 946,282 954,276 890,276" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="946,282 954,276 954,340 946,346" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="850" y="306" width="64" height="64" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><text x="900" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">output 4×4×5</text><text x="200" y="250" text-anchor="start" style="font-size:16px;font-weight:700;fill:#1A2B4C">② depthwise: filter each channel on its own, 16 · 3 · 9 = 432</text><text x="590" y="272" text-anchor="start" style="font-size:16px;font-weight:700;fill:#1A2B4C">③ pointwise 1×1: mix the channels, 16 · 5 · 3 = 240</text><rect x="965" y="296" width="140" height="84" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="1035" y="328" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#E0006C">672 MACs</text><text x="1035" y="356" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">31% of 2,160</text></svg></figure>
+    <ul class="clean small mt">
+      <li class="fragment"><b>Depthwise</b>: one \(f\times f\) kernel <b>per input channel</b>, applied to that channel only. Spatial filtering, no mixing. In PyTorch, a <code>Conv2d</code> with <code>groups</code> = number of channels</li>
+      <li class="fragment"><b>Pointwise</b>: a 1×1 convolution mixes the channels and sets the output depth</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. The figure is the source lecture's example. Colours: each input channel has its own colour; the depthwise kernels each touch one colour; the pointwise kernels touch all three.</aside>
+</section>
+
+<section class="slide">
+  <h2>Deriving the saving <span class="sub">We know: MACs \(=H_{\text{out}}W_{\text{out}}\cdot C_{\text{out}}\cdot f^2C_{\text{in}}\) (Eq. 4.5)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\text{standard: } H_{\text{out}}W_{\text{out}}\cdot C_{\text{out}}\cdot f^2C_{\text{in}}\]</div><div class="why">Eq. 4.5</div>
+      <div class="fragment" data-step="1">\[\text{depthwise: } H_{\text{out}}W_{\text{out}}\cdot\hero{C_{\text{in}}\cdot f^2}\]</div><div class="why fragment" data-step="1">one \(f\times f\) kernel per channel</div>
+      <div class="fragment" data-step="2">\[\text{pointwise: } H_{\text{out}}W_{\text{out}}\cdot\hero{C_{\text{out}}\cdot C_{\text{in}}}\]</div><div class="why fragment" data-step="2">Eq. 4.5 with \(f=1\)</div>
+      <div class="fragment" data-step="3">\[\frac{\text{dw}+\text{pw}}{\text{standard}}=\frac{C_{\text{in}}f^2+C_{\text{out}}C_{\text{in}}}{C_{\text{out}}f^2C_{\text{in}}}\]</div><div class="why fragment" data-step="3">\(H_{\text{out}}W_{\text{out}}\) cancels</div>
+    </div>
+    <div class="eq mt fragment" data-step="4"><div class="eq-label">So, dividing through by the standard cost (Eq. 5.5)</div>\[\frac{\text{cost of depthwise-separable}}{\text{cost of standard}}=\frac{1}{C_{\text{out}}}+\frac{1}{f^2}\]</div>
+    <p class="small fragment" data-step="5">The parameter count drops by exactly the same ratio, since every weight is used once per output position.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ratio with numbers</h2>
+  <div class="content">
+    <div class="block example">
+      <div class="block-title">The figure: \(C_{\text{in}}=3\), \(f=3\), \(C_{\text{out}}=5\), a 4×4 output</div>
+      <div class="block-body">Standard \(16\cdot5\cdot27=2{,}160\). Depthwise \(16\cdot3\cdot9=432\). Pointwise \(16\cdot5\cdot3=240\). Total 672, and \(672/2160=0.311=\tfrac15+\tfrac19\) ✓.</div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">A real layer: \(C_{\text{out}}=256\), \(f=3\)</div>
+      <div class="block-body">\(\tfrac1{256}+\tfrac19=0.115\): about <b>8.7 times</b> cheaper. With 3×3 kernels the saving is always a little under 9, because \(1/f^2\) dominates. MobileNet reports 8–9× less computation for a small loss in accuracy.</div>
+    </div>
+    <div class="mt fragment">
+<pre class="code">dw = nn.<span class="f">Conv2d</span>(C, C, <span class="n">3</span>, padding=<span class="n">1</span>, groups=C)  <span class="c"># one 3x3 kernel per channel</span>
+pw = nn.<span class="f">Conv2d</span>(C, C_out, <span class="n">1</span>)                   <span class="c"># 1x1: mixes the channels</span>
+y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span class="c"># (N,C,H,W) -&gt; (N,C,H,W) -&gt; (N,C_out,H,W)</span></pre>
+      <p class="small muted" style="margin:6px 0 0"><code>groups=g</code> splits the input channels into \(g\) groups, each convolved only with its own filters. <code>dw</code> has \(9C\) weights, against \(9C^2\) for a full 3×3 conv.</p>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: what does separating save?</h2>
+  <div class="content top">
+    <div class="demo" data-demo="dwsep" data-preset="fig"></div>
+  </div>
+  <aside class="notes">~2 min. (1) "the figure": 2,160 vs 672, ratio 0.3111 = 1/5 + 1/9. (2) "a real layer": 8.7× cheaper. (3) Move C_out up to 1024: the saving creeps towards 9 but never passes it; 1/f² is the floor. (4) Kernel 5×5: up to ~25×. (5) Kernel 1×1: no saving at all, nothing to separate. (6) Move H: the bars scale together, the ratio doesn't change. Exercise E3 is the third preset.</aside>
+</section>
+
+<section class="slide">
+  <h2>MobileNetV2: inverted residuals <span class="sub">Sandler et al., CVPR 2018</span></h2>
+  <div class="content">
+    <figure class="fig"><svg viewBox="0 0 990 270" width="930" class="chart" aria-label="MobileNetV2 block: 1x1 expand from 24 to 144 channels, 3x3 depthwise, 1x1 linear projection to 24, shortcut between thin ends" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="ir-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="ir-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs><rect x="40" y="80" width="16" height="150" rx="3" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="48" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">24 ch</text><rect x="270" y="80" width="90" height="150" rx="3" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="315" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">144 ch</text><rect x="520" y="80" width="90" height="150" rx="3" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="565" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">144 ch</text><rect x="770" y="80" width="16" height="150" rx="3" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="778" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">24 ch</text><line x1="64" y1="155" x2="262" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="163" y="141" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">1×1 conv: expand ×6</text><text x="163" y="181" text-anchor="middle" style="font-size:14px;font-weight:400;fill:#5F6368">BN · ReLU</text><line x1="368" y1="155" x2="512" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="440" y="141" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">3×3 depthwise</text><text x="440" y="181" text-anchor="middle" style="font-size:14px;font-weight:400;fill:#5F6368">BN · ReLU</text><line x1="618" y1="155" x2="762" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="690" y="141" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">1×1 conv: project</text><text x="690" y="181" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#E0006C">BN, no ReLU (linear)</text><line x1="786" y1="155" x2="838" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><circle cx="854" cy="155" r="14" fill="#fff" stroke="#E0006C" stroke-width="2.5"/><text x="854" y="162" text-anchor="middle" style="font-size:22px;font-weight:700;fill:#E0006C">+</text><path d="M48,80 V36 H854 V139" fill="none" stroke="#E0006C" stroke-width="3" marker-end="url(#ir-p)"/><text x="450" y="28" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">shortcut joins the two thin ends</text><line x1="868" y1="155" x2="920" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="950" y="161" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">out</text></svg></figure>
+    <div class="cols mt">
+      <div class="card fragment"><h3>The bottleneck, inside out</h3><p>Depthwise convs are cheap, so run them on <b>many</b> channels: expand a thin input by \(t=6\), filter the wide volume, project back. The shortcut joins the <b>thin</b> ends.</p></div>
+      <div class="card hero fragment"><h3>The linear bottleneck</h3><p>The projection has <b>no ReLU</b>. On 24 channels a ReLU zeroes every negative coordinate, with too little redundancy to recover it. On the wide volume it's harmless. It measurably improved accuracy.</p></div>
+    </div>
+    <p class="small center mt fragment">For 24 channels: \(24\cdot144+144\cdot9+144\cdot24=\mathbf{8{,}208}\) weights, only 1.6× a single standard 3×3 conv from 24 to 24 (5,184), while working internally on 144 channels.</p>
+  </div>
+  <aside class="notes">~3 min. The paper uses ReLU6 (min(max(0, x), 6)) in the expand and depthwise layers; the point is the missing ReLU after the projection. Learning check 1(d).</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: EfficientNet, scaling three knobs together</h2>
+  <div class="content">
+    <p>Make a good small network bigger: deeper, wider, or larger images? Tan &amp; Le (2019) scale all three with one knob \(\phi\):</p>
+    <div class="eq">\[\text{depth } d=\alpha^\phi,\quad\text{width } w=\beta^\phi,\quad\text{resolution } r=\gamma^\phi,\qquad\alpha\cdot\beta^2\cdot\gamma^2\approx2\]</div>
+    <div class="cols mt">
+      <div class="block info fragment">
+        <div class="block-title">Why the squares? Eq. 4.5 again</div>
+        <div class="block-body small">More layers: cost × \(d\). Wider: \(C_{\text{in}}\) and \(C_{\text{out}}\) both × \(w\), cost × \(w^2\). Larger image: \(H_{\text{out}}\), \(W_{\text{out}}\) both × \(r\), cost × \(r^2\). So \(\text{FLOPs}\propto d\,w^2r^2=(\alpha\beta^2\gamma^2)^\phi\approx2^\phi\).</div>
+      </div>
+      <div class="card fragment"><h3>The recipe</h3><p>\(\alpha=1.2,\ \beta=1.1,\ \gamma=1.15\) from a small grid search on B0 (itself found by architecture search); then raise \(\phi\) for B1–B7. B7: <b>84.3%</b> top-1, 8.4× smaller and 6.1× faster than the best earlier network.</p></div>
+    </div>
+    <p class="small muted mt fragment">"\(\phi=1\) means twice as big" holds for <b>compute</b>; parameters grow only with \(d\,w^2\) (Exercise E4).</p>
+  </div>
+  <aside class="notes">~2 min, optional.</aside>
+</section>
+
+<section class="slide">
+  <h2>Parameters, compute, accuracy</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1.1fr 1fr;align-items:start">
+      <table class="dt full" style="font-size:16.5px">
+        <tr><th>network</th><th>params</th><th>GMACs</th><th>top-1</th></tr>
+        <tr><td>VGG-16 (2015)</td><td>138.4 M</td><td>15.5</td><td>71.6%</td></tr>
+        <tr><td>ResNet-18 (2016)</td><td>11.7 M</td><td>1.8</td><td>69.8%</td></tr>
+        <tr><td>ResNet-50 (2016)</td><td>25.6 M</td><td>4.1</td><td>76.1%</td></tr>
+        <tr><td>MobileNetV2 (2018)</td><td>3.5 M</td><td>0.30</td><td>71.9%</td></tr>
+        <tr><td>EfficientNet-B0 (2019)</td><td>5.3 M</td><td>0.39</td><td>77.7%</td></tr>
+        <tr><td>ConvNeXt-T (2022)</td><td>28.6 M</td><td>4.5</td><td>82.5%</td></tr>
+      </table>
+      <div class="block alert fragment">
+        <div class="block-title">Pitfall: parameters are not compute</div>
+        <div class="block-body small">
+          <div class="xline">"VGG-16 has 12× ResNet-18's parameters, so it's 12× slower."</div>
+          <div class="cline">Parameters measure <b>memory</b>; MACs measure <b>compute</b>. VGG-16 has 12× the parameters but 8.5× the compute: most of its parameters sit in the dense head, which is cheap to run.</div>
+          <div class="cline">Neither is <b>latency</b>. Depthwise convs do few operations per byte they read, so on a GPU they often run slower than their MACs suggest. Measure on the target device.</div>
+        </div>
+      </div>
+    </div>
+    <p class="small muted mt">224×224 inputs; torchvision ImageNet weights. Counted by the book's ch05_param_counts.py.</p>
+  </div>
+  <aside class="notes">~2 min. A convolution's parameters don't depend on the image size, but its compute grows with H_out·W_out (Ch 4).</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A residual block's layers have all-zero weights. What does it output? And a plain block with all-zero weights?</h3>
+        <p class="answer fragment" data-step="2">Residual: \(\mathrm{ReLU}(\vx)=\vx\), its input (already ≥ 0 after the previous ReLU). Plain: \(\mathrm{ReLU}(\vzero)=\vzero\).</p></div>
+      <div class="card"><h3>(b) Weights of a 1×1 conv from 256 to 64 channels (no bias)? MACs on a 14×14 map?</h3>
+        <p class="answer fragment" data-step="2">\(256\cdot64=16{,}384\) weights; \(14\cdot14\cdot64\cdot256=3{,}211{,}264\) MACs.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) A 3×3 conv from 128 to 128 channels. By what factor does a depthwise-separable version cut its cost?</h3>
+        <p class="answer fragment" data-step="2">\(1/(1/128+1/9)=1/0.1189\approx8.4\) times.</p></div>
+      <div class="card"><h3>(d) Why does MobileNetV2 leave out the ReLU after the projection layer?</h3>
+        <p class="answer fragment" data-step="2">The output has few channels; a ReLU zeroes every negative coordinate and loses information the thin representation can't spare.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span> <span class="small muted">&nbsp;Work alone, then compare with your neighbour.</span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: what to do with only 300 photos.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~32 min) -->
+<section class="slide divider" data-title="Too little data: augmentation and transfer learning">
+  <p class="tagline">Make more examples from the ones we have, and start from a network that has already learned to see.</p>
+  <aside class="notes">Part 3 · ~32 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>25.6 million parameters, 300 photos</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>ResNet-50 was trained on</h3><p class="big" style="font-size:44px;font-weight:700;color:var(--navy);margin:6px 0">1.28 M</p><p>labelled ImageNet images.</p></div>
+      <div class="card red"><h3>Our waste sorter has</h3><p class="big" style="font-size:44px;font-weight:700;color:var(--chula-red);margin:6px 0">≈ 300</p><p>photos per bin. From scratch, the network memorises them: Chapter 1's overfitting at its most extreme.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card blue fragment"><div class="icon-lg"><i data-icon="image"></i></div><h3>Answer 1: data augmentation</h3><p>Make more training examples out of the ones we have.</p></div>
+      <div class="card green fragment"><div class="icon-lg"><i data-icon="download"></i></div><h3>Answer 2: transfer learning</h3><p>Don't start from random weights: start from a network that already learned general visual features.</p></div>
+    </div>
+    <p class="lead center mt fragment">They work best <span class="em">together</span>.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Data augmentation</h2>
+  <div class="content">
+    <p>A mirrored photo of a plastic bottle is still a plastic bottle; so is a slightly different crop, or a slightly darker one. Apply random, <b>label-preserving</b> transforms every time an image is loaded:</p>
+    <div class="eq"><div class="eq-label">Training with augmentation minimises (Eq. 5.6)</div>\[\loss_{\text{aug}}(\vtheta)=\frac1N\sum_{i=1}^N\ \E_{T\sim\mathcal{T}}\Big[\ell\big(f_{\vtheta}(T\vx_i),\,y_i\big)\Big]\]</div>
+    <ul class="clean small mt">
+      <li class="fragment">Each mini-batch estimates the expectation with <b>one random \(T\) per image</b>: the network rarely sees exactly the same pixels twice</li>
+      <li class="fragment">The loss asks for the right answer on every transformed version. That's a <b>prior</b>: <em>the label doesn't change under the transforms in \(\mathcal{T}\)</em>. Of Ch 1's four places for a prior, this one lives in the <b>data</b></li>
+      <li class="fragment">Compare Ch 4: convolution builds in translation equivariance, a <b>hard</b> prior. Augmentation teaches rotation, scale and lighting invariance from examples, a <b>soft</b> one</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Augmentation happens on the fly: DataLoader workers transform the next batch on the CPU while the GPU trains on the current one. Storing augmented copies on disk costs storage and gives only a fixed, finite set of variations.</aside>
+</section>
+
+<section class="slide">
+  <h2>Which transforms are allowed is a statement about the task</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Flips</h3><p class="small"><b class="good">✓</b> pets, bottles.<br><b class="pink">✗</b> digits and text: a mirrored "b" is a "d". Chest X-rays: the heart is on a known side.</p></div>
+      <div class="card fragment"><h3>Rotations</h3><p class="small"><b class="good">✓</b> any angle for satellite tiles and cells under a microscope.<br><b class="pink">✗</b> large angles for digits: they turn a 6 into a 9.</p></div>
+      <div class="card fragment"><h3>Colour jitter</h3><p class="small"><b class="pink">✗</b> when colour <b>is</b> the label: green versus brown glass, ripe versus unripe fruit, many medical stains.</p></div>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">The rule</div>
+      <div class="block-body">A transform must produce <b>an image you could really have seen</b>, with the same label. Usual choices: random crops and rescaling, horizontal flips, small rotations, brightness, contrast and saturation.</div>
+    </div>
+    <p class="small muted mt fragment">Not the same thing: <b>synthetic data</b> are generated from scratch (a simulator, a 3-D renderer, a generative model) and bring their own question of how well they match real photos.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: six free training examples, or six wrong ones?</h2>
+  <div class="content top">
+    <div class="demo" data-demo="augment" data-subject="bottle" data-rot="15" data-jitter="0.2" data-hue="0"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Bottle with crop, flip, ±15°, jitter 0.2 (≈ the torchvision recipe in the listing): every tile ✓. Click "draw 6 new" a few times. (2) Switch to "handwritten 6" and raise the rotation to ±180°: several become 9s. Turn the flip on: mirrored digits. (3) "the letter b" with flip: d. (4) "green glass bottle", raise the hue shift: no longer green glass. The transform family is a prior; a wrong family is a wrong prior. Practical check from the pitfall table: look at a grid of augmented training images with their labels before training.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: augmenting the validation or test set</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Using the same random <code>transforms</code> for the training, validation and test loaders.</div>
+        <div class="cline fragment">Random augmentation is for <b>training only</b>. Validation and test get a fixed, deterministic preprocessing: resize, centre crop, normalise.</div>
+        <div class="cline fragment">The score must measure the model on the kind of image it will see in use, and be the <b>same every time</b> you compute it.</div>
+      </div>
+    </div>
+    <p class="small mt fragment">How to detect it: evaluate the same model twice. If the validation score changes, something random is in the validation pipeline.</p>
+    <p class="small muted fragment">Test-time augmentation (averaging predictions over a few <b>fixed</b> crops and flips) is a deliberate exception, applied to every test image the same way.</p>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: Mixup, CutMix, RandAugment</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Mixup (2018)</h3><p>Blend two examples <b>and</b> their labels: \(\tilde{\vx}=\lambda\vx_i+(1-\lambda)\vx_j\), \(\tilde{\vy}=\lambda\vy_i+(1-\lambda)\vy_j\), \(\lambda\sim\mathrm{Beta}(\alpha,\alpha)\). Breaks the rule on purpose: the prior is that outputs change <b>linearly</b> between examples. Smoother boundaries, less overconfidence.</p></div>
+      <div class="card"><h3>CutMix (2019)</h3><p>Paste a random rectangle of one image onto another; mix the labels in proportion to the area. Unlike Mixup, every pixel stays natural.</p></div>
+      <div class="card"><h3>RandAugment (2020)</h3><p>No policy search: apply \(N\) transforms drawn at random from a fixed list, each with strength \(M\). Tune just \(N\) and \(M\) on validation.</p></div>
+    </div>
+    <p class="center small muted mt">In torchvision: <code>v2.MixUp</code>, <code>v2.CutMix</code>, <code>v2.RandAugment</code>. All three appear in almost every current training recipe.</p>
+  </div>
+  <aside class="notes">~2 min, optional. Zhang et al. 2018; Yun et al. 2019; Cubuk et al. 2020.</aside>
+</section>
+
+<section class="slide">
+  <h2>Transfer learning: why it should work</h2>
+  <div class="content">
+    <p>A network trained on ImageNet has learned, in its conv layers, features useful for almost any photograph. Reuse those; train only what is specific to the new task.</p>
+    <div class="cols stretch mt">
+      <div class="card fragment"><h3>Yosinski et al. (2014)</h3><p class="small">Split ImageNet's classes in two halves; train on one, copy the first \(k\) layers into a network for the other.</p>
+        <ul class="clean small"><li><b>First layers</b> transfer almost perfectly: Gabor-like edges and colour blobs (Ch 4), needed by every image task</li><li>The <b>deeper</b> the layer, the more specific to its original classes</li><li>Even features from a distant task beat random ones; transferred <b>and fine-tuned</b> generalised better than training on the new task alone</li></ul></div>
+      <div class="card fragment"><h3>Kornblith et al. (2019)</h3><p class="small">Are better ImageNet models better starting points? Across 16 networks and 12 datasets, mostly yes:</p>
+        <p class="lead center" style="margin:10px 0">\(r=0.99\) <span class="small muted">frozen features</span><br>\(r=0.96\) <span class="small muted">fine-tuned</span></p>
+        <p class="small muted">correlation between ImageNet accuracy and transfer accuracy</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three ways to reuse a pretrained network</h2>
+  <div class="content">
+    <figure class="fig"><svg viewBox="0 0 1020 360" width="1000" class="chart" aria-label="Three ways to reuse a pretrained network: freeze all, fine-tune the last stage, or fine-tune everything; the new head always trains" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><text x="170" y="26" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C">(A) feature extraction</text><rect x="50" y="44" width="240" height="46" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="170" y="64" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">new head 512 → 10</text><text x="170" y="82" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#E0006C">random init · lr 10⁻³</text><rect x="50" y="104" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="129" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 4</text><rect x="262" y="120" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,121 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="50" y="152" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="177" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 3</text><rect x="262" y="168" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,169 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="50" y="200" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="225" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 2</text><rect x="262" y="216" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,217 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="50" y="248" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="273" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stem + stage 1</text><rect x="262" y="264" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,265 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><text x="170" y="318" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">trained: 5,130 parameters</text><text x="510" y="26" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C">(B) partial fine-tuning</text><rect x="390" y="44" width="240" height="46" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="510" y="64" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">new head 512 → 10</text><text x="510" y="82" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#E0006C">random init · lr 10⁻³</text><rect x="390" y="104" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="500" y="129" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 4</text><text x="622" y="129" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="390" y="152" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="500" y="177" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 3</text><rect x="602" y="168" width="14" height="11" rx="2" fill="#5F6368"/><path d="M605,169 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="390" y="200" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="500" y="225" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 2</text><rect x="602" y="216" width="14" height="11" rx="2" fill="#5F6368"/><path d="M605,217 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="390" y="248" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="500" y="273" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stem + stage 1</text><rect x="602" y="264" width="14" height="11" rx="2" fill="#5F6368"/><path d="M605,265 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><text x="510" y="318" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">trained: stage 4 + head, ≈ 8.4 M</text><text x="850" y="26" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C">(C) full fine-tuning</text><rect x="730" y="44" width="240" height="46" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="850" y="64" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">new head 512 → 10</text><text x="850" y="82" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#E0006C">random init · lr 10⁻³</text><rect x="730" y="104" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="129" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 4</text><text x="962" y="129" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="730" y="152" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="177" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 3</text><text x="962" y="177" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="730" y="200" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="225" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 2</text><text x="962" y="225" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="730" y="248" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="273" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stem + stage 1</text><text x="962" y="273" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><text x="850" y="318" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">trained: all 11.2 M</text><text x="510" y="350" text-anchor="middle" style="font-size:14px;font-weight:400;fill:#5F6368">pretrained ResNet-18 body (ImageNet) · grey with a lock = frozen · green = fine-tuned with a small learning rate</text></svg></figure>
+    <div class="cols c3 mt" style="font-size:17px">
+      <div class="fragment"><b>(A)</b> The body is a fixed function \(\vx\mapsto\vh\in\R^{512}\) (the GAP vector of Ch 4); the head is a logistic regression on \(\vh\) (Ch 1). Fast, and hard to overfit.</div>
+      <div class="fragment"><b>(B)</b> Also train the last stage or two, with a small learning rate: when the images differ from ImageNet's, so the most specific features must adapt.</div>
+      <div class="fragment"><b>(C)</b> Train everything from the pretrained weights: best with enough data, or a domain far from ImageNet.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. In every case the 1000-way ImageNet classifier is thrown away and replaced by a new head with one output per class. The new head starts from random weights, so it gets a larger learning rate.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two settings that matter more than anything else</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><div class="icon-lg"><i data-icon="ruler"></i></div><h3>The input must look like ImageNet's</h3><p>The network has only seen images resized to about 224×224 and standardised per RGB channel with</p>
+        <p class="center" style="margin:8px 0">mean \((0.485,\,0.456,\,0.406)\)<br>std \((0.229,\,0.224,\,0.225)\)</p>
+        <p>Every torchvision weights object carries its own preprocessing: the safest code is <code>weights.transforms()</code>.</p></div>
+      <div class="card green fragment"><div class="icon-lg"><i data-icon="sliders"></i></div><h3>Pretrained weights need small steps</h3><p>They're already good: a large learning rate destroys them in a few updates. The new head is random and must move a lot.</p>
+        <p><b>Discriminative learning rates</b>: in our recipe \(10^{-4}\) for the body, \(10^{-3}\) for the head.</p>
+        <p class="small muted">Going further: each earlier stage gets a smaller rate than the one after it, since early layers are the most general.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Transfer learning in torchvision</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1fr;gap:20px;align-items:start">
+<pre class="code" style="font-size:14px">weights = models.ResNet18_Weights.IMAGENET1K_V1
+m = models.<span class="f">resnet18</span>(weights=weights)
+m.fc = nn.<span class="f">Linear</span>(m.fc.in_features, <span class="n">10</span>)  <span class="c"># 512 -&gt; 10</span>
+
+<span class="k">if</span> mode == <span class="s">"frozen"</span>:        <span class="c"># (B) feature extraction</span>
+    <span class="k">for</span> n, p <span class="k">in</span> m.<span class="f">named_parameters</span>():
+        p.requires_grad = n.<span class="f">startswith</span>(<span class="s">"fc."</span>)
+    opt = torch.optim.<span class="f">AdamW</span>(m.fc.<span class="f">parameters</span>(),
+                            lr=<span class="n">1e-3</span>)
+<span class="k">else</span>:                       <span class="c"># (C) discriminative LRs</span>
+    body = [p <span class="k">for</span> n, p <span class="k">in</span> m.<span class="f">named_parameters</span>()
+            <span class="k">if</span> <span class="k">not</span> n.<span class="f">startswith</span>(<span class="s">"fc."</span>)]
+    opt = torch.optim.<span class="f">AdamW</span>(
+        [{<span class="s">"params"</span>: body, <span class="s">"lr"</span>: <span class="n">1e-4</span>},
+         {<span class="s">"params"</span>: m.fc.<span class="f">parameters</span>(), <span class="s">"lr"</span>: <span class="n">1e-3</span>}],
+        weight_decay=<span class="n">1e-4</span>)</pre>
+<pre class="code" style="font-size:14px"><span class="c"># PITFALL: ImageNet mean/std; augment TRAIN only</span>
+MEAN = [<span class="n">0.485</span>, <span class="n">0.456</span>, <span class="n">0.406</span>]
+STD = [<span class="n">0.229</span>, <span class="n">0.224</span>, <span class="n">0.225</span>]
+train_tf = v2.<span class="f">Compose</span>([
+    v2.<span class="f">RandomResizedCrop</span>(<span class="n">224</span>, scale=(<span class="n">0.5</span>, <span class="n">1.0</span>)),
+    v2.<span class="f">RandomHorizontalFlip</span>(),
+    v2.<span class="f">ColorJitter</span>(<span class="n">0.2</span>, <span class="n">0.2</span>, <span class="n">0.2</span>),
+    v2.<span class="f">ToImage</span>(), v2.<span class="f">ToDtype</span>(torch.float32, scale=<span class="k">True</span>),
+    v2.<span class="f">Normalize</span>(MEAN, STD)])
+eval_tf = v2.<span class="f">Compose</span>([
+    v2.<span class="f">Resize</span>(<span class="n">256</span>), v2.<span class="f">CenterCrop</span>(<span class="n">224</span>),
+    v2.<span class="f">ToImage</span>(), v2.<span class="f">ToDtype</span>(torch.float32, scale=<span class="k">True</span>),
+    v2.<span class="f">Normalize</span>(MEAN, STD)])</pre>
+    </div>
+    <div class="code-cap">ch05_transfer_pets.py (trimmed)</div>
+  </div>
+  <aside class="notes">~3 min. Left: model and optimiser. The (B)/(C) labels refer to the experiment table on the next slide (A is from scratch). Right: the two pipelines. Point at the two halves of the pitfall comment: Normalize(MEAN, STD) in both pipelines; random transforms only in train_tf.</aside>
+</section>
+
+<section class="slide">
+  <h2>An experiment with genuinely little data</h2>
+  <div class="content">
+    <p class="small">Oxford-IIIT Pets: 10 breeds (5 cats, 5 dogs), <b>30 training photos per breed</b> (300 in all), 10 per breed for validation, all 985 official test photos of those breeds. ResNet-18, three ways.</p>
+    <div class="think fragment" data-step="1">
+      <div class="label"><i data-icon="chat"></i> PREDICT · 1 MIN</div>
+      <p>Rank them: (A) from scratch with augmentation, (B) frozen body + linear head, (C) fine-tune everything with discriminative learning rates.</p>
+    </div>
+    <table class="dt compare mt" style="margin:14px auto 0">
+      <tr><th></th><th>trained</th><th>epochs</th><th>test accuracy</th></tr>
+      <tr><td class="rowhead">(A) from scratch, augmented</td><td>11.2 M</td><td>16</td><td class="bad fragment" data-step="2">41.3%</td></tr>
+      <tr><td class="rowhead">(B) frozen body + linear head</td><td>5,130</td><td>–</td><td class="good fragment" data-step="3">89.0%</td></tr>
+      <tr><td class="rowhead">(C) fine-tune all, discrim. LRs</td><td>11.2 M</td><td>8</td><td class="good fragment" data-step="3">88.3%</td></tr>
+      <tr class="fragment" data-step="4"><td class="rowhead">(B) without ImageNet mean/std</td><td></td><td></td><td class="bad">74.2%</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~3 min. CPU, one run each. Fine-tuned validation accuracy is near its best after four epochs; from scratch it learns slowly and noisily (book Fig. 5.x, transfer curves). Collect predictions before revealing; most students rank C first.</aside>
+</section>
+
+<section class="slide">
+  <h2>Reading the result</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card red"><h3>From scratch: 41.3%</h3><p>Four times better than guessing among 10 breeds, useless in practice. 300 photos, even augmented, can't teach edges, textures and fur <b>and</b> breeds.</p></div>
+      <div class="card hero fragment"><h3>Frozen ≈ fine-tuned</h3><p>5,130 parameters on frozen features match 11.2 million fine-tuned weights. 30 photos per breed are enough to choose a <b>linear boundary</b> in a good feature space, not to improve the features.</p></div>
+      <div class="card fragment"><h3>A friendly case</h3><p>ImageNet already contains many cat and dog breeds. With more data per class, or images far from ImageNet (X-rays, satellite tiles), fine-tuning usually pulls ahead: see the case study.</p></div>
+    </div>
+    <p class="small center mt fragment">One run on 985 test photos has a standard error of about one percentage point: <b>89.0 against 88.3 is a tie</b>.</p>
+  </div>
+  <aside class="notes">~2 min. Standard error ≈ sqrt(0.89·0.11/985) ≈ 0.010.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two pitfalls that crash nothing</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="block alert">
+        <div class="block-title">The wrong normalisation for a pretrained model</div>
+        <div class="block-body small">
+          <div class="xline">Feeding images in \([0,1]\), or standardised with your own dataset's statistics, or at a very different resolution.</div>
+          <div class="cline fragment">Use exactly the preprocessing the weights were trained with: <code>weights.transforms()</code>. Forgetting the ImageNet mean and std dropped our frozen model from <b>89.0% to 74.2%</b>. The features are just computed on inputs the network has never seen.</div>
+        </div>
+      </div>
+      <div class="block alert fragment">
+        <div class="block-title">A frozen network whose batch norm still learns</div>
+        <div class="block-body small">
+          <div class="xline">Setting <code>requires_grad=False</code> on the body and believing it is frozen.</div>
+          <div class="cline fragment">In <code>model.train()</code> mode every <code>BatchNorm2d</code> keeps updating its running mean and variance, gradient or not, and normalises with the current small batch's statistics. Also put the frozen BN layers in <code>eval()</code>, or extract features once in eval mode, as our script does.</div>
+        </div>
+      </div>
+    </div>
+    <p class="small muted mt fragment">The same applies when fine-tuning with very small batches: BN statistics from 4 images are noisy. Detect it: the "frozen" model's outputs change after training on new data.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: stay close to the pretrained weights (L2-SP)</h2>
+  <div class="content">
+    <p>Plain weight decay \(\reg\norm{\vw}_2^2\) pulls every weight towards <b>zero</b>: for a pretrained network, <b>away</b> from what it learned. Li et al. (2018) move the centre of the penalty to \(\vw^0\):</p>
+    <div class="eq">\[\loss=\dataterm{\text{CE}}+\reg\,\regterm{\norm{\vw_{\text{body}}-\vw^0_{\text{body}}}_2^2}+\reg'\,\regterm{\norm{\vw_{\text{head}}}_2^2}\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Move 3: add a term</h3><p>A <b>prior</b>: "the solution is close to the pretrained model". In Ch 1's MAP view, a Gaussian prior centred at \(\vw^0\) instead of \(\vzero\).</p></div>
+      <div class="card fragment"><h3>The two limits</h3><p>\(\reg\to0\): plain fine-tuning (C). \(\reg\to\infty\): the body is pinned to \(\vw^0\), feature extraction (A). One knob between the two ends of the figure.</p></div>
+      <div class="card fragment"><h3>Choose \(\reg\)</h3><p>On validation accuracy. The same idea, "stay close to a reference model", returns in Ch 11 as the KL penalty of RLHF.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Practice notes: fine-tuning</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:21px">
+      <li><span>Start with <b>feature extraction</b>: a baseline in minutes. Unfreeze more only if validation accuracy says you need to</span></li>
+      <li><span>Learning rate for the pretrained part: about <b>10× smaller</b> than from scratch; <b>warm-up</b> (Ch 3) protects the pretrained weights while the head is still random</span></li>
+      <li><span>Exclude BN parameters and biases from weight decay (Ch 3)</span></li>
+      <li><span>Pretrained weights come with a <b>licence</b> and with the <b>biases</b> of their training data: check both before you deploy</span></li>
+    </ol>
+    <div class="block info mt fragment">
+      <div class="block-title">Where do good pretrained weights come from, if not labelled ImageNet?</div>
+      <div class="block-body small">Since about 2020, mostly from <b>self-supervised</b> training on images without labels, and from images paired with captions. That's Chapter 10, and the metric-learning losses of Part 4 are its main tool.</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: knowledge distillation</h2>
+  <div class="content">
+    <p>Transfer from a big network to a small one. Train a large <b>teacher</b>, then a small <b>student</b> (a MobileNet for a phone) to match the teacher's <b>softened</b> outputs as well as the labels (Hinton et al., 2015):</p>
+    <div class="eq">\[\loss=\alpha\,\dataterm{\text{CE}\big(\vy,\softmax(\vz_s)\big)}+(1-\alpha)\,\tau^2\,\regterm{\KL\big(\softmax(\vz_t/\tau)\,\big\|\,\softmax(\vz_s/\tau)\big)}\]</div>
+    <ul class="clean small mt">
+      <li class="fragment">\(\vz_t,\vz_s\): teacher and student logits; temperature \(\tau>1\) flattens the softmax (Ch 1's temperature demo)</li>
+      <li class="fragment">The flattened teacher says this "glass" photo looks a bit like "plastic" and not at all like "fabric": far more information per example than a one-hot label</li>
+      <li class="fragment">\(\tau^2\) keeps the KL gradient on the same scale as the CE gradient as \(\tau\) changes. Move 3 again, with the prior "imitate the teacher"</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min, optional. The book's deployment appendix uses distillation to shrink models.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~30 min) -->
+<section class="slide divider" data-title="Learning a distance: Siamese networks">
+  <p class="tagline">When the classes keep changing, stop predicting classes. Learn a distance, and recognise a new item from one photo.</p>
+  <aside class="notes">Part 4 · ~30 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>When classes keep changing</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="fingerprint"></i></div><h3>A bank's face check</h3><p>Millions of customers, <b>one</b> ID photo each, new customers every day.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="box"></i></div><h3>A recycling app</h3><p>A new brand of bottle, from a single reference photo.</p></div>
+    </div>
+    <p class="mt">We can't retrain a 10-million-way classifier every morning, and one photo per class is far too little anyway. <b>Change the task</b>: not "which class?" but "are these two images of the same thing?"</p>
+    <div class="eq fragment"><div class="eq-label">Verification: a distance between embeddings, and a threshold (Eq. 5.7)</div>\[d(\vx_a,\vx_b)=\norm{f(\vx_a)-f(\vx_b)}_2,\qquad\text{"same"}\iff d(\vx_a,\vx_b)<\tau\]</div>
+    <p class="small">An embedding \(f:\text{image}\to\R^d\) for every image. <span class="fragment">A new identity: store the embedding of its one photo. <b>Nothing is retrained.</b> Verification reduces to similarity learning: this is <b>metric learning</b>.</span></p>
+  </div>
+  <aside class="notes">~3 min. Here τ is the decision threshold, not the temperature of the previous slide; the book uses τ for both, in different sections.</aside>
+</section>
+
+<section class="slide">
+  <h2>The Siamese network</h2>
+  <div class="content">
+    <figure class="fig"><svg viewBox="0 0 1000 300" width="960" class="chart" aria-label="Siamese network: two images through the same CNN, distance between embeddings, threshold for the decision, loss during training" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="sm-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="sm-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs><rect x="20" y="30" width="86" height="86" rx="6" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="63" y="82" text-anchor="middle" style="font-size:24px;font-weight:600;fill:#202124;font-style:italic">x<tspan baseline-shift="sub" style="font-size:15px">a</tspan></text><line x1="108" y1="73" x2="160" y2="73" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><polygon points="164,35 290,55 290,91 164,111" fill="#C6F6D5"/><text x="222" y="80" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124">CNN f</text><line x1="292" y1="73" x2="336" y2="73" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="340" y="37" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="55" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="73" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="91" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><text x="400" y="78" text-anchor="start" style="font-size:16px;font-weight:400;fill:#202124;font-style:italic">f(x<tspan baseline-shift="sub" style="font-size:13px">a</tspan>)</text><rect x="20" y="180" width="86" height="86" rx="6" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="63" y="232" text-anchor="middle" style="font-size:24px;font-weight:600;fill:#202124;font-style:italic">x<tspan baseline-shift="sub" style="font-size:15px">b</tspan></text><line x1="108" y1="223" x2="160" y2="223" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><polygon points="164,185 290,205 290,241 164,261" fill="#C6F6D5"/><text x="222" y="230" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124">CNN f</text><line x1="292" y1="223" x2="336" y2="223" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="340" y="187" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="205" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="223" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="241" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><text x="400" y="228" text-anchor="start" style="font-size:16px;font-weight:400;fill:#202124;font-style:italic">f(x<tspan baseline-shift="sub" style="font-size:13px">b</tspan>)</text><text x="222" y="152" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">one set of weights</text><path d="M222,118 V136 M222,160 V176" stroke="#E0006C" stroke-width="2" stroke-dasharray="4 3"/><path d="M455,73 C500,73 500,150 545,150" fill="none" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><path d="M455,223 C500,223 500,150 545,150" fill="none" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="550" y="122" width="200" height="56" rx="10" fill="#fff" stroke="#1A2B4C" stroke-width="2"/><text x="650" y="156" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124;font-style:italic">d = ‖f(x<tspan baseline-shift="sub" style="font-size:13px">a</tspan>) − f(x<tspan baseline-shift="sub" style="font-size:13px">b</tspan>)‖</text><line x1="752" y1="150" x2="800" y2="150" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="805" y="122" width="180" height="56" rx="10" fill="#FFE8A3" stroke="none" stroke-width="1.5"/><text x="895" y="145" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124;font-style:italic">d &lt; τ ?</text><text x="895" y="167" text-anchor="middle" style="font-size:15px;font-weight:400;fill:#202124">same : different</text><line x1="650" y1="180" x2="650" y2="236" stroke="#E0006C" stroke-width="2" marker-end="url(#sm-p)" stroke-dasharray="5 4"/><rect x="560" y="240" width="180" height="44" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="1.5"/><text x="650" y="268" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">training: loss(d, y)</text><text x="830" y="268" text-anchor="start" style="font-size:14px;font-weight:400;fill:#5F6368">y = 1 same, 0 different</text></svg></figure>
+    <ul class="clean small mt">
+      <li class="fragment">Both images go through the <b>same</b> encoder \(f\), one set of weights, so the two embeddings are directly comparable</li>
+      <li class="fragment">In practice \(f\) is a CNN, usually <b>pretrained</b>, with its classification head replaced by a linear layer to \(\R^d\)</li>
+      <li class="fragment">An old idea: in 1993 Jane Bromley, Yann LeCun and colleagues at Bell Labs verified handwritten <b>signatures</b> by comparing a new signature's embedding with the one stored for the account</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The contrastive loss <span class="sub">Hadsell, Chopra &amp; LeCun, 2006</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr auto;align-items:center">
+      <div>
+        <p>A pair with label \(y=1\) (same) or \(y=0\) (different), at distance \(d\):</p>
+        <div class="eq"><div class="eq-label">Eq. 5.8</div>\[\loss_{\text{pair}}=y\,d^2+(1-y)\,\max(0,\;m-d)^2\]</div>
+        <ul class="clean small mt">
+          <li class="fragment">A <b>similar</b> pair pays \(d^2\): pulled together like a spring, harder the further apart</li>
+          <li class="fragment">A <b>dissimilar</b> pair pays \((m-d)^2\) while closer than the <b>margin</b> \(m\), and nothing once \(d\ge m\): pushed apart only until "far enough"</li>
+        </ul>
+        <p class="small muted fragment">The paper writes it with the opposite label convention and factors ½; the content is the same.</p>
+      </div>
+      <figure class="fig"><svg viewBox="0 0 560 330" width="520" class="chart" aria-label="Contrastive loss: similar pairs pay d squared; dissimilar pairs pay (m - d) squared inside the margin and nothing beyond" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><line x1="70" y1="270" x2="530" y2="270" stroke="#EEF0F2" stroke-width="1"/><text x="62" y="275" text-anchor="end" style="font-size:13px;font-weight:400;fill:#5F6368">0</text><line x1="70" y1="215" x2="530" y2="215" stroke="#EEF0F2" stroke-width="1"/><text x="62" y="220" text-anchor="end" style="font-size:13px;font-weight:400;fill:#5F6368">0.5</text><line x1="70" y1="160" x2="530" y2="160" stroke="#EEF0F2" stroke-width="1"/><text x="62" y="165" text-anchor="end" style="font-size:13px;font-weight:400;fill:#5F6368">1</text><line x1="70" y1="105" x2="530" y2="105" stroke="#EEF0F2" stroke-width="1"/><text x="62" y="110" text-anchor="end" style="font-size:13px;font-weight:400;fill:#5F6368">1.5</text><line x1="70" y1="50" x2="530" y2="50" stroke="#EEF0F2" stroke-width="1"/><text x="62" y="55" text-anchor="end" style="font-size:13px;font-weight:400;fill:#5F6368">2</text><text x="70" y="290" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#5F6368">0</text><text x="185" y="290" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#5F6368">0.5</text><text x="300" y="290" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#5F6368">1</text><text x="415" y="290" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#5F6368">1.5</text><text x="530" y="290" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#5F6368">2</text><line x1="70" y1="270" x2="530" y2="270" stroke="#5F6368" stroke-width="1.4"/><line x1="70" y1="270" x2="70" y2="33.5" stroke="#5F6368" stroke-width="1.4"/><polyline points="70.0,270.0 72.3,270.0 74.6,270.0 76.9,269.9 79.2,269.8 81.5,269.7 83.8,269.6 86.1,269.5 88.4,269.3 90.7,269.1 93.0,268.9 95.3,268.7 97.6,268.4 99.9,268.1 102.2,267.8 104.5,267.5 106.8,267.2 109.1,266.8 111.4,266.4 113.7,266.0 116.0,265.6 118.3,265.1 120.6,264.7 122.9,264.2 125.2,263.7 127.5,263.1 129.8,262.6 132.1,262.0 134.4,261.4 136.7,260.7 139.0,260.1 141.3,259.4 143.6,258.7 145.9,258.0 148.2,257.3 150.5,256.5 152.8,255.7 155.1,254.9 157.4,254.1 159.7,253.3 162.0,252.4 164.3,251.5 166.6,250.6 168.9,249.7 171.2,248.7 173.5,247.7 175.8,246.7 178.1,245.7 180.4,244.7 182.7,243.6 185.0,242.5 187.3,241.4 189.6,240.3 191.9,239.1 194.2,237.9 196.5,236.7 198.8,235.5 201.1,234.3 203.4,233.0 205.7,231.7 208.0,230.4 210.3,229.1 212.6,227.7 214.9,226.3 217.2,224.9 219.5,223.5 221.8,222.1 224.1,220.6 226.4,219.1 228.7,217.6 231.0,216.1 233.3,214.5 235.6,213.0 237.9,211.4 240.2,209.8 242.5,208.1 244.8,206.5 247.1,204.8 249.4,203.1 251.7,201.3 254.0,199.6 256.3,197.8 258.6,196.0 260.9,194.2 263.2,192.4 265.5,190.5 267.8,188.6 270.1,186.7 272.4,184.8 274.7,182.9 277.0,180.9 279.3,178.9 281.6,176.9 283.9,174.9 286.2,172.8 288.5,170.7 290.8,168.6 293.1,166.5 295.4,164.4 297.7,162.2 300.0,160.0 302.3,157.8 304.6,155.6 306.9,153.3 309.2,151.0 311.5,148.7 313.8,146.4 316.1,144.1 318.4,141.7 320.7,139.3 323.0,136.9 325.3,134.5 327.6,132.0 329.9,129.5 332.2,127.0 334.5,124.5 336.8,122.0 339.1,119.4 341.4,116.8 343.7,114.2 346.0,111.6 348.3,108.9 350.6,106.3 352.9,103.6 355.2,100.9 357.5,98.1 359.8,95.4 362.1,92.6 364.4,89.8 366.7,86.9 369.0,84.1 371.3,81.2 373.6,78.3 375.9,75.4 378.2,72.5 380.5,69.5 382.8,66.5 385.1,63.5 387.4,60.5 389.7,57.5 392.0,54.4 394.3,51.3 396.6,48.2 398.9,45.1 401.2,41.9 403.5,38.7" fill="none" stroke="#1A2B4C" stroke-width="3.5"/><polyline points="70.0,160.0 72.3,162.2 74.6,164.4 76.9,166.5 79.2,168.6 81.5,170.7 83.8,172.8 86.1,174.9 88.4,176.9 90.7,178.9 93.0,180.9 95.3,182.9 97.6,184.8 99.9,186.7 102.2,188.6 104.5,190.5 106.8,192.4 109.1,194.2 111.4,196.0 113.7,197.8 116.0,199.6 118.3,201.3 120.6,203.1 122.9,204.8 125.2,206.5 127.5,208.1 129.8,209.8 132.1,211.4 134.4,213.0 136.7,214.5 139.0,216.1 141.3,217.6 143.6,219.1 145.9,220.6 148.2,222.1 150.5,223.5 152.8,224.9 155.1,226.3 157.4,227.7 159.7,229.1 162.0,230.4 164.3,231.7 166.6,233.0 168.9,234.3 171.2,235.5 173.5,236.7 175.8,237.9 178.1,239.1 180.4,240.3 182.7,241.4 185.0,242.5 187.3,243.6 189.6,244.7 191.9,245.7 194.2,246.7 196.5,247.7 198.8,248.7 201.1,249.7 203.4,250.6 205.7,251.5 208.0,252.4 210.3,253.3 212.6,254.1 214.9,254.9 217.2,255.7 219.5,256.5 221.8,257.3 224.1,258.0 226.4,258.7 228.7,259.4 231.0,260.1 233.3,260.7 235.6,261.4 237.9,262.0 240.2,262.6 242.5,263.1 244.8,263.7 247.1,264.2 249.4,264.7 251.7,265.1 254.0,265.6 256.3,266.0 258.6,266.4 260.9,266.8 263.2,267.2 265.5,267.5 267.8,267.8 270.1,268.1 272.4,268.4 274.7,268.7 277.0,268.9 279.3,269.1 281.6,269.3 283.9,269.5 286.2,269.6 288.5,269.7 290.8,269.8 293.1,269.9 295.4,270.0 297.7,270.0 300.0,270.0 302.3,270.0 304.6,270.0 306.9,270.0 309.2,270.0 311.5,270.0 313.8,270.0 316.1,270.0 318.4,270.0 320.7,270.0 323.0,270.0 325.3,270.0 327.6,270.0 329.9,270.0 332.2,270.0 334.5,270.0 336.8,270.0 339.1,270.0 341.4,270.0 343.7,270.0 346.0,270.0 348.3,270.0 350.6,270.0 352.9,270.0 355.2,270.0 357.5,270.0 359.8,270.0 362.1,270.0 364.4,270.0 366.7,270.0 369.0,270.0 371.3,270.0 373.6,270.0 375.9,270.0 378.2,270.0 380.5,270.0 382.8,270.0 385.1,270.0 387.4,270.0 389.7,270.0 392.0,270.0 394.3,270.0 396.6,270.0 398.9,270.0 401.2,270.0 403.5,270.0 405.8,270.0 408.1,270.0 410.4,270.0 412.7,270.0 415.0,270.0 417.3,270.0 419.6,270.0 421.9,270.0 424.2,270.0 426.5,270.0 428.8,270.0 431.1,270.0 433.4,270.0 435.7,270.0 438.0,270.0 440.3,270.0 442.6,270.0 444.9,270.0 447.2,270.0 449.5,270.0 451.8,270.0 454.1,270.0 456.4,270.0 458.7,270.0 461.0,270.0 463.3,270.0 465.6,270.0 467.9,270.0 470.2,270.0 472.5,270.0 474.8,270.0 477.1,270.0 479.4,270.0 481.7,270.0 484.0,270.0 486.3,270.0 488.6,270.0 490.9,270.0 493.2,270.0 495.5,270.0 497.8,270.0 500.1,270.0 502.4,270.0 504.7,270.0 507.0,270.0 509.3,270.0 511.6,270.0 513.9,270.0 516.2,270.0 518.5,270.0 520.8,270.0 523.1,270.0 525.4,270.0 527.7,270.0 530.0,270.0" fill="none" stroke="#E0006C" stroke-width="3.5"/><line x1="300" y1="270" x2="300" y2="39" stroke="#5F6368" stroke-width="1.5" stroke-dasharray="5 4"/><text x="300" y="34.8" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#5F6368">margin m = 1</text><text x="404.6" y="61" text-anchor="start" style="font-size:16px;font-weight:700;fill:#1A2B4C">similar: d²</text><text x="79.2" y="146.8" text-anchor="start" style="font-size:16px;font-weight:700;fill:#E0006C">dissimilar: max(0, m − d)²</text><text x="415" y="259" text-anchor="middle" style="font-size:14px;font-weight:600;fill:#E0006C">pushed no further</text><text x="300" y="314" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">distance d between the two embeddings</text><text x="24" y="160" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368" transform="rotate(-90 24 160)">loss</text></svg></figure>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: two terms and a margin</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 1 MIN</div>
+      <p>Keep only the first term: pull similar pairs together, \(\loss=\sum_{\text{similar}}d^2\). What's the cheapest way for \(f\) to get zero loss?</p>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card red fragment"><h3>Collapse</h3><p>Map every image to the same point, \(f(\vx)=\symbf{c}\). Every distance is 0, the loss is at its global minimum, and the network learned nothing. The dissimilar term rules it out: a collapsed \(f\) pays \(m^2\) per dissimilar pair.</p></div>
+      <div class="card yellow fragment"><h3>Why a margin, not \(-d^2\)?</h3><p>Rewarding dissimilar pairs for being as far as possible has <b>no minimum</b>: scale every embedding by 10 and the loss improves. The margin makes "far enough" a fixed distance, so the loss is bounded below and the embedding has a scale.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Exercise E6 makes this precise.</aside>
+</section>
+
+<section class="slide">
+  <h2>The triplet loss <span class="sub">FaceNet: Schroff, Kalenichenko &amp; Philbin, 2015</span></h2>
+  <div class="content">
+    <p>Contrastive asks for <b>absolute</b> distances. But two photos of one person in different light can never be at distance 0, and they don't need to be: they need to be <b>closer than photos of other people</b>.</p>
+    <p class="fragment">Use three images: an <b>anchor</b> \(a\), a <b>positive</b> \(p\) of the same identity, a <b>negative</b> \(n\) of a different one. With \(d_{ap}=\norm{f(a)-f(p)}_2\), \(d_{an}=\norm{f(a)-f(n)}_2\):</p>
+    <div class="eq fragment"><div class="eq-label">Eq. 5.9</div>\[\loss_{\text{triplet}}=\max\big(0,\;d_{ap}-d_{an}+m\big)\]</div>
+    <p class="fragment">The negative should be further from the anchor than the positive is, <b>by at least \(m\)</b>. If it is, loss zero; if not, the loss is the size of the violation.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The gradient of the triplet loss <span class="sub">We know: \(\partial\norm{\vu}/\partial\vu=\vu/\norm{\vu}\), a unit vector along \(\vu\). Embeddings \(\symbf{a},\symbf{p},\symbf{n}\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\loss = \max(0,\,s),\quad s=d_{ap}-d_{an}+m\]</div><div class="why">name the inside</div>
+      <div class="fragment" data-step="1">\[\partial\loss/\partial s = \hero{\indic{s>0}}\]</div><div class="why fragment" data-step="1">derivative of \(\max(0,s)\)</div>
+      <div class="fragment" data-step="2">\[\partial d_{ap}/\partial\symbf{p} = \hero{(\symbf{p}-\symbf{a})/d_{ap}}=:\hat{\vu}_{ap}\]</div><div class="why fragment" data-step="2">gradient of a length</div>
+      <div class="fragment" data-step="3">\[\partial\loss/\partial\symbf{p} = \indic{s>0}\,\hero{\hat{\vu}_{ap}}\]</div><div class="why fragment" data-step="3">chain rule; \(d_{an}\) has no \(\symbf{p}\)</div>
+      <div class="fragment" data-step="4">\[\partial\loss/\partial\symbf{n} = \indic{s>0}\,\big(\hero{-\hat{\vu}_{an}}\big)\]</div><div class="why fragment" data-step="4">same steps, minus sign of \(-d_{an}\)</div>
+      <div class="fragment" data-step="5">\[\partial\loss/\partial\symbf{a} = \indic{s>0}\,\big(\hero{-\hat{\vu}_{ap}+\hat{\vu}_{an}}\big)\]</div><div class="why fragment" data-step="5">\(\symbf{a}\) is in both distances</div>
+    </div>
+    <div class="eq mt fragment" data-step="6"><div class="eq-label">So gradient descent does three things, and only while the triplet violates the margin (Eq. 5.10)</div>\[\Delta\symbf{p}=-\lr\,\hat{\vu}_{ap}\ \text{(towards }\symbf{a}),\qquad\Delta\symbf{n}=+\lr\,\hat{\vu}_{an}\ \text{(away from }\symbf{a}),\qquad\Delta\symbf{a}=\lr\,(\hat{\vu}_{ap}-\hat{\vu}_{an})\]</div>
+    <p class="small fragment" data-step="7">Each step has length \(\lr\) per point, whatever the size of the violation. The moment \(s\le0\), <span class="em">every gradient is exactly zero</span>.</p>
+  </div>
+  <aside class="notes">~4 min. Backpropagation (Ch 2) then carries these three gradients into the encoder's weights.</aside>
+</section>
+
+<section class="slide">
+  <h2>A triplet by hand, and one gradient step</h2>
+  <div class="content">
+    <div class="block example">
+      <div class="block-title">\(f(a)=(0,0)\), \(f(p)=(0.6,0.8)\), \(f(n)=(0,1.2)\), margin \(m=0.5\)</div>
+      <div class="block-body">\(d_{ap}=\sqrt{0.36+0.64}=1\), \(d_{an}=1.2\). Further than the positive, but not by the margin: \(\loss=\max(0,\,1-1.2+0.5)=\mathbf{0.3}\).</div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">One step of Eq. 5.10 with \(\lr=0.5\)</div>
+      <div class="block-body">\(s=0.3>0\), \(\hat{\vu}_{ap}=(0.6,0.8)\), \(\hat{\vu}_{an}=(0,1)\). So \(\partial\loss/\partial\symbf{p}=(0.6,0.8)\), \(\partial\loss/\partial\symbf{n}=(0,-1)\), \(\partial\loss/\partial\symbf{a}=(-0.6,0.2)\).
+        <div class="fragment" style="margin-top:8px">\(\symbf{p}'=(0.6,0.8)-0.5\,(0.6,0.8)=(0.3,0.4)\)<br>\(\symbf{n}'=(0,1.2)+0.5\,(0,1)=(0,1.7)\)<br>\(\symbf{a}'=(0,0)-0.5\,(-0.6,0.2)=(0.3,-0.1)\)</div></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask for the loss before revealing it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: is the triplet still active?</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="pen"></i> YOUR TURN · 2 MIN</div>
+      <p>After the step: \(\symbf{a}'=(0.3,-0.1)\), \(\symbf{p}'=(0.3,0.4)\), \(\symbf{n}'=(0,1.7)\), \(m=0.5\). Compute \(d_{a'p'}\), \(d_{a'n'}\) and the new loss.</p>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="2"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">\(d_{a'p'}=\norm{(0,0.5)}=0.5\), \(d_{a'n'}=\norm{(-0.3,1.8)}\approx1.825\), so \(\loss=\max(0,\,0.5-1.825+0.5)=\mathbf{0}\). The triplet is now easy, and it will <b>never produce a gradient again</b>.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Check it in the demo next.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: push the negative out of the margin</h2>
+  <div class="content top">
+    <div class="demo" data-demo="triplet" data-preset="book" data-m="0.5" data-eta="0.5"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Book example: loss 0.3, semi-hard; dashed arrows show one step. Click "take a gradient step": p → (0.3, 0.4), n → (0, 1.7), a → (0.3, −0.1), loss 0: the your-turn answer. Step again: nothing moves. (2) Drag n outside the pink ring: loss 0, gradients (0, 0). Drag it inside the red disk: hard, loss > m. (3) Raise m: the ring grows and more negatives become active. (4) Preset "a hard negative": a few steps fix it. Each step has the same length η whatever the violation, as Eq. 5.10 says.</aside>
+</section>
+
+<section class="slide">
+  <h2>Which triplets to train on</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:auto 1fr;align-items:center;gap:28px">
+      <figure class="fig"><svg viewBox="0 0 560 380" width="470" class="chart" aria-label="Regions for the negative around the anchor: hard inside radius d_ap, semi-hard in the margin band, easy outside" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><rect x="0" y="0" width="560" height="380" fill="#fff"/><circle cx="210" cy="190" r="148" fill="rgba(224,0,108,.14)" stroke="#E0006C" stroke-dasharray="6 5" stroke-width="1.6"/><circle cx="210" cy="190" r="92" fill="rgba(217,48,37,.16)" stroke="#D93025" stroke-dasharray="6 5" stroke-width="1.6"/><line x1="210" y1="190" x2="285.362" y2="137.231" stroke="#1E7B3C" stroke-width="2"/><text x="251.681" y="183.615" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#1E7B3C;font-style:italic">d<tspan baseline-shift="sub" style="font-size:11px">ap</tspan></text><circle cx="210.0" cy="190.0" r="12" fill="#1A2B4C" stroke="#fff" stroke-width="2"/><text x="210" y="195" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">a</text><circle cx="285.4" cy="137.2" r="12" fill="#1E7B3C" stroke="#fff" stroke-width="2"/><text x="285.362" y="142.231" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">p</text><circle cx="169.0" cy="218.7" r="12" fill="#E0006C" stroke="#fff" stroke-width="2"/><text x="169.042" y="223.679" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">n</text><circle cx="104.3" cy="129.0" r="12" fill="#E0006C" stroke="#fff" stroke-width="2"/><text x="104.345" y="134" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">n</text><circle cx="413.0" cy="218.5" r="12" fill="#E0006C" stroke="#fff" stroke-width="2"/><text x="413.005" y="223.53" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">n</text><text x="170" y="252" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#D93025">hard</text><text x="190" y="78" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">semi-hard</text><text x="360" y="340" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#5F6368">easy</text><text x="321.08" y="309.08" text-anchor="start" style="font-size:13px;font-weight:600;fill:#E0006C">radius d<tspan baseline-shift="sub" style="font-size:10px">ap</tspan> + m</text><text x="390" y="40" text-anchor="start" style="font-size:15px;font-weight:700;fill:#D93025">hard:</text><text x="390" y="60" text-anchor="start" style="font-size:14px;font-weight:400;fill:#202124">d<tspan baseline-shift="sub" style="font-size:10px">an</tspan> &lt; d<tspan baseline-shift="sub" style="font-size:10px">ap</tspan>, loss &gt; m</text><text x="390" y="96" text-anchor="start" style="font-size:15px;font-weight:700;fill:#E0006C">semi-hard:</text><text x="390" y="116" text-anchor="start" style="font-size:14px;font-weight:400;fill:#202124">d<tspan baseline-shift="sub" style="font-size:10px">ap</tspan> &lt; d<tspan baseline-shift="sub" style="font-size:10px">an</tspan> &lt; d<tspan baseline-shift="sub" style="font-size:10px">ap</tspan> + m</text><text x="390" y="134" text-anchor="start" style="font-size:14px;font-weight:400;fill:#202124">0 &lt; loss &lt; m</text><text x="390" y="170" text-anchor="start" style="font-size:15px;font-weight:700;fill:#5F6368">easy:</text><text x="390" y="190" text-anchor="start" style="font-size:14px;font-weight:400;fill:#202124">d<tspan baseline-shift="sub" style="font-size:10px">an</tspan> ≥ d<tspan baseline-shift="sub" style="font-size:10px">ap</tspan> + m</text><text x="390" y="208" text-anchor="start" style="font-size:14px;font-weight:400;fill:#202124">loss 0, gradient 0</text></svg></figure>
+      <div>
+        <p>Once training has made some progress, most random negatives are <b>easy</b>: a random other person looks nothing like the anchor. They cost a forward and backward pass and contribute <b>exactly zero</b>.</p>
+        <div class="card hero mt fragment"><h3>In our FashionMNIST run</h3><p><b>81%</b> of random triplets had zero loss during the first epoch, <b>91%</b> by the fourth.</p></div>
+        <p class="fragment mt">So <b>mine</b> them: build each batch from several identities with several images each, compute all distances in the batch, and pick for every anchor a negative that still gives a gradient.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Log the fraction of triplets with zero loss during training: it's the cheapest diagnostic for this.</aside>
+</section>
+
+<section class="slide">
+  <h2>Semi-hard negatives, and normalised embeddings</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card red"><h3>The hardest negative?</h3><p>Sounds best, but FaceNet found it can make the model <b>collapse</b> early in training. The hardest negatives are often mislabelled or genuinely ambiguous pairs; pushing them hard drags the whole embedding towards a degenerate solution.</p>
+        <p class="small muted">Collapse traps the triplet loss too: if \(f(\vx)=\symbf{c}\), then \(d_{ap}=d_{an}=0\), \(\loss=m\) for every triplet, and the gradient of \(\norm{\vu}\) at \(\vzero\) doesn't exist (PyTorch adds \(\varepsilon\), making it nearly zero).</p></div>
+      <div class="card green fragment"><h3>FaceNet's choice: semi-hard</h3><p>The closest negative that is still <b>further away than the positive</b>. A useful gradient, without chasing label noise.</p></div>
+    </div>
+    <div class="cols mt" style="grid-template-columns:1fr 1.1fr;align-items:center">
+      <p class="fragment small"><b>Normalise the embeddings:</b> \(\norm{f(\vx)}_2=1\). Distances lie in \([0,2]\), so the margin has a fixed meaning; without it, scaling every embedding up satisfies any margin. And distance becomes cosine similarity:</p>
+      <div class="eq fragment"><div class="eq-label">Eq. 5.11, for unit vectors</div>\[\norm{\vu-\symbf{v}}_2^2=\norm{\vu}^2+\norm{\symbf{v}}^2-2\,\vu\T\symbf{v}=2-2\cos(\vu,\symbf{v})\]</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Chapter 12 uses exactly this when it searches documents by cosine similarity.</aside>
+</section>
+
+<section class="slide">
+  <h2>Training with triplets, and what it bought us</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+      <div>
+<pre class="code" style="font-size:14.5px">f = <span class="f">Encoder</span>(d=<span class="n">32</span>)              <span class="c"># CNN -&gt; GAP -&gt; Linear -&gt; L2-normalise</span>
+loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2</span>)  <span class="c"># Eq. (5.9)</span>
+<span class="k">for</span> step <span class="k">in</span> <span class="f">range</span>(steps):
+    b = <span class="f">pk_batch</span>(y, classes, K=<span class="n">20</span>)   <span class="c"># 6 classes x 20 images</span>
+    z = <span class="f">f</span>(X[b])                      <span class="c"># z: (120, 32), ||z|| = 1</span>
+    p, n = <span class="f">triplets</span>(z, y[b], <span class="s">"semihard"</span>)  <span class="c"># indices into z</span>
+    loss = <span class="f">loss_fn</span>(z, z[p], z[n])    <span class="c"># mean over 120 triplets</span>
+    opt.<span class="f">zero_grad</span>(); loss.<span class="f">backward</span>(); opt.<span class="f">step</span>()</pre>
+        <div class="code-cap">ch05_triplet_fashionmnist.py (trimmed)</div>
+        <p class="small">Train on <b>6</b> FashionMNIST classes (T-shirt, trouser, pullover, dress, coat, sandal); verify pairs from the <b>4 never seen</b> (shirt, sneaker, bag, ankle boot). Threshold for 1% false positives on validation pairs; true-positive rate on test pairs.</p>
+      </div>
+      <table class="dt compare" style="font-size:16.5px">
+        <tr><th>negatives</th><th>seen</th><th>unseen</th><th>mean dist.</th></tr>
+        <tr><td class="rowhead">untrained encoder</td><td>6.5%</td><td>10.8%</td><td>0.13</td></tr>
+        <tr class="fragment" data-step="1"><td class="rowhead">random</td><td>56.9%</td><td>14.9%</td><td>0.91</td></tr>
+        <tr class="fragment hit" data-step="2"><td class="rowhead">semi-hard</td><td class="good">71.9%</td><td>10.7%</td><td>1.15</td></tr>
+        <tr class="fragment" data-step="3"><td class="rowhead">hardest</td><td class="bad">39.7%</td><td>16.9%</td><td class="bad">0.49</td></tr>
+      </table>
+    </div>
+  </div>
+  <aside class="notes">~3 min. 32-dimensional unit-norm embeddings, margin 0.2, four epochs, same encoder for every row. Mean distance = between two random test embeddings, a collapse check. Next slide: the three lessons.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three lessons from the table</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card green"><h3>1 · Mining matters</h3><p>Semi-hard beats random on the seen classes, <b>71.9% vs 56.9%</b> at this strict operating point. Random triplets are mostly easy: most of each batch teaches nothing.</p></div>
+      <div class="card red fragment"><h3>2 · Hardest negatives hurt</h3><p>They halve the spread of the embedding (mean distance <b>0.49 vs 1.15</b>) and the seen-class rate drops to 39.7%: the pull towards collapse FaceNet warned about.</p></div>
+      <div class="card hero fragment"><h3>3 · Unseen classes stay hard</h3><p>About 11–17% for every method. Six classes can't teach what "similar" means in general: the encoder learned to separate T-shirts from trousers, not any two garments.</p></div>
+    </div>
+    <p class="lead center mt fragment">That's why face systems train on <span class="em">millions of identities</span>: one-shot recognition of a new identity works only if training covered a huge variety of them.</p>
+  </div>
+  <aside class="notes">~2 min. The book's 2-D embedding figure shows the same: after training each seen class has its own arc on the unit circle, and the unseen classes land on the seen classes they resemble (sneakers and ankle boots on sandals, shirts on pullovers and coats).</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: evaluating verification with accuracy</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">"Our face check is 99% accurate on test pairs."</div>
+        <div class="cline fragment">Errors cost different things: a <b>false accept</b> lets a stranger into someone's bank account; a <b>false reject</b> sends a customer to a branch.</div>
+        <div class="cline fragment">Report the <b>true-positive rate at a fixed, small false-positive rate</b> (e.g. 0.1%), and the whole ROC curve (Ch 1). Choose \(\tau\) on validation pairs, report on test pairs.</div>
+        <div class="cline fragment">Accuracy depends on the pair mix: with 99% different pairs, "always different" is 99% accurate.</div>
+        <div class="cline fragment"><b>Split by identity</b>: no person (item, class) in both training and test pairs, or the test only measures memory.</div>
+      </div>
+    </div>
+    <p class="small muted mt fragment">The regulator sets the operating point: the Bank of Thailand's biometric guideline asks for a false-acceptance rate below 0.1% and a false-rejection rate below 3%.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: contrastive and triplet losses</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Move 1: choose</h3><p>Verification needs a new data term, one that scores <b>distances</b> between embeddings rather than class probabilities.</p></div>
+      <div class="card fragment"><h3>Move 2: reshape</h3><p>With a margin, as a <b>fix</b> for collapse: the margin makes "far enough" finite, and the negative term forbids "everything in one point".</p></div>
+      <div class="card fragment"><h3>The prior</h3><p>Behind both: "same identity \(\Rightarrow\) close in embedding space".</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">The margin plays the role of \(\reg\)</div>
+      <div class="block-body">\(m\to0\): any correct ordering costs nothing and classes can sit arbitrarily close, which generalises badly. With normalised embeddings, \(m\ge2\) can never be satisfied: every triplet stays active forever. Usual values are small (FaceNet: \(m=0.2\)), chosen on the verification metric on validation pairs.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">FaceNet: A Unified Embedding for Face Recognition and Clustering</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Florian Schroff, Dmitry Kalenichenko, James Philbin. Google; CVPR 2015.</p></div>
+      <div class="card"><h3>Problem</h3><p>Systems such as DeepFace trained a classifier over known identities, then used an intermediate layer as features, hoping it would generalise to new people.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Train the embedding itself: 128 numbers on the unit sphere, trained directly with the triplet loss, semi-hard negatives mined online in large batches.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p><b>99.63%</b> on Labeled Faces in the Wild and 95.12% on YouTube Faces, cutting the best published error by 30% on both, with an embedding that fits in 128 bytes.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>One embedding serves verification (a threshold), recognition (nearest neighbour) and clustering. Triplet and margin losses became the standard for faces, people and products, and led to ArcFace's angular margins.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>From one negative to many: InfoNCE</h2>
+  <div class="content">
+    <p class="small">Similarity \(s=\cos(f(\vx_a),f(\vx))\), temperature \(\tau\). Treat "which candidate is the positive?" as classification over one positive and \(N-1\) negatives:</p>
+    <div class="eq"><div class="eq-label">Eq. 5.12: the cross-entropy of Ch 1, softmax over the candidates</div>\[\loss=-\log\frac{\exp(s_p/\tau)}{\exp(s_p/\tau)+\sum_{j=1}^{N-1}\exp(s_{n_j}/\tau)}\]</div>
+    <ul class="clean small mt">
+      <li class="fragment">One negative: \(\loss=\log\big(1+\exp((s_n-s_p)/\tau)\big)\), the <b>softplus</b>, a smooth \(\max(0,\cdot)\): a soft triplet loss, with \(\tau\) in the role of the margin</li>
+      <li class="fragment">Many negatives: each gets gradient in proportion to its softmax weight, so <b>hard negatives get the most</b>: mining without a mining step</li>
+    </ul>
+    <div class="flow stretch mt fragment" style="font-size:16px">
+      <div class="card"><h3>Contrastive · 2006</h3><p>pairs, margin \(m\)</p></div><span class="arrow short"></span>
+      <div class="card"><h3>Triplet · 2015</h3><p>1 positive vs 1 negative, margin</p></div><span class="arrow short"></span>
+      <div class="card"><h3>N-pair / InfoNCE · 2016–18</h3><p>1 positive vs \(N-1\) negatives, softmax with \(\tau\)</p></div><span class="arrow short"></span>
+      <div class="card hero"><h3>CLIP, SimCLR · Ch 10</h3><p>images ↔ captions; self-supervised learning</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Sohn 2016 (N-pair); van den Oord et al. 2018 (InfoNCE, CPC). CLIP learns to match images with their captions with this loss.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) You fine-tune on 200 chest X-rays. Training pipeline: horizontal flip, small rotation, colour jitter, random crop? Test pipeline?</h3>
+        <p class="answer fragment" data-step="2">Training: small rotation and random crop, maybe brightness. No colour jitter on greyscale, no flip (the heart would move sides). Test: none; a fixed resize and crop, and the normalisation.</p></div>
+      <div class="card"><h3>(b) Your frozen ResNet gives 60% where a colleague's gives 85% with the same code. Two preprocessing settings to check first?</h3>
+        <p class="answer fragment" data-step="2">The input normalisation (ImageNet mean and std) and the input size; also BN in eval mode.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) \(m=0.2\), unit-norm embeddings, \(d_{ap}=0.5\), \(d_{an}=0.6\). Easy, semi-hard or hard? Loss? Gradient?</h3>
+        <p class="answer fragment" data-step="2">\(s=0.5-0.6+0.2=0.1>0\) and \(d_{an}>d_{ap}\): semi-hard, loss 0.1, and yes, a gradient.</p></div>
+      <div class="card"><h3>(d) Why does training only on same-identity pairs with \(\loss=d^2\) fail?</h3>
+        <p class="answer fragment" data-step="2">The constant map \(f(\vx)=\symbf{c}\) gives zero loss: collapse. Nothing pushes different identities apart.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~10 min) -->
+<section class="slide">
+  <h2>Case study: sharper heatmaps for chest X-rays <span class="sub">PYLON, Chulalongkorn University, 2022</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Problem</h3><p>A classifier that says "nodule" should show <b>where</b>. Grad-CAM reads the last feature map, often under a thousandth of the input's size; a nodule covers about 0.5% of the image. Boxes are expensive to annotate.</p></div>
+      <div class="card fragment"><h3>Model</h3><p>Preechakul, Sriswasdi, Kijsirikul and Chuangsuwanich: a pretrained <b>ResNet-50</b> encoder and a small pyramid decoder that upsamples, adding earlier features through <b>1×1 convs</b>. One high-resolution map per class, a global <b>max</b> pool for the score, plain cross-entropy on image labels.</p></div>
+      <div class="card fragment"><h3>Data and metric</h3><p>Trained on NIH ChestX-ray14 (100,000+ X-rays, image-level labels); tested on its 880 X-rays with radiologists' boxes. Is the heatmap's <b>hottest pixel</b> inside a true box, like a radiologist pointing with an arrow?</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book-only section. Preechakul et al. (2022). The decoder's skip connections are the same idea as U-Net (Ch 6).</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: what PYLON found</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><h3>Result</h3><p>Averaged over 8 findings, the hottest pixel was in a box for <b>60%</b> of X-rays vs 44% for CAM and Grad-CAM; nodules <b>48% vs 15%</b>.</p>
+        <p>On VinDr-CXR: pretrained beat scratch (0.42 → 0.49), and <b>two-phase</b> fine-tuning reached <b>0.56</b>: decoder and head first with the encoder frozen, then everything. AUROC stayed above 0.95.</p></div>
+      <div class="block info fragment">
+        <div class="block-title">Lessons</div>
+        <div class="block-body">Architecture decides what an explanation can show: a heatmap can't be sharper than its feature map, so build in a high-resolution path.<br><br>Protect the pretrained encoder while the new parts are random: the transfer figure, read left to right.<br><br>A heatmap is still evidence, not a diagnosis; the paper has no study with radiologists using the tool.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The gain is in the explanation, not in a different classifier.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:18px">
+      <li class="fragment"><span>Deeper plain networks can train <b>worse</b>: an optimisation problem. A residual block computes \(\vx+F(\vx)\), so its Jacobian is \(\mI+\partial F/\partial\vx\) and the gradient reaches every block directly</span></li>
+      <li class="fragment"><span>A 1×1 conv is a linear layer at every pixel: it changes the channel count cheaply. Bottlenecks and Inception use it to cut cost about ten times</span></li>
+      <li class="fragment"><span>Depthwise-separable costs \(1/C_{\text{out}}+1/f^2\) of a standard conv, about 9× less for 3×3. Parameters, multiply–adds and latency are three different budgets</span></li>
+      <li class="fragment"><span>Too little data: augment the training set with label-preserving transforms, and start from a pretrained network with its own preprocessing and small learning rates. Feature extraction and fine-tuning are two ends of one knob (L2-SP)</span></li>
+      <li class="fragment"><span>When classes change, learn a distance: a Siamese encoder, a threshold, and a contrastive or triplet loss whose margin and negatives prevent collapse</span></li>
+      <li class="fragment"><span>Easy triplets give zero gradient: mine semi-hard ones, normalise the embeddings, report TPR at a fixed FPR split by identity. InfoNCE generalises the triplet to many negatives (Ch 10)</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:14.5px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Fine-tune with the from-scratch learning rate</td><td>~10× smaller for the body, larger for the head; warm up</td><td>After epoch 1, worse than feature extraction</td></tr>
+      <tr><td>Your own normalisation, or none</td><td><code>weights.transforms()</code></td><td>Frozen baseline far below others' (89.0% → 74.2%)</td></tr>
+      <tr><td><code>requires_grad=False</code>, BN left in train mode</td><td><code>eval()</code> on frozen BN, or extract features once</td><td>"Frozen" outputs change after training</td></tr>
+      <tr><td>Augmentations that change the label</td><td>Only images you could really see, same label</td><td>Look at a grid of augmented images with labels</td></tr>
+      <tr><td>Augment validation or test</td><td>Random transforms in the training loader only</td><td>Validation score changes between two evaluations</td></tr>
+      <tr><td>Compare models by parameter count</td><td>Report params, MACs and measured latency</td><td>VGG-16: 12× ResNet-18's params, 8.5× its compute</td></tr>
+      <tr><td>Triplets chosen at random</td><td>Mine semi-hard negatives in multi-identity batches</td><td>Fraction of zero-loss triplets (91% after 4 epochs)</td></tr>
+      <tr><td>Only the hardest negatives, from the start</td><td>Semi-hard; hard ones later, with clean labels</td><td>All distances near 0, loss stuck near \(m\)</td></tr>
+      <tr><td>Unnormalised embeddings; margin picked blind</td><td>L2-normalise; small \(m\) (~0.2) tuned on validation</td><td>Norms grow; histogram \(d_{ap}\) and \(d_{an}\)</td></tr>
+      <tr><td>Verification reported as accuracy</td><td>TPR at a fixed low FPR, \(\tau\) from validation, split by identity</td><td>Ask: which threshold, which pairs, any identity in both?</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class. Two book rows (unnormalised embeddings, margin choice) are merged into one here.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>classification on little data (transfer learning), and verification: two images → same or different, which reduces to a <b>learned distance plus a threshold</b></div>
+      <div><h4>Model</h4>residual CNN (identity shortcuts, bottlenecks) or an efficient one (depthwise-separable, inverted residuals), usually <b>pretrained</b>; for verification one shared encoder with an L2-normalised output</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{cross-entropy}}+\reg\,\regterm{\norm{\vw-\vw^0}^2}\) (prior: stay near the pretrained model); \(\dataterm{\text{contrastive}}\) or \(\dataterm{\text{triplet}}\) with margin \(m\) (fix: against collapse); augmentation puts an invariance prior in the <b>data</b></div>
+      <div><h4>Evaluation</h4>top-1 accuracy on an untouched test set; TPR at a fixed FPR with \(\tau\) chosen on validation pairs; identities never shared between training and test</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill blue">derive</span> Three scalar blocks \(x_{l+1}=x_l+F_l(x_l)\) have \(F_l'=0.2,\,-0.5,\,0.1\). (a) Compute \(\partial x_3/\partial x_0\), and the same for a plain network with \(G_l'=0.2,-0.5,0.1\). (b) Expand \((1+a)(1+b)(1+c)\): which term of Eq. 5.2 is the leading 1? (c) Give \(F_l'\) values that make the residual product <b>zero</b>. Why doesn't that happen at initialisation?</div></li>
+      <li><div><span class="pill green">compute</span> On a 56×56 map compare (a) two 3×3 convs 64 → 64 and (b) a bottleneck 256 → 64 → 64 → 256: weights and multiply–adds (no biases, same padding). Why is it fair that (b) has more channels at its input and output?</div></li>
+      <li><div><span class="pill green">compute</span> A 3×3 conv, stride 1, same padding, maps \(32\times112\times112\) to \(64\times112\times112\). MACs of the standard and the depthwise-separable version; check the ratio is Eq. 5.5. How many weights does each have?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Show that a conv network's cost scales as \(d\,w^2r^2\). (b) With \(\alpha=1.2,\ \beta=1.1,\ \gamma=1.15,\ \phi=3\): growth of depth, width, resolution, and compute? (c) Of the parameters?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: (a) residual (1.2)(0.5)(1.1) = 0.66; plain 0.2·(−0.5)·0.1 = −0.01. (b) 1 + (a+b+c) + (ab+ac+bc) + abc; the leading 1 is the path through every shortcut and no layer: ∂L/∂x_L passed straight down. (c) Any F′ = −1: the branch cancels the shortcut; at init F′ ≈ 0, so every factor is near 1. E2: (a) 73,728 weights, 231,211,008 MACs; (b) 69,632 weights, 218,365,952 MACs: about the same cost, but (b) carries a 256-channel stream between blocks (ResNet-50 vs ResNet-34). E3: H·W = 12,544; standard 231,211,008; dw 3,612,672; pw 25,690,112; total 29,302,784; ratio 0.1267 = 1/64 + 1/9. Weights 18,432 vs 2,336. E4: (b) d = 1.728, w = 1.331, r ≈ 1.521; compute (1.2·1.1²·1.15²)³ = 1.920³ ≈ 7.08 (close to 2³ = 8). (c) params don't depend on r: d·w² = 1.728·1.772 ≈ 3.06.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist start5">
+      <li><div><span class="pill green">compute</span> Unit-norm \(\symbf{a}=(1,0)\), \(\symbf{p}=(0.6,0.8)\); negatives \(\symbf{n}_1=(0.8,0.6)\), \(\symbf{n}_2=(0.5,\sqrt3/2)\), \(\symbf{n}_3=(0,1)\); \(m=0.2\). Compute the three triplet losses; easy, semi-hard or hard? For the hard one, compute \(\partial\loss/\partial\symbf{p}\) and \(\partial\loss/\partial\symbf{n}\), and say where gradient descent moves each point.</div></li>
+      <li><div><span class="pill yellow">concept</span> (a) Show that \(f(\vx)=\symbf{c}\) minimises \(\sum_{\text{similar}}d^2\). (b) What does the contrastive loss charge this \(f\) per dissimilar pair? (c) Replace \(\max(0,m-d)^2\) by \(-d^2\): why does training diverge?</div></li>
+      <li><div><span class="pill pink">design a loss</span> The face check of a bank app: a selfie against the ID-card photo. Architecture (what's pretrained, what's shared), loss and margin, choice of negatives, the metric and its operating point, and an honest split. Tag each term prior or fix.</div></li>
+      <li><div><span class="pill red">debug</span> A student fine-tunes a ResNet on 400 photos: the same <code>train_tf</code> (random crop, flip, jitter) for training and validation, inputs scaled to \([0,1]\) only, <code>requires_grad=False</code> on the body, <code>model.train()</code> for the whole run, SGD with lr 0.1 on all parameters. Find every problem and give the fix.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: d_ap = √0.8 ≈ 0.894; band 0.894 &lt; d_an &lt; 1.094. n1: d_an = √0.4 ≈ 0.632, hard, loss 0.462. n2: d_an = 1, semi-hard, loss ≈ 0.094. n3: √2 ≈ 1.414, easy, loss 0. For n1: ∂L/∂p = (−0.4, 0.8)/0.894 ≈ (−0.447, 0.894), so p moves along (0.447, −0.894), towards a; ∂L/∂n = −(−0.2, 0.6)/0.632 ≈ (0.316, −0.949), so n moves along (−0.316, 0.949), away from a. (Normalisation then removes the radial part.) E6: (a) every d = 0, sum 0, can't be lower. (b) m² per dissimilar pair. (c) scaling all embeddings by c &gt; 1 multiplies the −d² terms by c², lowering the loss without limit. E7: shared pretrained encoder (faces if possible) + linear + L2-norm (prior); triplet m ≈ 0.2 or ArcFace; semi-hard negatives over many identities incl. other people's ID photos (fix: margin + negatives vs collapse); optional L2-SP (prior). Fix FAR at ≤ 0.1% on validation, report TAR on test + ROC, per age/sex/skin tone; split by person; test photos from real devices and lighting. E8: (1) deterministic eval transforms for validation; (2) ImageNet mean/std; (3) frozen BN in eval(); (4) model.eval() + no_grad for validation; (5) lr 0.1 far too high: ~1e-3 head, 1e-4 any unfrozen body, warm-up; pass only trainable parameters to the optimiser.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="target"></i></div><h3>Chapter 6: Object detection and segmentation</h3><p>Our networks can say <b>what</b> is in an image, train deep, run on a phone and learn from a few hundred photos. But the sorter sees several items on the belt at once, and the robot arm needs to know <b>where</b> each one is: a class and a box for every object, and a class for every pixel, built on today's backbones.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Try exercises E1–E8. Then take the transfer-learning listing, point it at a small image folder of your own (two or three classes, 30 photos each), and compare a frozen body with full fine-tuning. Does fine-tuning help?</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

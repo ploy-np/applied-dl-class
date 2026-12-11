@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 7 · Text Representation and Recurrent Neural Networks · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 7"
+      data-pdf="pdf/ch07-text-rnns.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 7</div>
+    <h1>Text Representation and Recurrent Neural Networks</h1>
+    <div class="subtitle">Tokenization, word embeddings, RNNs, LSTMs, and GRUs</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 7 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 20 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 (tokens, BoW, TF-IDF) 25 · Part 2 (embeddings, word2vec) 28 · break 10 · Part 3 (RNN, BPTT, clipping) 25 · Part 4 (LSTM, GRU, classifier) 30 · close 14. Six live demos (BPE, TF-IDF, SGNS step, gradient decay, clipping, LSTM cell), plus the softmax demo for temperature in the book-only slides: present from the browser, not the PDF. Core derivations: the SGNS gradient (Part 2) and the BPTT bound (Part 3). Book-only material (character language model, case study, state of the art) is at the end; skip it if short of time. Students should know cross-entropy and p − y (Ch 2), early stopping (Ch 3) and weight sharing (Ch 4).</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 2 MIN</div>
+      <p>Two movie reviews: <b>“not good, just long”</b> and <b>“not long, just good”</b>. A third one is just <b>“Brilliant!”</b>, and a fourth is a page long.</p>
+      <p>(1) How would you turn each review into one fixed-length vector for the logistic regression of Chapter 1?<br>(2) Would your vectors tell the first two reviews apart?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How do we turn text into vectors, when a review can have three words or three hundred and <b>word order carries meaning</b>? And how do we build a network that <b>reads it in order</b>?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Most students propose counting words. Point out that counts give the first two reviews exactly the same vector: same words, opposite meaning. Three problems for today: text isn't numbers, its length varies, and order matters.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>explain <b>word, character and subword</b> tokens, and run <b>byte-pair encoding</b> by hand</span></li>
+      <li><span>build <b>bag-of-words and TF-IDF</b> vectors, and train a TF-IDF baseline without leaking the test set</span></li>
+      <li><span>explain what an <b>embedding layer</b> is, and derive the <b>skip-gram negative-sampling</b> loss and its gradient</span></li>
+      <li><span>write the <b>RNN recurrence</b> with shapes, and derive why gradients through time <b>vanish or explode</b></span></li>
+      <li><span>explain how the <b>LSTM</b> and <b>GRU</b> gates keep gradients alive, and count their parameters</span></li>
+      <li><span>train a recurrent classifier in PyTorch with <b>padding, packing and clipping</b>, and handle rare classes</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Every one of these reads a sequence one element at a time, or turns text into vectors first</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="film"></i></div><h3>Running example</h3><p>IMDb: 50,000 labelled movie reviews, positive or negative.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="alert"></i></div><h3>Hate speech</h3><p>LSTMs over word embeddings flag racist and sexist tweets.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="tag"></i></div><h3>Named entities</h3><p>A bidirectional LSTM tags every word: person, place, organisation (90.9 F1, CoNLL-2003).</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="mic"></i></div><h3>Speech</h3><p>Deep bidirectional LSTMs: 17.7% phoneme error on TIMIT, the best at the time.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="translate"></i></div><h3>Translation</h3><p>Google's production translator of 2016: an encoder–decoder of stacked LSTMs.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="pen"></i></div><h3>Handwriting</h3><p>Read online and offline handwriting without cutting it into letters first.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="bolt"></i></div><h3>Energy</h3><p>Forecast one household's electricity load from its smart-meter readings.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="health"></i></div><h3>Health</h3><p>Read intensive-care time series and predict 128 diagnoses.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Sources: Maas et al. 2011 (IMDb); Badjatiya et al. 2017; Lample et al. 2016; Graves et al. 2013; Wu et al. 2016; Graves et al. 2009; Kong et al. 2019; Lipton et al. 2016. The music example in the book (Eck &amp; Schmidhuber 2002, blues improvisation) is a nice extra if asked.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today the input becomes a sequence, and M reads it in order</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the model M highlighted: today M is a recurrent network reading tokens">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hb-b)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;font-weight:700;fill:#E0006C">M</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-p)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: a review, a sequence of tokens \(x_1,\dots,x_T\) whose length varies; <span style="color:#3B5BA9;font-weight:700">y</span>: positive or negative</li>
+        <li class="fragment"><b class="pink">M</b>: a tokenizer and an embedding table, then a <b>recurrent network</b> that reads one token at a time (today's change)</li>
+        <li class="fragment">\(\vtheta\): the embedding table \(\mE\) and one cell's weights, <b>shared across time</b></li>
+        <li class="fragment">\(\ell\): cross-entropy, as in Chapters 1–4; class-weighted when one class is rare</li>
+        <li class="fragment">Learning: the same loop, plus one new line, <b>gradient clipping</b></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Chapter 4 shared a kernel across space; today we share a cell across time. Same idea, motif 4 of the book.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Today the input is a sequence, so the model box changes again</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>text → one of 2 classes (sentiment), or text → the next character. Labels from annotators; for language modelling, the text itself. Classification of a fixed-size summary, or next-token classification at every position</div>
+      <div><h4>Model</h4>sequence → <b>order and recurrence</b>: one cell with shared weights reads the tokens in order and carries a hidden state (RNN, LSTM, GRU); tokens enter through a learned <b>embedding table</b></div>
+      <div><h4>Loss</h4>\(\dataterm{\text{CE}}\); with <b>class weights</b> when one class is rare (move 2, <span class="pill red">fix</span> rare classes); for word2vec, the SGNS loss: a binary \(\dataterm{\text{CE}}\) on real versus random word pairs (move 1)</div>
+      <div><h4>Evaluation</h4>accuracy on balanced classes; the <b>F1 of the rare class</b> when classes are imbalanced; perplexity for language models; duplicate reviews never in both training and test</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~25 min) -->
+<section class="slide divider" data-title="From text to tokens and counts">
+  <p class="tagline">Cut text into units, give each one a number, and count: still a strong baseline.</p>
+  <aside class="notes">Part 1 · ~25 min. Book §7.1.</aside>
+</section>
+
+<section class="slide">
+  <h2>The running example: IMDb movie reviews</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:start">
+      <ul class="clean">
+        <li>User reviews from the Internet Movie Database, labelled from the stars: <b>neg</b> (≤ 4 of 10) or <b>pos</b> (≥ 7)</li>
+        <li class="fragment">At most 30 reviews per movie, and <b>different movies</b> in training and test: the test set really is new</li>
+        <li class="fragment">25,000 for training (we hold out a stratified 10% for validation) and 25,000 for testing</li>
+        <li class="fragment">Exactly balanced: accuracy is a fair yardstick; "always positive" scores <b>50%</b></li>
+        <li class="fragment">Long: a median of <b>201</b> word tokens; 5% have more than 688</li>
+      </ul>
+      <div class="block alert fragment">
+        <div class="block-title">Pitfall: duplicates across the split</div>
+        <div class="block-body small">
+          <div class="xline">"The dataset comes with a test split, so the test score is clean."</div>
+          <div class="cline">The same review is posted twice, or copied with different punctuation or capitals. Normalise (letters and digits only, lower case) and drop validation and test reviews whose text also occurs in training: <b>17</b> validation and <b>107</b> test reviews here.</div>
+          <div class="cline">Otherwise part of the test score measures memory: the leakage of Chapter 1.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Maas et al. (2011). The duplicate check is in ch07_data.py. In Part 4 we also make one class rare on purpose, to see why accuracy then stops working.</aside>
+</section>
+
+<section class="slide">
+  <h2>From a review to a prediction</h2>
+  <div class="content">
+    <svg viewBox="0 0 1130 300" width="1130" class="chart" aria-label="A review is cut into tokens, each token is looked up in the vocabulary to get an index, each index selects an embedding vector, and only then does a model see numbers">
+      <defs><marker id="pp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <g text-anchor="middle" style="font-size:16px;fill:#5F6368;font-weight:600"><text x="110" y="22">review</text><text x="345" y="22">tokens</text><text x="540" y="22">indices</text><text x="740" y="22">vectors</text><text x="1015" y="22">model</text></g>
+      <rect x="10" y="110" width="200" height="74" rx="10" fill="#EEF4FE" stroke="#AECBFA"/>
+      <text x="110" y="143" text-anchor="middle" style="font-size:19px;font-style:italic">“Brilliant, but</text><text x="110" y="168" text-anchor="middle" style="font-size:19px;font-style:italic">too long.”</text>
+      <g style="font-size:18px;font-family:Menlo,monospace" text-anchor="middle">
+        <rect x="290" y="40" width="110" height="32" rx="6" fill="#EEF4FE" stroke="#AECBFA"/><text x="345" y="62">brilliant</text>
+        <rect x="290" y="80" width="110" height="32" rx="6" fill="#F0FDF4" stroke="#C6F6D5"/><text x="345" y="102">,</text>
+        <rect x="290" y="120" width="110" height="32" rx="6" fill="#FFFBEB" stroke="#FFE8A3"/><text x="345" y="142">but</text>
+        <rect x="290" y="160" width="110" height="32" rx="6" fill="#FCE4EC" stroke="#F5B5CF"/><text x="345" y="182">too</text>
+        <rect x="290" y="200" width="110" height="32" rx="6" fill="#EEF4FE" stroke="#AECBFA"/><text x="345" y="222">long</text>
+        <rect x="290" y="240" width="110" height="32" rx="6" fill="#F0FDF4" stroke="#C6F6D5"/><text x="345" y="262">.</text>
+        <text x="540" y="62">1,307</text><text x="540" y="102">3</text><text x="540" y="142">25</text><text x="540" y="182">99</text><text x="540" y="222">201</text><text x="540" y="262">2</text>
+      </g>
+      <g>
+        <g fill="#C6F6D5" stroke="#fff" stroke-width="1.5">
+          <rect x="680" y="42" width="24" height="28"/><rect x="704" y="42" width="24" height="28" fill="#AECBFA"/><rect x="728" y="42" width="24" height="28"/><rect x="752" y="42" width="24" height="28" fill="#FFE8A3"/><rect x="776" y="42" width="24" height="28"/>
+          <rect x="680" y="82" width="24" height="28" fill="#AECBFA"/><rect x="704" y="82" width="24" height="28"/><rect x="728" y="82" width="24" height="28" fill="#FFE8A3"/><rect x="752" y="82" width="24" height="28"/><rect x="776" y="82" width="24" height="28" fill="#AECBFA"/>
+          <rect x="680" y="122" width="24" height="28"/><rect x="704" y="122" width="24" height="28"/><rect x="728" y="122" width="24" height="28" fill="#AECBFA"/><rect x="752" y="122" width="24" height="28"/><rect x="776" y="122" width="24" height="28" fill="#FFE8A3"/>
+          <rect x="680" y="162" width="24" height="28" fill="#FFE8A3"/><rect x="704" y="162" width="24" height="28"/><rect x="728" y="162" width="24" height="28"/><rect x="752" y="162" width="24" height="28" fill="#AECBFA"/><rect x="776" y="162" width="24" height="28"/>
+          <rect x="680" y="202" width="24" height="28"/><rect x="704" y="202" width="24" height="28" fill="#FFE8A3"/><rect x="728" y="202" width="24" height="28"/><rect x="752" y="202" width="24" height="28"/><rect x="776" y="202" width="24" height="28" fill="#AECBFA"/>
+          <rect x="680" y="242" width="24" height="28" fill="#AECBFA"/><rect x="704" y="242" width="24" height="28"/><rect x="728" y="242" width="24" height="28"/><rect x="752" y="242" width="24" height="28" fill="#FFE8A3"/><rect x="776" y="242" width="24" height="28"/>
+        </g>
+      </g>
+      <rect x="910" y="110" width="210" height="74" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/>
+      <text x="1015" y="142" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#E0006C">TF-IDF + LR,</text><text x="1015" y="166" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#E0006C">or an RNN</text>
+      <text x="1015" y="214" text-anchor="middle" style="font-size:17px">→ positive / negative</text>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#pp-a)"><line x1="215" y1="147" x2="282" y2="147"/><line x1="408" y1="156" x2="500" y2="156"/><line x1="580" y1="156" x2="672" y2="156"/><line x1="808" y1="147" x2="902" y2="147"/></g>
+      <g text-anchor="middle" style="font-size:14px;fill:#5F6368"><text x="248" y="138">tokenize</text><text x="454" y="147">vocabulary</text><text x="626" y="147">embedding</text><text x="855" y="138">read</text></g>
+      <text x="540" y="292" text-anchor="middle" style="font-size:13px;fill:#5F6368">(indices for illustration)</text>
+      <text x="740" y="292" text-anchor="middle" style="font-size:13px;fill:#5F6368">one row of 𝐄 per token</text>
+    </svg>
+    <p class="lead center mt">The first two steps are new: <b>cut the text into tokens</b> (the comma is a token too), and <b>give each token a number</b>. Only then does a model see numbers.</p>
+  </div>
+  <aside class="notes">~2 min. The vocabulary is built from the training set only. Part 2 explains the embedding step; TF-IDF skips it and counts instead.</aside>
+</section>
+
+<section class="slide">
+  <h2>What is a token? <span class="sub">The unit the model reads. Three common choices, measured on our training reviews</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card blue"><h3>Words</h3><p>Natural for English: spaces mark the boundaries. A large vocabulary: <b>47,861</b> distinct words occur at least twice. A typo or a new actor's name becomes <code>&lt;unk&gt;</code>.</p></div>
+      <div class="card green fragment"><h3>Characters</h3><p>A tiny vocabulary (<b>126</b> characters) and nothing is unknown. But sequences are about <b>4× longer</b> (median 790 characters vs 201 words), and the model must learn that b-o-r-i-n-g means something bad.</p></div>
+      <div class="card hero fragment"><h3>Subwords</h3><p>The compromise of every modern language model: frequent words stay whole, rare words split into frequent pieces. “unhappiness” → un + happi + ness.</p></div>
+    </div>
+    <div class="mt fragment">
+      <p style="margin:0 0 8px"><b>Even English words need rules.</b> Our tokenizer lower-cases, removes the HTML <code>&lt;br /&gt;</code>, keeps “don't” whole, and splits off punctuation, because “!” carries sentiment:</p>
+      <div style="display:flex;gap:18px;align-items:center;justify-content:center"><code style="font-size:24px">Not funny. At all!</code><span style="font-size:26px">→</span>
+        <div class="tokens" style="font-size:24px"><span class="tok">not</span><span class="tok">funny</span><span class="tok">.</span><span class="tok">at</span><span class="tok">all</span><span class="tok">!</span></div></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Each rule is a model choice, not a fixed preprocessing step: a different tokenizer gives a different vocabulary and a different classifier. The case study at the end measures this.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: splitting on spaces</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline"><code>text.split()</code> as the tokenizer.</div>
+        <div class="cline fragment">“funny”, “funny.”, “Funny!” and “funny&lt;br” become four different words. The vocabulary fills with variants, each one rarer.</div>
+        <div class="cline fragment">Lower-case, strip markup, split off punctuation (a regular expression or a library tokenizer), or use a subword tokenizer.</div>
+      </div>
+    </div>
+    <div class="cols mt" style="align-items:start">
+    <table class="dt compare fragment">
+      <tr><th>tokenizer</th><th>words ≥ 2 times</th><th>validation <code>&lt;unk&gt;</code></th></tr>
+      <tr><td class="rowhead"><code>text.split()</code></td><td class="bad">102,362</td><td class="bad">4.5%</td></tr>
+      <tr><td class="rowhead">our regex tokenizer</td><td class="good">47,861</td><td class="good">0.9%</td></tr>
+    </table>
+    <div class="block info fragment">
+      <div class="block-title">Languages without spaces</div>
+      <div class="block-body small">Thai, Chinese and Japanese don't put spaces between words, so even “word” tokens need an algorithm: a segmenter such as PyThaiNLP's dictionary-based <code>newmm</code>, or a subword model such as SentencePiece that needs no word boundaries at all.</div>
+    </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. How to detect it: count the vocabulary and the fraction of &lt;unk&gt; in validation.</aside>
+</section>
+
+<section class="slide">
+  <h2>Byte-pair encoding (BPE) <span class="sub">Learn a subword vocabulary from data with a greedy rule (Sennrich et al., 2016)</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <ol class="steps" style="font-size:18px">
+        <li><span>Split every word into characters, plus an end-of-word marker <code>_</code>. Count how often each word occurs</span></li>
+        <li><span>Count every pair of adjacent symbols, <b>weighted by the word counts</b></span></li>
+        <li><span>Merge the most frequent pair into a new symbol, everywhere. Record the merge</span></li>
+        <li><span>Repeat until the vocabulary has the size you want</span></li>
+      </ol>
+      <div>
+        <p class="small" style="margin:0 0 6px">Toy corpus: <b>low</b> ×5, <b>lower</b> ×2, <b>newest</b> ×6, <b>widest</b> ×3</p>
+        <table class="dt full" style="font-size:16.5px">
+          <tr><th>merge</th><th>pair</th><th>count</th></tr>
+          <tr class="fragment"><td>1</td><td>(e, s) → es</td><td>6 + 3 = 9</td></tr>
+          <tr class="fragment"><td>2</td><td>(es, t) → est</td><td>9</td></tr>
+          <tr class="fragment"><td>3</td><td>(est, _) → est_</td><td>9</td></tr>
+          <tr class="fragment"><td>4</td><td>(l, o) → lo</td><td>5 + 2 = 7</td></tr>
+          <tr class="fragment"><td>5</td><td>(lo, w) → low</td><td>7</td></tr>
+        </table>
+        <p class="small muted" style="margin:6px 0 0">Ties: (e, s), (s, t), (t, _) all occur 9 times; take the one met first, reading left to right.</p>
+        <div class="block example mt fragment">
+          <div class="block-title">Apply the merges, in order, to new words</div>
+          <div class="block-body small">“lowest” → <b>low | est_</b>; “slower” → <b>s | low | e | r | _</b>. Nothing is unknown; frequent pieces are shared.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Ask the class for the first merge before revealing it. The suffix "est_" is built first because newest + widest give 9 occurrences; then "low". The demo on the next slide reproduces this table.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: byte-pair encoding</h2>
+  <div class="content top">
+    <div class="demo" data-demo="bpe" data-corpus="book" data-word="lowest"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Click "Merge" five times: the merges of the previous slide, with the counts. (2) Watch "lowest" in the bottom line: after merge 3 it becomes l o w est_, after merge 5 low est_. (3) Type "slower", "newer", "lowly". (4) Keep merging: whole words become single symbols, and the vocabulary grows by one per merge. The "exercise E2" corpus is homework; use it to check your answer afterwards.</aside>
+</section>
+
+<section class="slide">
+  <h2>Subword variants, and the vocabulary</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>WordPiece (BERT)</h3><p>Merges the pair that most increases the <b>likelihood</b> of the training data, not the most frequent one.</p></div>
+      <div class="card"><h3>SentencePiece</h3><p>Treats the space as an ordinary symbol, so it needs no word segmenter: the usual choice for Thai. Its default <b>unigram</b> model keeps the pieces that best explain the text.</p></div>
+      <div class="card"><h3>Byte-level BPE (LLMs)</h3><p>Base symbols are the <b>256 byte values</b>, so any string at all can be encoded. Chapter 10 returns to tokenizers.</p></div>
+    </div>
+    <p class="mt fragment">A <b>vocabulary</b> \(\mathcal V\) maps each token to an integer. Built from the <b>training set only</b>, tokens occurring at least twice, with two reserved indices: <code>&lt;pad&gt;</code> = 0 (Part 4) and <code>&lt;unk&gt;</code> = 1. Ours: \(\abs{\mathcal V}=47{,}863\).</p>
+    <div class="block alert fragment">
+      <div class="block-title">Pitfall: a vocabulary fitted on all the data</div>
+      <div class="block-body small">
+        <div class="xline">Building the vocabulary, or the TF-IDF statistics, from training and test text together.</div>
+        <div class="cline">Fit on the training split; validation and test text are only transformed. Same leakage as fitting a scaler on all the data (Chapter 1). Detect: the vocabulary size changes when you drop the test file.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. References: Schuster &amp; Nakajima 2012 and Devlin et al. 2019 (WordPiece); Kudo &amp; Richardson 2018 (SentencePiece); Kudo 2018 (unigram, subword sampling).</aside>
+</section>
+
+<section class="slide">
+  <h2>Bag of words and TF-IDF</h2>
+  <div class="content">
+    <p>The simplest fixed-length vector: <b>count</b>. A <b>bag-of-words</b> (BoW) vector has \(\abs{\mathcal V}\) entries; entry \(j\) counts word \(j\) in the review. Short or long, every review gets the same length. Order is thrown away, hence “bag”.</p>
+    <p class="fragment" style="margin:8px 0 0"><b class="pink">Two problems:</b> “the”, “a”, “and” occur in every review, with large counts and no information about the class; and longer reviews get larger vectors.</p>
+    <div class="eq mt fragment"><div class="eq-label">TF-IDF of word \(x\) in document \(y\), out of \(N\) documents (Eq. 7.1, Spärck Jones 1972)</div>\[w_{x,y}=\underbrace{\mathrm{tf}_{x,y}}_{\text{count of }x\text{ in }y}\times\underbrace{\log\frac{N}{\mathrm{df}_x}}_{\mathrm{idf}_x},\qquad \mathrm{df}_x=\text{number of documents that contain }x\]</div>
+    <div class="block info mt fragment">
+      <div class="block-title">What the equation says</div>
+      <div class="block-body small">High weight if the word is frequent <b>here</b> (tf) and rare <b>elsewhere</b> (idf). A word in every document: \(\mathrm{idf}=\log1=0\), erased however often it occurs. A word in one document: the largest weight, \(\log N\).</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. In information terms, log(N/df_x) is the surprise, in nats, of seeing x in a random document.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: BoW and TF-IDF by hand</h2>
+  <div class="content">
+    <p>\(d_1=\) “film was brilliant”, \(d_2=\) “film was boring”, \(d_3=\) “brilliant film brilliant acting”, \(N=3\).</p>
+    <table class="dt full" style="font-size:18px">
+      <tr><th></th><th>acting</th><th>boring</th><th>brilliant</th><th>film</th><th>was</th></tr>
+      <tr><td class="rowhead">BoW \(d_1\), \(d_2\), \(d_3\)</td><td>0, 0, 1</td><td>0, 1, 0</td><td>1, 0, 2</td><td>1, 1, 1</td><td>1, 1, 0</td></tr>
+      <tr class="fragment" data-step="1"><td class="rowhead">df</td><td>1</td><td>1</td><td>2</td><td>3</td><td>2</td></tr>
+      <tr class="fragment" data-step="1"><td class="rowhead">idf \(=\log(3/\mathrm{df})\)</td><td>1.099</td><td>1.099</td><td>0.405</td><td class="bad">0</td><td>0.405</td></tr>
+      <tr class="fragment" data-step="2"><td class="rowhead">TF-IDF \(d_1\)</td><td>0</td><td>0</td><td class="pk">0.405</td><td>0</td><td class="pk">0.405</td></tr>
+      <tr class="fragment" data-step="2"><td class="rowhead">TF-IDF \(d_2\)</td><td>0</td><td class="pk">1.099</td><td>0</td><td>0</td><td class="pk">0.405</td></tr>
+      <tr class="fragment" data-step="2"><td class="rowhead">TF-IDF \(d_3\)</td><td class="pk">1.099</td><td>0</td><td class="pk">0.811</td><td>0</td><td>0</td></tr>
+    </table>
+    <div class="cols mt">
+      <div class="card fragment" data-step="3"><h3>“film” is gone</h3><p>It's in every review: \(\mathrm{idf}=0\).</p></div>
+      <div class="card hero fragment" data-step="4"><h3>Similarity changes</h3><p>cos(\(d_1,d_2\)) drops from <b>2/3</b> with counts (driven by the shared “film was”) to <b>0.245</b> with TF-IDF, where “brilliant” vs “boring” dominates.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask for the df row before revealing it. cos with counts: d1 = (0,0,1,1,1), d2 = (0,1,0,1,1): dot 2, norms √3 each, 2/3. With TF-IDF: dot 0.405² = 0.164, norms 0.573 and 1.171: 0.245. Exercise E1 is the same computation on four restaurant reviews.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: TF-IDF</h2>
+  <div class="content top">
+    <div class="demo" data-demo="tfidf"></div>
+  </div>
+  <aside class="notes">~3 min. (1) The defaults are the worked example: check the table and the two cosines (0.667 → 0.245). (2) Add "film" to d3 twice: its weight stays 0. (3) Add a rare word ("masterpiece") to d1: it gets the largest weight. (4) Switch IDF to scikit-learn's smoothed version: "film" keeps weight 1, all numbers change, the idea doesn't.</aside>
+</section>
+
+<section class="slide">
+  <h2>The TF-IDF baseline</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:start">
+      <div>
+<pre class="code" style="font-size:16px"><span class="k">from</span> sklearn.feature_extraction.text <span class="k">import</span> TfidfVectorizer
+<span class="k">from</span> sklearn.linear_model <span class="k">import</span> LogisticRegression
+
+vec = <span class="f">TfidfVectorizer</span>(analyzer=<span class="k">lambda</span> t: t,  <span class="c"># pre-tokenised</span>
+                      min_df=<span class="n">2</span>, sublinear_tf=<span class="k">True</span>)
+X_tr = vec.<span class="f">fit_transform</span>(tr_toks)  <span class="c"># (N_tr, |V|): TRAIN only</span>
+X_te = vec.<span class="f">transform</span>(te_toks)      <span class="c"># same vocabulary and IDF</span>
+clf = <span class="f">LogisticRegression</span>(C=<span class="n">10</span>, max_iter=<span class="n">3000</span>)
+clf.<span class="f">fit</span>(X_tr, y_tr)
+<span class="f">print</span>(<span class="f">accuracy_score</span>(y_te, clf.<span class="f">predict</span>(X_te)))</pre>
+        <div class="code-cap">code/ch07/ch07_tfidf_baseline.py (simplified)</div>
+      </div>
+      <div>
+        <div class="stat fragment" style="text-align:center"><div class="num pink">88.6%</div><div class="small">single words</div></div>
+        <div class="stat fragment mt" style="text-align:center"><div class="num pink">90.9%</div><div class="small">words + word pairs (bigrams)</div></div>
+      </div>
+    </div>
+    <ul class="clean small mt">
+      <li class="fragment">Largest weights: <b>great, excellent, perfect, wonderful</b> (positive); <b>worst, awful, waste, boring</b> (negative). Two top positives are the digits “7” and “8”: reviewers write “7/10”</li>
+      <li class="fragment">scikit-learn's IDF is smoothed, \(\log\frac{1+N}{1+\mathrm{df}}+1\), and rows are scaled to unit length: same idea, different numbers. Hold on to <b>90.9%</b>: an RNN has to beat it</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. "the" gets the smallest IDF; "masterpiece" almost five times as much. Going further (book): a 1-D convolution over a BoW vector makes no sense (neighbouring entries are neighbouring vocabulary indices); a text CNN convolves along the sequence of embeddings with filters 3, 4, 5 words wide and max-over-time pooling (Kim, 2014).</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">Your vocabulary has 47,863 tokens. You delete the test file, rebuild, and it has 47,102. What went wrong?</div>
+      <ol class="options" style="max-width:820px">
+        <li><b>A</b>Nothing: vocabularies always vary a little</li>
+        <li><b>B</b>The tokenizer is not deterministic</li>
+        <li class="correct fragment"><b>C</b>The vocabulary was fitted on training and test text together: leakage</li>
+        <li><b>D</b><code>min_df</code> is too high</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. The test-only words entered the vocabulary (and the IDF would use test counts). Fit on train, transform the rest. (The numbers in the question are made up for the poll.)</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~28 min) -->
+<section class="slide divider" data-title="Word embeddings and word2vec">
+  <p class="tagline">Give every word a short, learned vector, and learn it from unlabelled text.</p>
+  <aside class="notes">Part 2 · ~28 min. Book §7.2. First core derivation: the SGNS gradient.</aside>
+</section>
+
+<section class="slide">
+  <h2>One-hot vectors carry no meaning</h2>
+  <div class="content">
+    <p>To a BoW model, “great” and “excellent” are as unrelated as “great” and “car”. Feed a token as a <b>one-hot vector</b> \(\symbf{e}_j\in\R^{\abs{\mathcal V}}\), a 1 at its index and 0 elsewhere, and any two different words have</p>
+    <div class="eq">\[\norm{\symbf{e}_i-\symbf{e}_j}_2=\sqrt2,\qquad \symbf{e}_i\T\symbf{e}_j=0 .\]</div>
+    <svg viewBox="0 0 1060 290" width="1000" class="chart mt" aria-label="Left: one-hot codes for cat, kitty and sat are orthogonal and all the same distance apart. Right: a dense two-dimensional embedding puts cat and kitty close together and sat far away">
+      <defs><marker id="oh-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker></defs>
+      <g stroke="#9AA0A6" stroke-width="1.2"><line x1="200" y1="220" x2="200" y2="40"/><line x1="200" y1="220" x2="400" y2="220"/><line x1="200" y1="220" x2="90" y2="280"/></g>
+      <g stroke="#1A2B4C" stroke-width="3" marker-end="url(#oh-a)"><line x1="200" y1="220" x2="200" y2="80"/><line x1="200" y1="220" x2="350" y2="220"/><line x1="200" y1="220" x2="115" y2="266"/></g>
+      <g stroke="#E0006C" stroke-width="1.6" stroke-dasharray="5 4"><line x1="200" y1="80" x2="350" y2="220"/><line x1="200" y1="80" x2="115" y2="266"/><line x1="350" y1="220" x2="115" y2="266"/></g>
+      <g style="font-size:19px;font-weight:700"><text x="212" y="80">cat</text><text x="356" y="212">kitty</text><text x="60" y="262">sat</text></g>
+      <text x="300" y="120" style="font-size:16px;fill:#E0006C">all √2 apart</text>
+      <text x="240" y="30" text-anchor="middle" style="font-size:16px;fill:#5F6368">one-hot: |𝒱| = 47,863 dimensions, mostly zeros</text>
+      <g transform="translate(560,0)">
+        <line x1="40" y1="250" x2="440" y2="250" stroke="#9AA0A6" stroke-width="1.2"/><line x1="40" y1="250" x2="40" y2="40" stroke="#9AA0A6" stroke-width="1.2"/>
+        <circle cx="300" cy="90" r="8" fill="#E0006C"/><circle cx="330" cy="110" r="8" fill="#E0006C"/><circle cx="270" cy="130" r="8" fill="#F5B5CF"/>
+        <circle cx="110" cy="210" r="8" fill="#6B83AC"/><circle cx="150" cy="190" r="8" fill="#6B83AC"/>
+        <g style="font-size:19px;font-weight:700"><text x="312" y="84">cat</text><text x="342" y="116">kitty</text><text x="282" y="150" style="fill:#5F6368">dog</text><text x="64" y="238">sat</text><text x="162" y="186">ran</text></g>
+        <text x="240" y="30" text-anchor="middle" style="font-size:16px;fill:#5F6368">dense embedding: d ≪ |𝒱| (an illustration in d = 2)</text>
+      </g>
+    </svg>
+    <p class="center fragment">“cat” is exactly as far from “kitty” as from “sat”: whatever the network learns about one word teaches it <b>nothing</b> about the other.</p>
+  </div>
+  <aside class="notes">~2 min. Learning check 1(d) asks why, in terms of gradients: the first-layer weights for "kitty" are multiplied by the kitty entry, which is 0 when the input is "cat", so they get no gradient.</aside>
+</section>
+
+<section class="slide">
+  <h2>An embedding layer is a lookup table</h2>
+  <div class="content">
+    <p>Give every token a short, dense, <b>learned</b> vector \(\ve\in\R^d\), \(d\) typically 50 to 300, stored as the rows of \(\mE\in\R^{\abs{\mathcal V}\times d}\):</p>
+    <div class="eq"><div class="eq-label">Lookup = a linear layer on a one-hot input (Eq. 7.2)</div>\[\ve_j=\mE\T\symbf{e}_j\in\R^d,\qquad \shaped{\mE\T}{d\times\abs{\mathcal V}}\;\shaped{\symbf{e}_j}{\abs{\mathcal V}\times1}\]</div>
+    <ul class="clean mt">
+      <li class="fragment">Multiplying by a one-hot vector picks out one column of \(\mE\T\): frameworks never build the one-hot vector. <code>nn.Embedding(V, d)</code> stores \(\mE\) and <b>indexes</b> it</li>
+      <li class="fragment">It's a linear layer, so backprop trains \(\mE\) like any weight matrix; only the rows of tokens in the batch get a nonzero gradient</li>
+      <li class="fragment"><b>Way 1: end to end.</b> Average the embeddings of a review, then one linear layer: an <b>averaged-embedding classifier</b>. Test accuracy <b>87.4%</b>, a little below TF-IDF (88.6%): averaging is still a bag, and 22,500 labelled reviews is not much</li>
+      <li class="fragment"><b>Way 2: learn the vectors from unlabelled text</b>, of which there is far more. That's word2vec</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. The source notes call the averaged-embedding classifier "CBOW", which clashes with the word2vec model of the same name; we avoid that name.</aside>
+</section>
+
+<section class="slide">
+  <h2>“You shall know a word by the company it keeps”</h2>
+  <div class="content">
+    <p class="small" style="margin:0">Firth (1957); the <b>distributional hypothesis</b> (Harris, 1954): words in similar contexts have similar meanings. “great” and “excellent” both follow “really” and precede “film”, “performance”, “job”. <b>word2vec</b> (Mikolov et al., 2013): <b>CBOW</b> predicts the centre word from its context; <b>skip-gram</b> predicts each context word from the centre word.</p>
+    <svg viewBox="0 0 1100 300" width="1100" class="chart mt" aria-label="Skip-gram pairs for the centre word road with a window of plus or minus 2, and negative sampling: each real pair is a positive example and random words paired with road are negatives">
+      <g style="font-size:21px" text-anchor="middle">
+        <rect x="160" y="20" width="470" height="52" rx="8" fill="#FFFBEB" stroke="#FFE8A3"/>
+        <rect x="320" y="26" width="100" height="40" rx="6" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/>
+        <text x="200" y="54">the</text><text x="280" y="54">wide</text><text x="370" y="54" style="font-weight:700;fill:#E0006C">road</text><text x="490" y="54">shimmered</text><text x="590" y="54">in</text>        <text x="680" y="54">the</text><text x="750" y="54">hot</text><text x="820" y="54">sun</text>
+      </g>
+      <text x="400" y="96" text-anchor="middle" style="font-size:15px;fill:#5F6368">window ±2 around the centre word</text>
+      <g style="font-size:18px;font-family:Menlo,monospace">
+        <text x="60" y="150" style="font-family:var(--font);font-weight:700;fill:#1E7B3C">positives (label 1)</text>
+        <text x="60" y="182">(road, the) (road, wide) (road, shimmered) (road, in)</text>
+        <text x="60" y="230" style="font-family:var(--font);font-weight:700;fill:#E0006C">negatives (label 0), k random words from P_n</text>
+        <text x="60" y="262">(road, piano) (road, eleven) (road, quietly) …</text>
+      </g>
+      <rect x="760" y="140" width="320" height="140" rx="12" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/>
+      <text x="920" y="182" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#E0006C">one logistic model</text>
+      <text x="920" y="216" text-anchor="middle" style="font-size:19px;font-style:italic">σ(u<tspan dy="5" style="font-size:13px">c</tspan><tspan dy="-12" style="font-size:13px">⊤</tspan><tspan dy="7">v</tspan><tspan dy="5" style="font-size:13px">w</tspan><tspan dy="-5">)</tspan></text>
+      <text x="920" y="252" text-anchor="middle" style="font-size:16px">“real pair or random pair?”</text>
+    </svg>
+    <p class="small mt fragment" style="margin-bottom:0">The whole 8-word sentence gives <b>26</b> pairs. No labels are needed: <span class="em">the text labels itself</span>, the idea Chapter 10 scales up into large language models.</p>
+  </div>
+  <aside class="notes">~3 min. Count the 26 pairs: the end words have 2 neighbours each, the next ones 3, the four in the middle 4: 2+3+4+4+4+4+3+2 = 26. Bengio et al. (2003) had learned word vectors as a by-product of a neural language model; word2vec stripped the idea down to two very cheap models.</aside>
+</section>
+
+<section class="slide">
+  <h2>Skip-gram with negative sampling (SGNS)</h2>
+  <div class="content">
+    <p class="small" style="margin:0">Every word \(w\) has two vectors: \(\vv_w\) as a centre word, \(\vu_w\) as a context word. The original skip-gram is a \(\abs{\mathcal V}\)-way softmax, \(p(c\mid w)=e^{\vu_c\T\vv_w}/\sum_{c'}e^{\vu_{c'}\T\vv_w}\): with \(\abs{\mathcal V}=10^5\) and \(d=300\), <b>\(3\times10^7\)</b> multiply–adds per pair for the denominator alone.</p>
+    <div class="eq mt fragment"><div class="eq-label">SGNS loss for one real pair \((w,c)\) and \(k\) negatives (Eq. 7.3, Mikolov et al., 2013)</div>\[\loss(w,c)=\dataterm{-\log\sigmoid\big(\vu_c\T\vv_w\big)}\;\dataterm{-\sum_{i=1}^{k}\log\sigmoid\big(-\vu_{n_i}\T\vv_w\big)},\qquad n_i\sim P_n(w)\propto U(w)^{3/4}\]</div>
+    <div class="cols mt">
+      <div class="block info fragment">
+        <div class="block-title">What the equation says</div>
+        <div class="block-body small">Term 1: binary CE of the real pair with label 1, small when \(\sigmoid(\vu_c\T\vv_w)\approx1\). Each term in the sum: binary CE of a fake pair with label 0, since \(1-\sigmoid(s)=\sigmoid(-s)\). Training raises the scores of pairs in the text, lowers those of random pairs.</div>
+      </div>
+      <div class="card hero fragment"><h3>Cost per pair</h3><p>\((k+1)d\) instead of \(\abs{\mathcal V}d\): with \(k=5\), \(d=300\), <b>1,800</b> instead of \(3\times10^7\) multiply–adds, about <b>16,700×</b> fewer. \(U(w)\) is the unigram frequency; the power 3/4 draws rare words more often.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. "Is this the real context, or a random word?" replaces "which of 100,000 words is the context?".</aside>
+</section>
+
+<section class="slide">
+  <h2>Deriving the SGNS gradient <span class="sub">We know: \(\sigmoid'=\sigmoid(1-\sigmoid)\) (Ch 1); scores \(s_c=\vu_c\T\vv_w\), \(s_i=\vu_{n_i}\T\vv_w\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\frac{\partial}{\partial s}\big[-\log\sigmoid(s)\big]=-\frac{\sigmoid'(s)}{\sigmoid(s)}\]</div><div class="why">chain rule, \((\log u)'=u'/u\)</div>
+      <div class="fragment" data-step="1">\[=-\hero{\big(1-\sigmoid(s)\big)}=\sigmoid(s)-1\]</div><div class="why fragment" data-step="1">\(\sigmoid'=\sigmoid(1-\sigmoid)\): prediction − label 1</div>
+      <div class="fragment" data-step="2">\[\frac{\partial}{\partial s}\big[-\log\sigmoid(-s)\big]=\hero{\sigmoid(s)}=\sigmoid(s)-0\]</div><div class="why fragment" data-step="2">same steps, \(1-\sigmoid(-s)=\sigmoid(s)\): prediction − label 0</div>
+      <div class="fragment" data-step="3">\[\nabla_{\vv_w}s_c=\vu_c,\qquad\nabla_{\vv_w}s_i=\vu_{n_i}\]</div><div class="why fragment" data-step="3">gradient of a dot product</div>
+    </div>
+    <div class="eq mt fragment" data-step="4"><div class="eq-label">So, by the chain rule through each score (Eqs. 7.4, 7.5)</div>\[\nabla_{\vv_w}\loss=\big(\sigmoid(s_c)-1\big)\,\vu_c+\sum_{i=1}^{k}\sigmoid(s_i)\,\vu_{n_i},\qquad \nabla_{\vu_c}\loss=\big(\sigmoid(s_c)-1\big)\vv_w,\quad\nabla_{\vu_{n_i}}\loss=\sigmoid(s_i)\,\vv_w\]</div>
+    <p class="fragment" data-step="5" style="margin:10px 0 0">A descent step moves \(\vv_w\) <b>toward</b> \(\vu_c\), by \(1-\sigmoid(s_c)\), which shrinks as the pair is learned, and <b>away from</b> each negative, by \(\sigmoid(s_i)\). It's the \(\vp-\vy\) gradient of Chapter 2, once per pair.</p>
+  </div>
+  <aside class="notes">~5 min. Ask for each next line before revealing it. Chapter 2: the gradient of binary cross-entropy with respect to the score is prediction minus label; here it appears twice, once with label 1 and once with label 0.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: one SGNS step in two dimensions</h2>
+  <div class="content top">
+    <div class="demo" data-demo="sgns" data-eta="0.5"></div>
+  </div>
+  <aside class="notes">~4 min. Book example: v_w = (1, 0.5), u_c = (0.4, 1.2), u_n = (0.5, −1). (1) Read the scores: s_c = 1.0, s_n = 0, σ = 0.731 and 0.5, loss 0.313 + 0.693 = 1.006. (2) ∇_v L = −0.269·(0.4, 1.2) + 0.5·(0.5, −1) = (0.142, −0.823). (3) "Take a step" with η = 0.5: v_w = (0.929, 0.911); the real pair's score rises to 1.465 and the fake pair's falls to −0.447. Only directions matter for scores, so v also turns. (4) Your turn (book): the gradients for u_c and u_n are −0.269·(1, 0.5) = (−0.269, −0.134) and 0.5·(1, 0.5) = (0.5, 0.25); switch on "also update" to see them move. (5) Drag u_n onto u_c: the step pulls and pushes along the same line, and the two forces fight.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: two vectors per word, and negatives from \(U^{3/4}\)</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Two tables</h3><p>With one vector per word, a word scores \(\norm{\vv_w}^2\) with itself: always positive, growing with the norm. Every word would be pushed to predict itself as its own context, which almost never happens. After training we usually keep the centre vectors \(\vv_w\).</p></div>
+      <div class="card fragment"><h3>Binary instead of softmax</h3><p>Each pair touches only \(k+1\) context vectors, not all \(\abs{\mathcal V}\): training on billions of words became practical. \(k\) from 5 to 20 for small data, 2 to 5 for large.</p></div>
+      <div class="card fragment"><h3>The 3/4 power, and subsampling</h3><p>\(U^{3/4}\) worked significantly better than the raw unigram or the uniform distribution. Frequent words are also <b>dropped</b> with probability \(1-\sqrt{t/f(w)}\), \(t\approx10^{-5}\): “the” carries little information anyway.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. All three choices are from Mikolov et al. (2013b).</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: what if we removed the negatives?</h2>
+  <div class="content">
+    <p>SGNS is <b>move 1, choose</b> the data term: we wanted \(p(c\mid w)\), a \(\abs{\mathcal V}\)-way classification, and chose a cheaper binary task whose solution still puts similar words close together.</p>
+    <div class="eq">\[\loss=\dataterm{-\log\sigmoid\big(\vu_c\T\vv_w\big)}\quad\text{alone}\;\Longrightarrow\;\text{minimised by making every score huge}\]</div>
+    <div class="cols c3 mt">
+      <div class="card red fragment"><h3>\(k=0\): collapse</h3><p>All vectors point the same way and grow. We tried it: the cosine between two random words averages <b>0.999</b>; every word looks like every other.</p></div>
+      <div class="card green fragment"><h3>\(k=5\): spread</h3><p>The same run with negatives: random words have cosine <b>0.10</b> on average. The negatives force the vectors apart.</p></div>
+      <div class="card hero fragment"><h3>A family</h3><p>Like the contrastive loss without its margin term (Ch 5). Larger \(k\) costs more and approximates the softmax better. Chapter 10 completes the family with <b>InfoNCE</b>.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Sanity check on k: k → 0 collapses; k → large is a better but more expensive approximation of the softmax.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Distributed Representations of Words and Phrases and their Compositionality</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Tomas Mikolov, Ilya Sutskever, Kai Chen, Greg Corrado, Jeffrey Dean. Google; NeurIPS 2013.</p></div>
+      <div class="card"><h3>Problem</h3><p>Skip-gram needed a softmax, or a hierarchical approximation of it, over the whole vocabulary for every word pair.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Negative sampling: tell real pairs from \(k\) random ones with a logistic loss. Plus subsampling of frequent words, and phrases as single tokens.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>A billion-word news corpus, 692,000-word vocabulary, \(d=300\): with \(k=15\), <b>61%</b> of analogy questions right vs 47% for the hierarchical softmax. Subsampling cut the training time of \(k=5\) from 38 to 14 minutes.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>Pretrained word vectors became the standard input layer of NLP for half a decade, and learning from (positive, negatives) runs through contrastive learning today. NeurIPS Test of Time Award, 2023.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>What our vectors learned <span class="sub">SGNS on 19.4 M tokens of reviews, no labels; \(d=100\), \(k=5\)</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:start">
+      <table class="dt full" style="font-size:17.5px">
+        <tr><th>word</th><th>nearest neighbours (cosine)</th></tr>
+        <tr><td class="rowhead">great</td><td>fantastic, wonderful, good, terrific, excellent</td></tr>
+        <tr><td class="rowhead">boring</td><td>dull, tedious, pointless, uninteresting</td></tr>
+        <tr><td class="rowhead">horror</td><td>slasher, genre</td></tr>
+        <tr><td class="rowhead">car</td><td>truck, convertible, chases</td></tr>
+        <tr><td class="rowhead">soooo</td><td>sooo, so</td></tr>
+        <tr><td class="rowhead">10</td><td>8, 7, 5 (scores out of 10)</td></tr>
+      </table>
+      <div>
+        <div class="block alert fragment">
+          <div class="block-title">A warning</div>
+          <div class="block-body small">cos(good, bad) = <b>0.73</b>. Opposites occur in the same contexts (“a really ___ movie”), so the distributional idea puts them close. A sentiment model can't rely on word2vec alone.</div>
+        </div>
+        <div class="block info mt fragment">
+          <div class="block-title">The analogy trick, with care</div>
+          <div class="block-body small">In large vectors, the nearest word to \(\vv_{\text{king}}-\vv_{\text{man}}+\vv_{\text{woman}}\) is “queen”, but the search <b>excludes the three inputs</b>. Without that, “man : doctor :: woman : ?” returns “doctor” (Nissim et al., 2020).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Training: the 19.4 M word tokens of our training reviews plus the 50,000 unlabelled reviews, 4 epochs, d = 100, window up to 5, k = 5. No label told the model which words are praise and which are criticism: the groups come from the contexts alone. Analogies show that some relations are roughly linear directions, not that the space "understands" them. 35,281 words with at least 10 occurrences. The book's Figure 7.6 projects these vectors onto two principal components: praise, criticism, people words and genre names form loose groups. Script: ch07_sgns.py.</aside>
+</section>
+
+<section class="slide">
+  <h2>Using pretrained vectors, and their limits</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p>Initialise the classifier's embedding layer with word2vec vectors, then fine-tune: <b>transfer learning</b> (Ch 5) for words.</p>
+        <table class="dt compare" style="margin:0 auto">
+          <tr><th>LSTM classifier</th><th>test accuracy</th><th>best epoch</th></tr>
+          <tr><td class="rowhead">embeddings from scratch</td><td>83.7%</td><td>5</td></tr>
+          <tr><td class="rowhead">our word2vec vectors</td><td class="good">89.9%</td><td>3</td></tr>
+        </table>
+        <p class="small muted" style="margin:4px 0 0">Only 68% of the vocabulary (32,658 of 47,863 words) had a vector.</p>
+      </div>
+      <div class="card red fragment"><h3>One vector per word</h3><p>“bank” gets the same vector beside “river” and beside “loan”. The <b>contextual</b> embeddings of Chapters 8 and 10 compute a new vector for each occurrence.</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Going further: what SGNS actually computes</div>
+      <div class="block-body small">If every score could be set freely, the optimum is \(\vu_c\T\vv_w=\log\frac{\#(w,c)}{\#(w)\,P_n(c)}-\log k\): the <b>pointwise mutual information</b> shifted by \(\log k\) (Levy &amp; Goldberg, 2014). SGNS factorises a word–context PMI matrix; GloVe does it explicitly.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. GloVe (Pennington et al., 2014) fits u_cᵀv_w + b_w + b_c ≈ log X_wc to co-occurrence counts with weighted least squares; fastText (Bojanowski et al., 2017) sums the vectors of character 3- to 6-grams, so it has a vector even for "realy". Exercise E3 derives the PMI result. The word2vec initialisation is the largest gain in today's results table.</aside>
+</section>
+
+<section class="slide">
+  <h2>Responsible AI: embeddings learn the biases in their text</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card red"><h3>What the vectors say</h3><p>In word2vec vectors trained on Google News, “man is to computer programmer as woman is to \(x\)” returns \(x=\) “<b>homemaker</b>” (Bolukbasi et al., 2016). The gender association of 50 occupation words in GloVe correlates at \(\rho=0.90\) with the share of women in those jobs in U.S. labour statistics (Caliskan et al., 2017).</p></div>
+      <div class="card fragment"><h3>Why it matters</h3><p>The vectors aren't wrong about the text; the danger is what a downstream model does with it. A CV screener can rank candidates by gender-associated words; a sentiment model can score reviews that mention an ethnic group, a religion or a nationality as more negative.</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Before you ship a text model</div>
+      <div class="block-body small">Test it with <b>templates</b> that differ only in a group term (“This woman…” vs “This man…”); report errors <b>per group</b>, not just overall; and remember that “debiasing” the vectors removes the bias you measured, not necessarily the bias that matters for your task.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A word occurs in every one of \(N\) documents. Its TF-IDF weight? Why is that sensible?</h3>
+        <p class="answer fragment" data-step="2">\(\mathrm{idf}=\log(N/N)=0\), so 0: a word in every document can't tell documents apart.</p></div>
+      <div class="card"><h3>(b) How many skip-gram pairs does a 5-word sentence give with a window of ±1?</h3>
+        <p class="answer fragment" data-step="2">Each word pairs with its neighbours: \(1+2+2+2+1=8\).</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) The SGNS loss when every score is 0, with \(k=1\)? Which way does the gradient move \(\vv_w\)?</h3>
+        <p class="answer fragment" data-step="2">\(2\log2=1.386\). Gradient \(-0.5\,\vu_c+0.5\,\vu_n\): a step moves \(\vv_w\) toward \(\vu_c\) and away from \(\vu_n\) equally.</p></div>
+      <div class="card"><h3>(d) Why can't a one-hot input teach the network about “kitty” when it trains on “cat”, while an embedding layer can?</h3>
+        <p class="answer fragment" data-step="2">“kitty”'s first-layer weights are multiplied by its one-hot entry, 0 for “cat”: no gradient. Embeddings of words in similar contexts end up similar, so what is learned for one applies to the other.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span> <span class="small muted">&nbsp;Work alone, then compare with your neighbour.</span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: networks that read in order.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~25 min) -->
+<section class="slide divider" data-title="Recurrent networks and backpropagation through time">
+  <p class="tagline">One cell, shared across time, carries a summary forward. Its gradient is a product of Jacobians.</p>
+  <aside class="notes">Part 3 · ~25 min. Book §7.3. Second core derivation: the BPTT bound.</aside>
+</section>
+
+<section class="slide">
+  <h2>Everything so far has been a bag</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>Same words, opposite meaning</h3><p>TF-IDF counts words; the averaged-embedding classifier averages them. Neither can tell <b>“not bad, actually good”</b> from <b>“not good, actually bad”</b>. Word pairs help a little: that's the 88.6% → 90.9%.</p></div>
+      <div class="card fragment"><h3>Dependencies span sentences</h3><p>“The <b>student</b> who pays attention in class often <b>gets</b> a good grade”: the verb agrees with a word eight positions back.</p></div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Why not a fixed window?</div>
+      <div class="block-body">A window of \(n\) words, as \(n\)-grams or as an MLP over \(n\) concatenated embeddings, can't see further than \(n\), and has <b>separate weights for each position</b> in the window. We want one set of weights that reads any length.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The recurrence <span class="sub">Elman (1990): combine the new input with the previous state, with the same weights at every step</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">RNN (Eq. 7.6), from \(\vh_0=\vzero\)</div>\[\va_t=\shaped{\mW_{xh}}{d_h\times d_x}\,\shaped{\vx_t}{d_x}+\shaped{\mW_{hh}}{d_h\times d_h}\,\shaped{\vh_{t-1}}{d_h}+\shaped{\vb}{d_h},\qquad \vh_t=\tanh(\va_t),\qquad \vy_t=g\big(\mW_{hy}\vh_t+\symbf{c}\big)\]</div>
+    <p class="small">\(\vx_t\): the embedding of token \(t\). \(\vh_t\in\R^{d_h}\): the <b>hidden state</b>, a running summary. \(g\): the task's output function (softmax for classification).</p>
+    <div class="block info fragment">
+      <div class="block-title">What the equation says</div>
+      <div class="block-body small">The new state is a squashed weighted sum of what we read now (\(\mW_{xh}\vx_t\)) and what we remembered (\(\mW_{hh}\vh_{t-1}\)). Unrolled over a \(T\)-token review, an RNN is a <b>\(T\)-layer network whose layers share one set of weights</b>.</div>
+    </div>
+    <p class="small muted fragment" style="margin:10px 0 0">The source notes write a sigmoid without a bias; the standard cell uses \(\tanh\), centred on zero, and a bias.</p>
+  </div>
+  <aside class="notes">~2 min. Read the shapes aloud: they are the first thing to check in code.</aside>
+</section>
+
+<section class="slide">
+  <h2>Folded and unrolled</h2>
+  <div class="content">
+    <svg viewBox="0 0 1250 300" width="1120" class="chart" aria-label="An RNN cell with a recurrent loop is the same as one copy of the cell per time step with shared weights; reading the food was great takes four steps">
+      <defs>
+        <marker id="ru-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker>
+        <marker id="ru-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+      </defs>
+      <rect x="60" y="130" width="120" height="70" rx="12" fill="#C6F6D5" stroke="#6B8174"/>
+      <text x="120" y="172" text-anchor="middle" style="font-size:20px;font-weight:700">RNN cell</text>
+      <path d="M180 150 C 250 150, 250 80, 120 80 C 40 80, 40 120, 70 130" fill="none" stroke="#E0006C" stroke-width="2.5" marker-end="url(#ru-p)"/>
+      <text x="230" y="88" style="font-size:17px;fill:#E0006C;font-style:italic">h<tspan dy="5" style="font-size:12px">t−1</tspan></text>
+      <line x1="120" y1="260" x2="120" y2="206" stroke="#5F6368" stroke-width="2" marker-end="url(#ru-a)"/><text x="120" y="285" text-anchor="middle" style="font-size:19px;font-style:italic">x<tspan dy="5" style="font-size:13px">t</tspan></text>
+      <line x1="180" y1="180" x2="230" y2="180" stroke="#5F6368" stroke-width="2" marker-end="url(#ru-a)"/><text x="240" y="186" style="font-size:19px;font-style:italic">h<tspan dy="5" style="font-size:13px">t</tspan></text>
+      <text x="310" y="180" style="font-size:36px;font-weight:700;fill:#5F6368">=</text>
+      <g transform="translate(360,0)">
+        <text x="20" y="172" style="font-size:19px;font-style:italic">h<tspan dy="5" style="font-size:13px">0</tspan><tspan dy="-5"> = 0</tspan></text>
+        <g fill="#C6F6D5" stroke="#6B8174"><rect x="100" y="130" width="110" height="70" rx="12"/><rect x="280" y="130" width="110" height="70" rx="12"/><rect x="460" y="130" width="110" height="70" rx="12"/><rect x="640" y="130" width="110" height="70" rx="12"/></g>
+        <g stroke="#E0006C" stroke-width="2.5" marker-end="url(#ru-p)"><line x1="70" y1="165" x2="96" y2="165"/><line x1="210" y1="165" x2="276" y2="165"/><line x1="390" y1="165" x2="456" y2="165"/><line x1="570" y1="165" x2="636" y2="165"/></g>
+        <g text-anchor="middle" style="font-size:17px;font-style:italic;fill:#E0006C"><text x="243" y="155">h<tspan dy="5" style="font-size:12px">1</tspan></text><text x="423" y="155">h<tspan dy="5" style="font-size:12px">2</tspan></text><text x="603" y="155">h<tspan dy="5" style="font-size:12px">3</tspan></text></g>
+        <line x1="750" y1="165" x2="800" y2="165" stroke="#E0006C" stroke-width="2.5" marker-end="url(#ru-p)"/>
+        <rect x="806" y="140" width="62" height="50" rx="8" fill="#FFE8A3"/><text x="837" y="172" text-anchor="middle" style="font-size:19px;font-style:italic;font-weight:700">h<tspan dy="5" style="font-size:13px">4</tspan></text>
+        <g stroke="#5F6368" stroke-width="2" marker-end="url(#ru-a)"><line x1="155" y1="250" x2="155" y2="205"/><line x1="335" y1="250" x2="335" y2="205"/><line x1="515" y1="250" x2="515" y2="205"/><line x1="695" y1="250" x2="695" y2="205"/></g>
+        <g text-anchor="middle" style="font-size:20px"><text x="155" y="278">the</text><text x="335" y="278">food</text><text x="515" y="278">was</text><text x="695" y="278">great</text></g>
+        <g text-anchor="middle" style="font-size:15px;fill:#5F6368"><text x="155" y="172">cell</text><text x="335" y="172">cell</text><text x="515" y="172">cell</text><text x="695" y="172">cell</text></g>
+        <text x="425" y="110" text-anchor="middle" style="font-size:16px;fill:#5F6368">the same weights 𝐖ₓₕ, 𝐖ₕₕ, 𝐛 at every step</text>
+        <text x="837" y="215" text-anchor="middle" style="font-size:14px;fill:#5F6368">has seen</text><text x="837" y="233" text-anchor="middle" style="font-size:14px;fill:#5F6368">every word</text>
+      </g>
+    </svg>
+    <div class="block example mt fragment">
+      <div class="block-title">Two steps by hand: \(d_x=1\), \(d_h=2\), no bias, \(\mW_{xh}=\left(\begin{smallmatrix}0.5\\-1\end{smallmatrix}\right)\), \(\mW_{hh}=\left(\begin{smallmatrix}1&amp;0\\0&amp;0.5\end{smallmatrix}\right)\), inputs \(x_1=1,\ x_2=-1\)</div>
+      <div class="block-body">Step 1: \(\va_1=(0.5,\,-1)\), \(\vh_1=\tanh(\va_1)=(0.462,\,-0.762)\). <span class="fragment">Step 2: \(\va_2=(-0.5,\,1)+(0.462,\,-0.381)=(-0.038,\,0.619)\), \(\vh_2=(-0.038,\,0.551)\). <code>nn.RNN</code> with these weights prints the same.</span></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask for h_1 before revealing it: tanh(0.5) = 0.462, tanh(−1) = −0.762. In step 2, W_hh h_1 = (0.462, 0.5·(−0.762)) = (0.462, −0.381). Checked in ch07_check_numbers.py (book).</aside>
+</section>
+
+<section class="slide">
+  <h2>Why share the weights?</h2>
+  <div class="content">
+    <p>Not “to prevent overfitting”, as the source notes suggest. Two reasons:</p>
+    <div class="cols stretch">
+      <div class="card blue fragment"><h3>Variable length</h3><p>One cell reads a review of any length. An MLP has a fixed number of inputs.</p></div>
+      <div class="card green fragment"><h3>The same pattern anywhere</h3><p>What “not” does to the next word doesn't depend on whether it's the 2nd or the 20th word: learn it once, apply it everywhere. Chapter 4's weight sharing, along <b>time</b> instead of space.</p></div>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">Parameters don't depend on the length: \(d_x=100\), \(d_h=128\)</div>\[\underbrace{128\cdot(100+128)}_{\mW_{xh},\ \mW_{hh}}+\underbrace{128}_{\vb}=\mathbf{29{,}312}\ \text{ for 5 tokens or 500}\]</div>
+    <p class="small muted fragment" style="margin:6px 0 0">PyTorch's <code>nn.RNN</code> keeps two bias vectors, \(\vb_{ih}\) and \(\vb_{hh}\), and reports 29,440.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Four ways to wire an RNN <span class="sub">Chosen by the task</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1130 300" width="1130" class="chart" aria-label="Four RNN wirings: an output at every step for tagging; one output after the last step for sentiment; one input that starts a generated sequence; an encoder whose final state starts a decoder for translation">
+      <defs><marker id="io-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <g id="io-pa">
+        <g fill="#AECBFA"><circle cx="40" cy="200" r="13"/><circle cx="100" cy="200" r="13"/><circle cx="160" cy="200" r="13"/><circle cx="220" cy="200" r="13"/></g>
+        <g fill="#C6F6D5" stroke="#6B8174"><circle cx="40" cy="135" r="15"/><circle cx="100" cy="135" r="15"/><circle cx="160" cy="135" r="15"/><circle cx="220" cy="135" r="15"/></g>
+        <g fill="#FFE8A3"><circle cx="40" cy="70" r="13"/><circle cx="100" cy="70" r="13"/><circle cx="160" cy="70" r="13"/><circle cx="220" cy="70" r="13"/></g>
+        <g stroke="#5F6368" stroke-width="1.8" marker-end="url(#io-a)"><line x1="40" y1="186" x2="40" y2="153"/><line x1="100" y1="186" x2="100" y2="153"/><line x1="160" y1="186" x2="160" y2="153"/><line x1="220" y1="186" x2="220" y2="153"/><line x1="40" y1="119" x2="40" y2="86"/><line x1="100" y1="119" x2="100" y2="86"/><line x1="160" y1="119" x2="160" y2="86"/><line x1="220" y1="119" x2="220" y2="86"/><line x1="56" y1="135" x2="82" y2="135"/><line x1="116" y1="135" x2="142" y2="135"/><line x1="176" y1="135" x2="202" y2="135"/></g>
+        <text x="130" y="250" text-anchor="middle" style="font-size:18px;font-weight:700">(a) every step</text><text x="130" y="275" text-anchor="middle" style="font-size:16px;fill:#5F6368">tagging, named entities</text>
+      </g>
+      <g transform="translate(285,0)">
+        <g fill="#AECBFA"><circle cx="40" cy="200" r="13"/><circle cx="100" cy="200" r="13"/><circle cx="160" cy="200" r="13"/><circle cx="220" cy="200" r="13"/></g>
+        <g fill="#C6F6D5" stroke="#6B8174"><circle cx="40" cy="135" r="15"/><circle cx="100" cy="135" r="15"/><circle cx="160" cy="135" r="15"/><circle cx="220" cy="135" r="15"/></g>
+        <circle cx="220" cy="70" r="13" fill="#FFE8A3"/>
+        <g stroke="#5F6368" stroke-width="1.8" marker-end="url(#io-a)"><line x1="40" y1="186" x2="40" y2="153"/><line x1="100" y1="186" x2="100" y2="153"/><line x1="160" y1="186" x2="160" y2="153"/><line x1="220" y1="186" x2="220" y2="153"/><line x1="220" y1="119" x2="220" y2="86"/><line x1="56" y1="135" x2="82" y2="135"/><line x1="116" y1="135" x2="142" y2="135"/><line x1="176" y1="135" x2="202" y2="135"/></g>
+        <rect x="0" y="40" width="260" height="190" rx="10" fill="none" stroke="#E0006C" stroke-width="2.5"/>
+        <text x="130" y="250" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#E0006C">(b) one output at the end</text><text x="130" y="275" text-anchor="middle" style="font-size:16px;fill:#5F6368">sentiment: today</text>
+      </g>
+      <g transform="translate(570,0)">
+        <circle cx="40" cy="200" r="13" fill="#AECBFA"/>
+        <g fill="#C6F6D5" stroke="#6B8174"><circle cx="40" cy="135" r="15"/><circle cx="100" cy="135" r="15"/><circle cx="160" cy="135" r="15"/><circle cx="220" cy="135" r="15"/></g>
+        <g fill="#FFE8A3"><circle cx="40" cy="70" r="13"/><circle cx="100" cy="70" r="13"/><circle cx="160" cy="70" r="13"/><circle cx="220" cy="70" r="13"/></g>
+        <g stroke="#5F6368" stroke-width="1.8" marker-end="url(#io-a)"><line x1="40" y1="186" x2="40" y2="153"/><line x1="40" y1="119" x2="40" y2="86"/><line x1="100" y1="119" x2="100" y2="86"/><line x1="160" y1="119" x2="160" y2="86"/><line x1="220" y1="119" x2="220" y2="86"/><line x1="56" y1="135" x2="82" y2="135"/><line x1="116" y1="135" x2="142" y2="135"/><line x1="176" y1="135" x2="202" y2="135"/></g>
+        <text x="130" y="250" text-anchor="middle" style="font-size:18px;font-weight:700">(c) one input starts it</text><text x="130" y="275" text-anchor="middle" style="font-size:16px;fill:#5F6368">generation, music</text>
+      </g>
+      <g transform="translate(850,0)">
+        <g fill="#AECBFA"><circle cx="20" cy="200" r="12"/><circle cx="65" cy="200" r="12"/><circle cx="110" cy="200" r="12"/></g>
+        <g fill="#C6F6D5" stroke="#6B8174"><circle cx="20" cy="135" r="13"/><circle cx="65" cy="135" r="13"/><circle cx="110" cy="135" r="13" stroke="#E0006C" stroke-width="3"/><circle cx="170" cy="135" r="13"/><circle cx="215" cy="135" r="13"/><circle cx="260" cy="135" r="13"/></g>
+        <g fill="#FFE8A3"><circle cx="170" cy="70" r="12"/><circle cx="215" cy="70" r="12"/><circle cx="260" cy="70" r="12"/></g>
+        <g stroke="#5F6368" stroke-width="1.8" marker-end="url(#io-a)"><line x1="20" y1="187" x2="20" y2="151"/><line x1="65" y1="187" x2="65" y2="151"/><line x1="110" y1="187" x2="110" y2="151"/><line x1="34" y1="135" x2="49" y2="135"/><line x1="79" y1="135" x2="94" y2="135"/><line x1="124" y1="135" x2="154" y2="135"/><line x1="184" y1="135" x2="199" y2="135"/><line x1="229" y1="135" x2="244" y2="135"/><line x1="170" y1="121" x2="170" y2="85"/><line x1="215" y1="121" x2="215" y2="85"/><line x1="260" y1="121" x2="260" y2="85"/></g>
+        <text x="110" y="108" text-anchor="middle" style="font-size:13px;fill:#E0006C;font-weight:700">one vector</text>
+        <text x="140" y="250" text-anchor="middle" style="font-size:18px;font-weight:700">(d) encoder–decoder</text><text x="140" y="275" text-anchor="middle" style="font-size:16px;fill:#5F6368">translation, summarisation</text>
+      </g>
+    </svg>
+    <p class="mt fragment"><b>(d)</b> Sutskever et al. (2014): a 4-layer LSTM encoder–decoder, English → French, BLEU <b>34.8</b> vs 33.3 for a phrase-based system. Its weak point: the decoder sees the whole source sentence <b>through one vector</b>. Chapter 8 starts there.</p>
+  </div>
+  <aside class="notes">~2 min. Blue = input, green = hidden state, yellow = output, as in the book.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">Why does an RNN use the same \(\mW_{xh},\mW_{hh}\) at every time step?</div>
+      <ol class="options" style="max-width:820px">
+        <li><b>A</b>To prevent overfitting</li>
+        <li class="correct fragment"><b>B</b>So one cell reads any length, and a pattern learned at one position applies at every position</li>
+        <li><b>C</b>To avoid vanishing gradients</li>
+        <li><b>D</b>So the steps can run in parallel on a GPU</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. A is the source notes' claim; fewer parameters is a side effect, not the reason. C is backwards: the shared W_hh is exactly what makes gradients vanish (next slides). D is false: step t needs step t − 1, which is why Chapter 8 drops recurrence.</aside>
+</section>
+
+<section class="slide">
+  <h2>Backpropagation through time (BPTT)</h2>
+  <div class="content">
+    <p>Unroll, then apply ordinary backprop (Werbos, 1990). The weights are shared, so the gradient for \(\mW_{hh}\) is the <b>sum</b> of its gradients at every step. The interesting part is how the error travels <b>back</b> through the states:</p>
+    <svg viewBox="0 0 1100 200" width="1100" class="chart mt" aria-label="The loss at step T sends its gradient back through every hidden state; each step back multiplies it by one Jacobian">
+      <defs>
+        <marker id="bp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker>
+        <marker id="bp-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+      </defs>
+      <g fill="#C6F6D5" stroke="#6B8174"><rect x="40" y="40" width="90" height="54" rx="10"/><rect x="250" y="40" width="90" height="54" rx="10"/><rect x="460" y="40" width="90" height="54" rx="10"/><rect x="740" y="40" width="90" height="54" rx="10"/></g>
+      <rect x="950" y="40" width="110" height="54" rx="10" fill="#FFE8A3"/>
+      <g text-anchor="middle" style="font-size:21px;font-style:italic"><text x="85" y="74">h<tspan dy="6" style="font-size:14px">k</tspan></text><text x="295" y="74">h<tspan dy="6" style="font-size:14px">k+1</tspan></text><text x="505" y="74">h<tspan dy="6" style="font-size:14px">k+2</tspan></text><text x="785" y="74">h<tspan dy="6" style="font-size:14px">T</tspan></text><text x="1005" y="74">ℒ<tspan dy="6" style="font-size:14px">T</tspan></text></g>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#bp-a)"><line x1="132" y1="67" x2="244" y2="67"/><line x1="342" y1="67" x2="454" y2="67"/><line x1="552" y1="67" x2="610" y2="67"/><line x1="670" y1="67" x2="734" y2="67"/><line x1="832" y1="67" x2="944" y2="67"/></g>
+      <text x="640" y="74" text-anchor="middle" style="font-size:24px;fill:#5F6368">⋯</text>
+      <g stroke="#E0006C" stroke-width="2.5" marker-end="url(#bp-p)"><path d="M1005 100 C 1000 150, 830 150, 795 100" fill="none"/><path d="M780 100 C 750 160, 560 160, 515 100" fill="none" stroke-dasharray="6 5"/><path d="M500 100 C 470 150, 330 150, 300 100" fill="none"/><path d="M290 100 C 260 150, 120 150, 90 100" fill="none"/></g>
+      <g text-anchor="middle" style="font-size:18px;fill:#E0006C;font-style:italic"><text x="900" y="168">∂ℒ/∂h<tspan dy="5" style="font-size:13px">T</tspan></text><text x="400" y="168">J<tspan dy="5" style="font-size:13px">k+2</tspan></text><text x="190" y="168">J<tspan dy="5" style="font-size:13px">k+1</tspan></text><text x="645" y="178">J<tspan dy="5" style="font-size:13px">T</tspan><tspan dy="-5"> ⋯</tspan></text></g>
+    </svg>
+    <p class="lead center mt fragment">Each step back <b>multiplies</b> the gradient by one Jacobian \(\mJ_t=\partial\vh_t/\partial\vh_{t-1}\). What does a product of many of them do?</p>
+  </div>
+  <aside class="notes">~2 min. Set up the question, then derive on the next slide.</aside>
+</section>
+
+<section class="slide">
+  <h2>Deriving the vanishing-gradient bound <span class="sub">We know: the chain rule (Ch 2); \(\tanh'(a)=1-\tanh^2(a)\in(0,1]\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\vh_t=\tanh\big(\mW_{xh}\vx_t+\mW_{hh}\vh_{t-1}+\vb\big)\]</div><div class="why">the recurrence (7.6)</div>
+      <div class="fragment" data-step="1">\[\mJ_t=\frac{\partial\vh_t}{\partial\vh_{t-1}}=\hero{\operatorname{diag}\big(\tanh'(\va_t)\big)}\,\mW_{hh}\]</div><div class="why fragment" data-step="1">chain rule; \(\tanh\) acts element-wise</div>
+      <div class="fragment" data-step="2">\[\frac{\partial\vh_T}{\partial\vh_k}=\mJ_T\,\mJ_{T-1}\cdots\mJ_{k+1}=\prod_{t=k+1}^{T}\operatorname{diag}\big(\tanh'(\va_t)\big)\,\hero{\mW_{hh}}\]</div><div class="why fragment" data-step="2">chain rule through \(T-k\) steps</div>
+      <div class="fragment" data-step="3">\[\norm{\frac{\partial\vh_T}{\partial\vh_k}}\le\prod_{t=k+1}^{T}\hero{\norm{\operatorname{diag}(\tanh'(\va_t))}}\,\norm{\mW_{hh}}\]</div><div class="why fragment" data-step="3">\(\norm{\mA\symbf{B}}\le\norm{\mA}\norm{\symbf{B}}\)</div>
+      <div class="fragment" data-step="4">\[\le\big(\gamma\,\sigma_{\max}\big)^{T-k}\]</div><div class="why fragment" data-step="4">\(\tanh'\le\gamma=1\); \(\sigma_{\max}=\norm{\mW_{hh}}_2\)</div>
+    </div>
+    <div class="eq mt fragment" data-step="5"><div class="eq-label">So (Eq. 7.7; Bengio et al. 1994, Pascanu et al. 2013)</div>\[\norm{\frac{\partial\vh_T}{\partial\vh_k}}\le\big(\gamma\,\sigma_{\max}(\mW_{hh})\big)^{T-k}\]</div>
+    <p class="small fragment" data-step="6" style="margin:8px 0 0">\(\sigma_{\max}&lt;1/\gamma\) is <b>sufficient</b> for the gradient from distant steps to <b>vanish</b> geometrically; \(\sigma_{\max}&gt;1/\gamma\) is <b>necessary</b> (not sufficient) to <b>explode</b>. With a sigmoid, \(\gamma=1/4\): vanishing comes even sooner.</p>
+  </div>
+  <aside class="notes">~5 min. Ask for each next line before revealing it. The key point: a number raised to the power T − k. Exercise E4 is the scalar version.</aside>
+</section>
+
+<section class="slide">
+  <h2>The scalar case <span class="sub">\(d_h=1\): \(\partial h_T/\partial h_k=\prod_t w\,\tanh'(a_t)\); most favourable case \(\tanh'\approx1\)</span></h2>
+  <div class="content">
+    <table class="dt compare" style="margin:0 auto">
+      <tr><th>factor per step</th><th>after 10 steps</th><th>after 20 steps</th></tr>
+      <tr><td class="rowhead">\(w=0.5\)</td><td>\(0.5^{10}\approx9.8\times10^{-4}\)</td><td class="bad">\(0.5^{20}\approx9.5\times10^{-7}\)</td></tr>
+      <tr class="fragment"><td class="rowhead">\(w=1.5\)</td><td>\(1.5^{10}\approx58\)</td><td class="bad">\(1.5^{20}\approx3{,}325\)</td></tr>
+    </table>
+    <p class="center lead mt fragment">A factor slightly off 1 per step becomes astronomically small or large over a sentence.</p>
+    <div class="cols mt" style="align-items:start">
+    <div class="think fragment">
+      <div class="label"><i data-icon="pen"></i> YOUR TURN · 2 MIN</div>
+      <p>\(w=1.5\), but the activations are saturated: \(\tanh'(a_t)\approx0.6\) at every step. Over 20 steps, does the gradient vanish or explode?</p>
+    </div>
+    <div class="block example fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body small">Per step \(1.5\times0.6=0.9\), so \(0.9^{20}=0.12\): it <b>vanishes</b>, slowly. Saturation turns even large weights into a vanishing gradient, which is why explosions are rarer than vanishing in practice.</div>
+    </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Going further (book, eigenvalue picture): without the nonlinearity, ∂h_T/∂h_k = W_hh^(T−k); each eigen-direction is multiplied by λ_i^n. Only directions with |λ| ≈ 1 remember: a knife edge training can't stay on. The LSTM makes "multiply by about 1" the easy default.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: how fast does the gradient fade?</h2>
+  <div class="content top">
+    <div class="demo" data-demo="rnn-grad" data-w="0.5" data-gamma="1" data-f="0.953"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Preset "w = 0.5": the navy line falls below 10⁻³ after 10 steps (0.5¹⁰ ≈ 9.8e-4). (2) "w = 1.5": explodes, 3,325 at 20 steps. (3) "w = 1.5, saturated": 0.9 per step, vanishes slowly (your-turn answer). (4) Only w·tanh′ ≈ 1 keeps the signal: try to balance on it. (5) Pink, a preview of Part 4: the LSTM cell path with forget bias 3 (σ(3) = 0.953) keeps 0.38 after 20 steps and 0.09 after 50. Click "LSTM, default init" (f ≈ 0.5): no better than the RNN.</aside>
+</section>
+
+<section class="slide">
+  <h2>We can watch it happen <span class="sub">A randomly initialised RNN, \(d_h=64\); and a task that needs memory</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>Sensitivity at initialisation</h3><p>\(\norm{\partial\vh_T/\partial\vx_k}\) falls by a factor of more than 20 every 5 steps: from <b>2.1</b> at distance 0 to <b>\(7\times10^{-6}\)</b> at distance 20 (averaged over 32 random sequences).</p></div>
+      <div class="card fragment"><h3>“Output the first symbol”</h3><p>The label is the <b>first</b> of \(T\) random symbols, followed by \(T-1\) distractors; 8 symbols, so chance is 1/8. After 1,500 training steps the RNN is perfect at \(T=10\), and at <b>chance</b> for \(T\ge20\).</p></div>
+    </div>
+    <p class="lead center mt fragment">It can't learn what it can't get a gradient for.</p>
+    <p class="small muted center fragment">Part 4 reruns the same two experiments with the LSTM and the GRU.</p>
+  </div>
+  <aside class="notes">~2 min. Book Figure 7.10, script ch07_bptt_gradients.py.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exploding gradients and clipping</h2>
+  <div class="content">
+    <p>Vanishing makes an RNN forgetful; <b>exploding</b> makes training crash: one batch gives a gradient thousands of times larger than usual, one step throws the weights far away, the loss jumps to a huge value or NaN.</p>
+    <div class="cols" style="align-items:center">
+      <div class="eq"><div class="eq-label">Gradient-norm clipping (Eq. 7.8, Pascanu et al., 2013)</div>\[\symbf{g}\leftarrow\symbf{g}\cdot\min\Big(1,\ \frac{\tau}{\norm{\symbf{g}}}\Big)\]</div>
+<pre class="code fragment" style="font-size:17px">loss.<span class="f">backward</span>()
+nn.utils.<span class="f">clip_grad_norm_</span>(model.<span class="f">parameters</span>(), <span class="n">1.0</span>)
+optimizer.<span class="f">step</span>()</pre>
+    </div>
+    <ul class="clean small mt">
+      <li class="fragment">\(\symbf{g}\) is the gradient over <b>all</b> parameters. The direction is kept; only the length is capped. \(\symbf{g}=(3,4)\), \(\tau=1\): \((0.6,\,0.8)\)</li>
+      <li class="fragment">Choosing \(\tau\): look at the average gradient norm over many updates; thresholds from half to ten times it still converge</li>
+      <li class="fragment">Our run: memory task, \(T=40\), \(\mW_{hh}\) started at twice a random orthogonal matrix (all singular values 2). Median gradient norm <b>0.67</b>, largest <b>2,142</b>; <b>24%</b> of the steps exceed \(\tau=1\): those are the steps clipping tames</li>
+    </ul>
+    <p class="small fragment" style="margin:6px 0 0"><span class="em">Clipping fixes explosions. It does nothing for vanishing</span>, which is a problem of the architecture.</p>
+  </div>
+  <aside class="notes">~3 min. Book Figure 7.11 plots the gradient norm at every step on a log scale for that run. Gradient clipping moved here from Chapter 3 in the book.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: clip the norm, not the entries</h2>
+  <div class="content top">
+    <div class="demo" data-demo="clip" data-g="3,4" data-tau="1"></div>
+  </div>
+  <aside class="notes">~2 min. (1) Default: g = (3, 4), τ = 1: norm clipping gives (0.6, 0.8), on the same line. Value clipping gives (1, 1): turned by 8.1°. (2) Drag g close to an axis, e.g. (4.8, 0.6): value clipping turns it a lot more. (3) Raise τ above ‖g‖ = 5: nothing changes; clipping only acts on the rare large steps. Exercise E7 is this computation with g = (6, −8), τ = 5.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: training an RNN without clipping</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Training a recurrent model with the same loop as an MLP.</div>
+        <div class="cline fragment">Clip the gradient norm (<code>clip_grad_norm_</code>, \(\tau\) between 0.5 and 5 is typical), and <b>log the norm it returns</b>.</div>
+        <div class="cline fragment">The product of Jacobians in Eq. 7.7 can be large for a few batches, and one such step can destroy a model that was training well.</div>
+      </div>
+    </div>
+    <p class="small muted mt fragment">How to detect it: the loss is fine for many epochs, then jumps to a huge value or NaN in one step; the logged gradient norm spikes just before.</p>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~30 min) -->
+<section class="slide divider" data-title="LSTM, GRU and a classifier in PyTorch">
+  <p class="tagline">Make “multiply by about 1” the easy default: an additive memory with learned gates.</p>
+  <aside class="notes">Part 4 · ~30 min. Book §7.4.</aside>
+</section>
+
+<section class="slide">
+  <h2>The LSTM cell <span class="sub">Hochreiter &amp; Schmidhuber (1997); forget gate: Gers et al. (2000)</span></h2>
+  <div class="content">
+    <p class="small" style="margin:0">Two vectors: the hidden state \(\vh_t\) (the output) and a <b>cell state</b> \(\vc_t\) (long-term memory). Three gates with values in \((0,1)\), each a sigmoid layer on \([\vh_{t-1},\vx_t]\), every \(\mW_\bullet\in\R^{d_h\times(d_h+d_x)}\):</p>
+    <div class="cols" style="align-items:center;grid-template-columns:1.1fr 1fr">
+      <div class="eq">\[\begin{aligned}
+        \vf_t&amp;=\sigmoid\big(\mW_f[\vh_{t-1},\vx_t]+\vb_f\big)&amp;&amp;\text{forget: keep old memory}\\
+        \vi_t&amp;=\sigmoid\big(\mW_i[\vh_{t-1},\vx_t]+\vb_i\big)&amp;&amp;\text{input: write new content}\\
+        \vg_t&amp;=\tanh\big(\mW_g[\vh_{t-1},\vx_t]+\vb_g\big)&amp;&amp;\text{candidate content}\\
+        \vo_t&amp;=\sigmoid\big(\mW_o[\vh_{t-1},\vx_t]+\vb_o\big)&amp;&amp;\text{output: show memory}
+      \end{aligned}\]</div>
+      <div class="eq fragment"><div class="eq-label">Memory and output (Eqs. 7.10–7.11)</div>\[\begin{aligned}\vc_t&amp;=\hero{\vf_t\odot\vc_{t-1}}+\vi_t\odot\vg_t\\ \vh_t&amp;=\vo_t\odot\tanh(\vc_t)\end{aligned}\]</div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">What the equation says, unit by unit</div>
+      <div class="block-body small">Forget gate 1, input gate 0: \(c_t=c_{t-1}\), the unit <b>copies</b> its memory. Forget gate 0: it <b>erases</b> and writes \(i_tg_t\). In between, it blends. The gates depend on the input, so the network learns <b>when</b> to write, keep or erase: on “student” write the subject's number, keep it through “who pays attention in class often”, read it on “gets”.</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. ⊙ is the element-wise product. The output of the cell IS h_t (the source notes' "y_t = h_t to save parameters" is the standard definition, not a shortcut); a task head reads h_t.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: one LSTM unit, one step</h2>
+  <div class="content top">
+    <div class="demo" data-demo="lstm-cell" data-preset="book"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Book example: c_{t−1} = 2, pre-activations 2, 0, 1, 1: f = σ(2) = 0.881, i = 0.5, g = tanh 1 = 0.762, o = σ(1) = 0.731; c_t = 0.881·2 + 0.5·0.762 = 2.142; h_t = 0.731·tanh(2.142) = 0.711. Kept 88% of the old memory. (2) Gradient along the cell path over 20 such steps: 0.881²⁰ = 0.079; move the forget slider until f = 0.99: 0.818. Compare 0.5²⁰ ≈ 10⁻⁶ for the plain RNN. (3) Presets "copy" and "erase". (4) "Default init": f = 0.5, the memory halves every step: the next slide's problem.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: the additive path, again</h2>
+  <div class="content">
+    <p>Differentiate \(\vc_t=\vf_t\odot\vc_{t-1}+\vi_t\odot\vg_t\) along the cell path, treating the gates as given:</p>
+    <div class="eq">\[\frac{\partial\vc_t}{\partial\vc_{t-1}}=\operatorname{diag}(\vf_t),\qquad \frac{\partial\vc_T}{\partial\vc_k}=\prod_{t=k+1}^{T}\operatorname{diag}(\vf_t)\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>No \(\mW_{hh}\), no \(\tanh'\)</h3><p>Only the forget gates, which the network <b>controls</b>. To remember, it sets \(\vf_t\approx1\) and the gradient passes almost unchanged, however long the gap.</p></div>
+      <div class="card fragment"><h3>Compare Eq. 7.7</h3><p>RNN: \(\prod\operatorname{diag}(\tanh')\,\mW_{hh}\), a product of matrices, almost never near the identity. LSTM: a product of numbers the network can set to ≈ 1.</p></div>
+      <div class="card hero fragment"><h3>Motif 3: the “+1 path”</h3><p>Same idea as the ResNet block of Chapter 5, Jacobian \(\mI+\partial F/\partial\vx\). The Transformer's residual stream (Ch 8) is the third instance.</p></div>
+    </div>
+    <p class="small muted mt fragment">The gates themselves depend on \(\vh_{t-1}\), which adds other gradient paths; this one is enough to carry the signal.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Long Short-Term Memory</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Sepp Hochreiter, Jürgen Schmidhuber. TU Munich and IDSIA; <em>Neural Computation</em>, 1997.</p></div>
+      <div class="card"><h3>Problem</h3><p>Error signals flowing back through time either blow up or vanish, so dependencies over long time lags could not be learned.</p></div>
+      <div class="card"><h3>Key idea</h3><p>A memory cell that feeds back to itself with weight 1, the “constant error carousel”, with multiplicative input and output gates that learn when to open it.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>Time lags of <b>more than 1,000 steps</b> bridged on synthetic tasks where other recurrent methods failed, at \(O(1)\) cost per step and weight.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>The forget gate came three years later (Gers et al., 2000). From about 2013 to 2017 the LSTM was the standard model for speech, handwriting and translation; Google's 2016 translator stacked 8 LSTM layers in its encoder and 8 in its decoder. Then the Transformer replaced it in most of NLP.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>A practical detail with a large effect: the forget-gate bias</h2>
+  <div class="content">
+    <p>PyTorch initialises all LSTM biases near 0, so at the start \(\vf\approx\sigmoid(0)=0.5\): the cell <b>halves</b> its memory every step, and the cell-path gradient decays like \(0.5^{T-k}\), no better than the RNN.</p>
+    <table class="dt compare mt fragment" style="margin-left:auto;margin-right:auto">
+      <tr><th>“output the first symbol”, 1,500 training steps</th><th>\(T=10\)</th><th>\(T=20\)</th><th>\(T=40\)</th><th>\(T=80\)</th></tr>
+      <tr><td class="rowhead">plain RNN</td><td class="good">perfect</td><td class="bad">chance</td><td class="bad">chance</td><td class="bad">chance</td></tr>
+      <tr><td class="rowhead">LSTM, default init (\(f\approx0.5\))</td><td class="good">learns it</td><td class="bad" colspan="3">fails beyond 10 steps</td></tr>
+      <tr class="fragment"><td class="rowhead">LSTM, forget bias 3 (\(\sigmoid(3)=0.953\))</td><td></td><td class="good">94%</td><td class="good">100%</td><td class="good">88%</td></tr>
+      <tr class="fragment"><td class="rowhead">GRU, update gate starting at \(\sigmoid(3)\)</td><td class="good" colspan="4">solves every length we tried</td></tr>
+    </table>
+    <p class="small mt fragment">With bias 3, the sensitivity \(\norm{\partial\vh_T/\partial\vx_k}\) stays above 0.2 at a distance of 40 steps. Jozefowicz et al. (2015): a forget bias of <b>1</b> alone closed the gap they measured between the LSTM and the GRU.</p>
+    <p class="lead center fragment" style="margin:4px 0 0">The gate makes long memory <b>possible</b>; the initialisation decides whether training <b>finds</b> it.</p>
+  </div>
+  <aside class="notes">~3 min. In PyTorch: the forget-gate bias is the second quarter of bias_ih and bias_hh (gate order i, f, g, o): with torch.no_grad(): lstm.bias_ih_l0[d_h:2*d_h].fill_(b). The empty cell at T = 10 for bias 3 isn't reported in the book.</aside>
+</section>
+
+<section class="slide">
+  <h2>The GRU <span class="sub">Cho et al. (2014): merge cell and hidden state, two gates instead of three</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:start;grid-template-columns:1.25fr 1fr">
+      <div class="eq"><div class="eq-label">PyTorch's convention (Eq. 7.12): \(\vz_t\) is the weight on the <b>old</b> state</div>\[\begin{aligned}
+        \vr_t&amp;=\sigmoid\big(\mW_r[\vh_{t-1},\vx_t]+\vb_r\big)\quad\text{reset}\\
+        \vz_t&amp;=\sigmoid\big(\mW_z[\vh_{t-1},\vx_t]+\vb_z\big)\quad\text{update}\\
+        \vn_t&amp;=\tanh\big(\mW_{in}\vx_t+\vr_t\odot(\mW_{hn}\vh_{t-1}+\vb_{hn})+\vb_{in}\big)\\
+        \vh_t&amp;=(1-\vz_t)\odot\vn_t+\hero{\vz_t\odot\vh_{t-1}}
+      \end{aligned}\]</div>
+      <ul class="clean small">
+        <li class="fragment">\(\vz_t=\symbf1\): \(\vh_t=\vh_{t-1}\), copied unchanged: the GRU's forget gate of 1</li>
+        <li class="fragment">\(\vz_t=\vzero\): replaced by the candidate</li>
+        <li class="fragment">\(\vr_t=\vzero\): the candidate ignores the past</li>
+        <li class="fragment">\(\vr_t=\symbf1\), \(\vz_t=\vzero\): a plain RNN</li>
+        <li class="fragment">The path through \(\vz_t\odot\vh_{t-1}\) is the additive path again, Jacobian \(\operatorname{diag}(\vz_t)\)</li>
+      </ul>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Two conventions</div>
+      <div class="block-body small">Some texts write \(\vh_t=(1-\vz_t)\odot\vh_{t-1}+\vz_t\odot\tilde{\vh}_t\), so \(\vz\) means “how much to update” (Chung et al., 2014): the same model with \(\vz\leftrightarrow1-\vz\). Check before you read gate values. PyTorch also applies \(\vr_t\) <b>after</b> the matrix product, Cho et al. before it, on purpose, for efficiency.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Counting parameters; LSTM or GRU?</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Four blocks (three gates + candidate) vs three, each an RNN-sized layer</div>\[\text{LSTM: }4\big[d_h(d_x+d_h)+d_h\big],\qquad \text{GRU: }3\big[d_h(d_x+d_h)+d_h\big]\]</div>
+    <div class="cols mt">
+      <table class="dt compare fragment">
+        <tr><th>\(d_x=100,\ d_h=128\)</th><th>formula</th><th>PyTorch (2 biases)</th></tr>
+        <tr><td class="rowhead">RNN</td><td>29,312</td><td>29,440</td></tr>
+        <tr><td class="rowhead">LSTM</td><td>117,248</td><td>117,760</td></tr>
+        <tr><td class="rowhead">GRU</td><td>87,936</td><td>88,320</td></tr>
+        <tr><td class="rowhead">embedding table</td><td colspan="2" class="pk">47,863 × 100 = 4,786,300: 41× the LSTM</td></tr>
+      </table>
+      <ul class="clean small">
+        <li class="fragment"><b>LSTM or GRU?</b> Neither wins everywhere. Both clearly beat the plain RNN (Chung et al., 2014); the GRU is smaller and a little faster. Try both on validation</li>
+        <li class="fragment"><b>Bidirectional</b>: a second RNN from the end to the start, states concatenated: every position sees its whole context. Good for classifying or tagging, impossible for generating left to right. Doubles the count</li>
+        <li class="fragment"><b>Stacked</b>: the states of one layer are the inputs of the next (<code>num_layers=2</code>)</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Checked in ch07_param_counts.py (book). In our classifier the cell is the small part: almost all parameters are in the embedding table. Exercise E5 counts a 2-layer bidirectional LSTM.</aside>
+</section>
+
+<section class="slide">
+  <h2>From reviews to batches: padding, masking and packing</h2>
+  <div class="content">
+    <p class="small" style="margin:0">Cut every review at <b>400 tokens</b> (about the 80th percentile), pad on the right with index 0, <code>&lt;pad&gt;</code>, to the longest review in the batch:</p>
+    <div class="cols" style="align-items:center;grid-template-columns:auto 1fr;gap:34px">
+      <table class="mgrid" style="font-size:16px">
+        <tr><td class="b">this</td><td class="b">film</td><td class="b">was</td><td class="b">a</td><td class="b">total</td><td class="b" style="outline:3px solid #34A853;outline-offset:-3px;background:var(--chula-red-soft)">joy</td></tr>
+        <tr><td class="b">awful</td><td class="b">,</td><td class="b" style="outline:3px solid #34A853;outline-offset:-3px">avoid</td><td style="color:#9AA0A6">pad</td><td style="color:#9AA0A6">pad</td><td style="color:#9AA0A6;background:var(--chula-red-soft)">pad</td></tr>
+        <tr><td class="b">not</td><td class="b">bad</td><td class="b">at</td><td class="b" style="outline:3px solid #34A853;outline-offset:-3px">all</td><td style="color:#9AA0A6">pad</td><td style="color:#9AA0A6;background:var(--chula-red-soft)">pad</td></tr>
+      </table>
+      <ul class="clean small">
+        <li><span style="color:#1E7B3C;font-weight:700">green frame</span>: the last <b>real</b> token, where each review's summary is</li>
+        <li><span style="color:var(--chula-red);font-weight:700">red column</span>: position \(t=6\) for every row, the state <b>after reading padding</b></li>
+      </ul>
+    </div>
+    <ol class="steps mt" style="font-size:19px">
+      <li class="fragment"><span><b>What vector does <code>&lt;pad&gt;</code> get?</b> <code>nn.Embedding(V, d, padding_idx=0)</code> keeps row 0 at zero and never updates it</span></li>
+      <li class="fragment"><span><b>Should the RNN read the pads?</b> No: <code>pack_padded_sequence</code> takes the true lengths and stops each review at its last real token</span></li>
+      <li class="fragment"><span><b>Which state summarises the review?</b> The one at the last real token: exactly what a packed RNN returns as <code>h_n</code></span></li>
+    </ol>
+  </div>
+  <aside class="notes">~3 min. Sorting or bucketing reviews by length makes batches with less padding: faster, and with packing the result is the same.</aside>
+</section>
+
+<section class="slide">
+  <h2>The classifier</h2>
+  <div class="content">
+<pre class="code"><span class="k">from</span> torch.nn.utils.rnn <span class="k">import</span> pack_padded_sequence
+
+<span class="k">class</span> <span class="f">RNNClassifier</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(self, V, d_emb=<span class="n">100</span>, d_h=<span class="n">128</span>, n_cls=<span class="n">2</span>):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.emb = nn.<span class="f">Embedding</span>(V, d_emb, padding_idx=<span class="n">0</span>)
+        self.rnn = nn.<span class="f">LSTM</span>(d_emb, d_h, batch_first=<span class="k">True</span>)
+        self.drop = nn.<span class="f">Dropout</span>(<span class="n">0.3</span>)
+        self.head = nn.<span class="f">Linear</span>(d_h, n_cls)
+
+    <span class="k">def</span> <span class="f">forward</span>(self, x, lengths):   <span class="c"># x: (N, T) ids, lengths: (N,)</span>
+        e = self.<span class="f">emb</span>(x)              <span class="c"># (N, T, d_emb)</span>
+        packed = <span class="f">pack_padded_sequence</span>(e, lengths, batch_first=<span class="k">True</span>,
+                                      enforce_sorted=<span class="k">False</span>)
+        _, (h_n, c_n) = self.<span class="f">rnn</span>(packed)  <span class="c"># h_n: (1, N, d_h)</span>
+        <span class="k">return</span> self.<span class="f">head</span>(self.<span class="f">drop</span>(h_n[-<span class="n">1</span>]))  <span class="c"># logits (N, n_cls)</span></pre>
+    <div class="code-cap">code/ch07/ch07_rnn_classifier.py (trimmed). Training: Adam, lr \(2\times10^{-3}\), batch 64, dropout 0.3, clipping at \(\tau=1\), 6 epochs, best epoch on validation accuracy (Ch 3), test once.</div>
+  </div>
+  <aside class="notes">~3 min. The forward is five lines; the care is in the shapes. Read every comment aloud. Plain cross-entropy: the classes are balanced. No softmax in the model: CrossEntropyLoss takes logits (Ch 2). Swap nn.LSTM for nn.GRU and h_n, c_n for h_n to get the GRU.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two silent bugs</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Pitfall: the last hidden state of a padded sequence</div>
+      <div class="block-body small">
+        <div class="xline"><code>out, _ = lstm(emb(x)); summary = out[:, -1]</code> on a right-padded batch.</div>
+        <div class="cline">Pack and use <code>h_n</code>, or index <code>out</code> at <code>lengths - 1</code> for each row.</div>
+        <div class="cline fragment"><code>out[:, -1]</code> is the state after the last <b>position</b>. Median review 201 tokens, batches cut to their longest review (almost always 400): a typical summary comes after about <b>200 steps of padding</b>. In our run, test accuracy fell from <b>83.7% to 52.0%</b>, barely above chance, with no error message.</div>
+      </div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: <code>batch_first</code></div>
+      <div class="block-body small">
+        <div class="xline">Feeding an \((N,T,d)\) batch to an <code>nn.LSTM</code> created without <code>batch_first</code>.</div>
+        <div class="cline">Pass <code>batch_first=True</code>, or transpose to \((T,N,d)\), PyTorch's default. Otherwise the batch dimension is read as time: when \(N\) and \(T\) are both plausible sizes, nothing crashes and the model <b>mixes reviews together</b>. Check that <code>out.shape[1]</code> is the sequence length you expect.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Detect the first bug: accuracy changes when you change how you batch (sort by length), or compare with a batch of one review: outputs must agree.</aside>
+</section>
+
+<section class="slide">
+  <h2>Results on IMDb <span class="sub">Test accuracy, 24,893 reviews after removing duplicates; model and epoch chosen on validation; one run each</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:start">
+      <table class="dt full" style="font-size:17px">
+        <tr><th>model</th><th>tokens</th><th>test accuracy</th></tr>
+        <tr><td class="rowhead">TF-IDF + logistic regression</td><td>words</td><td>88.6%</td></tr>
+        <tr><td class="rowhead">TF-IDF + logistic regression</td><td>words + pairs</td><td class="pk">90.9%</td></tr>
+        <tr><td class="rowhead">TF-IDF + logistic regression</td><td>char 2–5-grams</td><td>88.7%</td></tr>
+        <tr><td class="rowhead">averaged embeddings</td><td>words</td><td>87.4%</td></tr>
+        <tr class="fragment" data-step="1"><td class="rowhead">LSTM</td><td>words</td><td class="bad">83.7%</td></tr>
+        <tr class="fragment" data-step="1"><td class="rowhead">GRU</td><td>words</td><td>87.1%</td></tr>
+        <tr class="fragment" data-step="1"><td class="rowhead">bidirectional LSTM</td><td>words</td><td>85.4%</td></tr>
+        <tr class="fragment" data-step="3"><td class="rowhead">LSTM + our word2vec vectors</td><td>words</td><td class="good">89.9%</td></tr>
+      </table>
+      <div>
+        <div class="card red fragment" data-step="2"><h3>The RNNs don't beat TF-IDF</h3><p>Sentiment is carried mostly by a few words that can sit anywhere (“great”, “worst”, “7/10”): exactly what a bag captures. The RNN must carry that evidence across ~201 steps, and learn <b>4.8 M</b> embedding parameters from 22,500 labelled reviews.</p></div>
+        <div class="card hero mt fragment" data-step="3"><h3>What helps: pretraining</h3><p>Vectors learned from <b>unlabelled</b> reviews: the largest gain in the table.</p></div>
+      </div>
+    </div>
+    <p class="small mt fragment" data-step="4" style="margin-bottom:0">Published, same test set: NBSVM on word pairs 91.2%; <b>ULMFiT</b>, an LSTM pretrained as a language model, <b>95.4%</b>; fine-tuned BERT 94.6% (95.6% with further pre-training on the reviews). What our LSTM lacks is <b>pretraining</b>, not the ability to read in order.</p>
+  </div>
+  <aside class="notes">~4 min. Ask the class to predict the LSTM's accuracy before revealing step 1: most expect it to beat TF-IDF. This surprises students; it's the lesson. Order does carry information, but not enough to pay for what the RNN must learn first. Wang &amp; Manning 2012; Howard &amp; Ruder 2018; Sun et al. 2019. Pretrained Transformers: Chapters 8 and 10.</aside>
+</section>
+
+<section class="slide">
+  <h2>When one class is rare: class weights</h2>
+  <div class="content">
+    <p class="small" style="margin:0">Most real text tasks aren't balanced: fraud complaints, toxic comments. Our imbalanced variant: every negative review, and positives making up <b>10%</b> of each split (1,250 of 12,500 training reviews). “Always negative” scores <b>90%</b> accuracy and finds nothing: report the <b>F1 of the rare class</b>.</p>
+    <div class="eq mt"><div class="eq-label">Class-weighted cross-entropy (Eq. 7.13), \(C=2\) classes</div>\[\loss=-\frac{\sum_i \omega_{y_i}\log p_{i,y_i}}{\sum_i\omega_{y_i}},\qquad \omega_c=\frac{N}{C\,N_c}\;\Rightarrow\;\omega=(0.56,\ 5.0)\ \text{for (neg, pos)}\]</div>
+    <p class="small muted" style="margin:4px 0 0">A misclassified positive costs 9× a negative. PyTorch's <code>CrossEntropyLoss(weight=…)</code> uses exactly this weighted mean.</p>
+    <table class="dt compare mt fragment" style="margin-left:auto;margin-right:auto">
+      <tr><th>LSTM, 13,799 test reviews, mean of 3 seeds</th><th>accuracy</th><th>F1 (pos)</th><th>precision</th><th>recall</th></tr>
+      <tr><td class="rowhead">always negative</td><td>90%</td><td class="bad">0</td><td>–</td><td>0</td></tr>
+      <tr><td class="rowhead">plain CE</td><td>91.7%</td><td>0.48</td><td class="good">0.64</td><td>0.38</td></tr>
+      <tr><td class="rowhead">class-weighted CE</td><td>87.8%</td><td>0.44</td><td>0.41</td><td class="good">0.49</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~3 min. Ask: which one is better? Don't answer yet; the next slide does.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: class weights reshape the data term</h2>
+  <div class="content">
+    <p>Move 2, <b>reshape</b>: still cross-entropy, but each example weighted by the inverse frequency of its class. <span class="pill red">fix</span> the 90% majority dominating the gradient.</p>
+    <div class="cols c3 stretch mt">
+      <div class="card fragment"><h3>Early in training</h3><p>Plain CE first <b>gave up</b> on the rare class: validation F1 0.00–0.03 after one epoch. Predicting “negative” everywhere lowers an unweighted loss. The weighted model found positives from epoch 1.</p></div>
+      <div class="card fragment"><h3>At the end: a trade</h3><p>Lower F1 (0.44 vs 0.48), but recall <b>0.38 → 0.49</b> and precision <b>0.64 → 0.41</b>. Weights don't rank reviews better; they <b>move the boundary</b> towards the majority: more “positive”, more hits, more false alarms.</p></div>
+      <div class="card hero fragment"><h3>Choose by the costs</h3><p>If a missed fraud costs far more than a false alarm, recall is what you want. The weight is a hyperparameter: tune it, or the threshold of an unweighted model, on <b>validation</b>.</p></div>
+    </div>
+    <p class="small muted mt fragment">Sanity checks: \(\omega_c=1\) gives plain CE; a weight growing without bound makes the model predict that class everywhere. Chapter 6's focal loss is another reshape for the same problem.</p>
+  </div>
+  <aside class="notes">~3 min. Learning check 2(d) asks which model to deploy for two different teams.</aside>
+</section>
+
+<section class="slide">
+  <h2>Practice notes: training recurrent models</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="tool"></i></div><h3>Clip, and log</h3><p>Clip the gradient norm and log it. The one item here that is new for recurrent networks.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="sliders"></i></div><h3>Forget bias ≥ 1</h3><p>Start the LSTM forget-gate bias at 1 or more if long memory matters.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="list"></i></div><h3>Bucket by length</h3><p>Batches with little padding are faster; with packing the result is the same.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="layers"></i></div><h3>Dropout, carefully</h3><p>Between stacked layers and on the summary, not on the recurrent connection: that would erase the memory at every step.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="target"></i></div><h3>The right metric</h3><p>The rare class's F1, or per-class F1, on imbalanced data.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="lock"></i></div><h3>Test once</h3><p>Keep the test set for the very end. The rest is Chapter 3.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A scalar RNN has \(w\tanh'(a_t)\approx0.9\) at every step. Gradient factor from 30 steps back? An LSTM unit with \(f_t=0.95\)?</h3>
+        <p class="answer fragment" data-step="2">\(0.9^{30}=0.042\); LSTM \(0.95^{30}=0.215\), five times more signal.</p></div>
+      <div class="card"><h3>(b) In the GRU, what does a unit with \(z_t=1\) at every step do? Which LSTM gates give the same?</h3>
+        <p class="answer fragment" data-step="2">Copies its state forever, ignoring the input. LSTM: \(\vf_t=\symbf1\), \(\vi_t=\vzero\) (the output gate only decides what is shown).</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) How many parameters does <code>nn.LSTM(50, 64)</code> have?</h3>
+        <p class="answer fragment" data-step="2">\(4\,[64\cdot(50+64)+2\cdot64]=29{,}696\).</p></div>
+      <div class="card"><h3>(d) Weighted: recall 0.49, precision 0.41. Unweighted: 0.38, 0.64. Which flags reviews for a small support team? Which flags possible fraud?</h3>
+        <p class="answer fragment" data-step="2">Support team: unweighted (flags right 64% of the time). Fraud: weighted (finds 49% of cases), and lower the threshold further. Choose by the costs, tune on validation.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~14 min) -->
+<section class="slide">
+  <h2>Book only: a character-level language model</h2>
+  <div class="content">
+    <p class="small" style="margin:0">Pattern (a) with labels from the text itself: predict the <b>next character</b>. By the chain rule of probability, exactly:</p>
+    <div class="cols">
+      <div class="eq"><div class="eq-label">Factorisation (7.14)</div>\[p(x_1,\dots,x_T)=\prod_{t=1}^{T}p(x_t\mid x_{&lt;t})\]</div>
+      <div class="eq"><div class="eq-label">Loss and perplexity (7.15)</div>\[\loss=-\frac1T\sum_{t=1}^{T}\log p_\theta(x_t\mid x_{&lt;t}),\qquad \mathrm{PPL}=e^{\loss}\]</div>
+    </div>
+    <ul class="clean small mt">
+      <li class="fragment"><b>Teacher forcing</b>: train on the <b>true</b> previous character; the target is the input shifted left by one, so all \(T\) predictions train in one pass. At generation the model feeds back its own samples: <b>exposure bias</b></li>
+      <li class="fragment">Ours: 2-layer LSTM, \(d_h=256\), 3.77 M characters of 3,000 reviews, chunks of 128, 6 epochs. Validation CE 1.71 → <b>1.39</b> nats per character: PPL <b>4.0</b> out of 79 characters</li>
+    </ul>
+    <div class="block example mt fragment">
+      <div class="block-title">Sampled from “this movie”, with temperature \(\tau\) (next slide)</div>
+      <div class="block-body small">\(\tau=0.5\): <em>this movie is the content was of the first film a black and plays with the movie and the plot of a clichés…</em><br>\(\tau=1.0\): <em>this movie...begings early more in boll was bad, and there at least we is soon a signet…</em></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min, optional. PPL = 10 means as unsure as choosing uniformly among 10 characters; a model that knows nothing has PPL = |V|. Book §7.5, script ch07_char_lm.py. A small character model learns spelling and local style, not facts or long-range sense; Chapter 10 shows what changes with scale. Williams &amp; Zipser 1989 (teacher forcing).</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: sampling temperature</h2>
+  <div class="content top">
+    <p class="small" style="margin:0 0 8px">\(p_i=\exp(z_i/\tau)\big/\sum_j\exp(z_j/\tau)\) (Eq. 7.16): \(\tau&lt;1\) sharpens, \(\tau&gt;1\) flattens. Logits \(\vz=(2,1,0)\): \(\tau=1\) gives \((0.665,\,0.245,\,0.090)\), \(\tau=0.5\) gives \((0.867,\,0.117,\,0.016)\).</p>
+    <div class="demo" data-demo="softmax" data-logits="2,1,0" data-labels="e,a,x" data-true="0"></div>
+  </div>
+  <aside class="notes">~2 min, optional. Set T to 0.5, then 1, then 3. At τ = 0.5 the model picks frequent words ("the movie", "the plot"); at τ = 1 it invents words ("begings", "vider"). Ignore the cross-entropy rows here.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: what the tokenizer does to a classifier</h2>
+  <div class="content">
+    <p class="small" style="margin:0">Same IMDb split; three tokenizations: regex words (\(\abs{\mathcal V}=47{,}863\)), BPE subwords (8,000 learned, 7,899 in use), characters (128). Reviews cut at about the same amount of text: 400 words, 460 subwords, 1,800 characters.</p>
+    <table class="dt compare mt" style="margin-left:auto;margin-right:auto">
+      <tr><th>test accuracy</th><th>words</th><th>subwords (BPE)</th><th>characters</th></tr>
+      <tr><td class="rowhead">TF-IDF + LR</td><td>88.6% (90.9% with pairs)</td><td>–</td><td>88.7% (2–5-grams)</td></tr>
+      <tr class="fragment"><td class="rowhead">LSTM</td><td>83.7%</td><td class="good">86.2%</td><td class="bad">81.6%</td></tr>
+    </table>
+    <div class="cols c3 stretch mt">
+      <div class="card fragment"><h3>Linear model: barely matters</h3><p>A 4- or 5-gram of characters is often a word or a stem, and catches “realy”, “soooo” too.</p></div>
+      <div class="card fragment"><h3>LSTM: subwords win</h3><p>5× fewer parameters (0.9 M vs 4.9 M, nearly all in the embeddings), every test token seen in training, rare “risible” shares its pieces.</p></div>
+      <div class="card fragment"><h3>Characters: slow and worse</h3><p>Sequences ~4× longer, 10× the training time (2.5 h vs 15 min on a laptop GPU), still improving when stopped.</p></div>
+    </div>
+    <p class="lead center mt fragment" style="margin-bottom:0">A tokenizer is a hyperparameter. Once a pretrained model fixes its tokenizer, use exactly that one.</p>
+  </div>
+  <aside class="notes">~3 min. Book-only section. For Thai, Chinese or Japanese there is no obvious first choice at all: compare on validation.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: recurrence returns, at scale</h2>
+  <div class="content">
+    <p>Transformers (Ch 8) replaced RNNs because they train in parallel over the sequence; but their cost grows with the <b>square</b> of the length, and each new token needs the whole past. Since 2021, a fixed-size recurrent state is back, with parallel training:</p>
+    <div class="cols c4 stretch mt">
+      <div class="card"><h3>S4 (2022)</h3><p>A discretised linear dynamical system; first to solve Path-X of the Long Range Arena (16,384 steps).</p></div>
+      <div class="card"><h3>Mamba (2024)</h3><p>State-space parameters depend on the input: it chooses what to remember, like a gate. 5× the generation throughput of a Transformer.</p></div>
+      <div class="card"><h3>RWKV (2023)</h3><p>An RNN trained like a Transformer, scaled to 14 billion parameters.</p></div>
+      <div class="card"><h3>xLSTM (2024)</h3><p>The LSTM revisited: exponential gating and a matrix-valued memory.</p></div>
+    </div>
+    <p class="small muted mt">As of 2026, hybrids that interleave such layers with attention are an active line of research. Plain LSTMs and GRUs remain common where input arrives as a stream and memory is tight: on-device speech, sensors, time series.</p>
+  </div>
+  <aside class="notes">~1 min, optional. Gu et al. 2022; Gu &amp; Dao 2024 (a 3B Mamba matches Transformers twice its size); Peng et al. 2023; Beck et al. 2024.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:17px">
+      <li class="fragment"><span>Text is <b>tokenized and indexed</b> first; BPE merges frequent pairs; fit the vocabulary on training data only</span></li>
+      <li class="fragment"><span><b>BoW and TF-IDF</b> ignore order, yet with a linear model no RNN trained from scratch beat them on our reviews</span></li>
+      <li class="fragment"><span>An <b>embedding layer</b> is a learned lookup table: a linear layer on one-hot inputs, which carry no similarity</span></li>
+      <li class="fragment"><span><b>SGNS</b> tells real word pairs from random ones; without negatives, every vector collapses together</span></li>
+      <li class="fragment"><span>An <b>RNN</b> shares one cell across time; BPTT gradients vanish or explode geometrically. Clipping fixes explosions only</span></li>
+      <li class="fragment"><span><b>LSTM and GRU</b> add an additive path with gradient \(\operatorname{diag}(\vf_t)\), like the ResNet “+1 path”</span></li>
+      <li class="fragment"><span>In practice: <code>padding_idx</code>, packing and the last valid state; clipping; class weights and the rare class's F1</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:15px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Fit the vocabulary or TF-IDF on all the data</td><td>Fit on training; transform validation and test</td><td>Vocabulary size changes when you remove the test file</td></tr>
+      <tr><td>Tokenize with <code>text.split()</code></td><td>Lower-case, strip markup, split off punctuation; or subwords</td><td>“film”, “film.” and “film,” are separate entries</td></tr>
+      <tr><td>Pad without <code>padding_idx</code>, masking or packing</td><td><code>padding_idx=0</code>; pack, or mask the pads</td><td>Results change when you sort batches by length</td></tr>
+      <tr><td>Read <code>out[:, -1]</code> of a padded batch</td><td><code>h_n</code> of a packed RNN, or index <code>lengths-1</code></td><td>A batch of one review gives a different output</td></tr>
+      <tr><td>Confuse <code>batch_first</code></td><td><code>batch_first=True</code> for \((N,T,d)\), or transpose</td><td>Assert the output shape after the first forward pass</td></tr>
+      <tr><td>Train an RNN without clipping</td><td><code>clip_grad_norm_</code>, \(\tau\approx1\), log the norm</td><td>Loss jumps to a huge value or NaN after a norm spike</td></tr>
+      <tr><td>Expect an LSTM to remember long contexts by default</td><td>Forget-gate bias ≥ 1; test on a memory task</td><td>Chance accuracy on long synthetic sequences</td></tr>
+      <tr><td>Reuse pretrained embeddings with another tokenizer</td><td>Tokenize exactly as the pretrained table was</td><td>Count the vocabulary coverage of the table</td></tr>
+      <tr><td>Report accuracy on imbalanced classes</td><td>The rare class's F1, or per-class F1</td><td>Compute the majority baseline first</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>text → class: classification of a summary vector (TF-IDF, average or final RNN state); text → next token: classification at every position, the text its own label; word2vec: classification of real vs random word pairs</div>
+      <div><h4>Model</h4>sequence → tokens and a learned embedding table; one recurrent cell with weights <b>shared across time</b>; gated cells (LSTM, GRU) give an <b>additive memory path</b>; bidirectional and stacked variants</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{CE}}\), class-weighted when one class is rare (move 2, <span class="pill red">fix</span>); SGNS (move 1: binary \(\dataterm{\text{CE}}\) with \(k\) negatives, which prevent collapse); per-position CE for language models; clipping guards the optimiser</div>
+      <div><h4>Evaluation</h4>accuracy against a majority and a TF-IDF baseline; the rare class's F1 on imbalanced data; perplexity for language models; duplicates removed across splits; the test set used once</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill green">compute</span> Four reviews: \(d_1=\) “good food good”, \(d_2=\) “bad food”, \(d_3=\) “good service”, \(d_4=\) “food food service”. (a) Vocabulary (sorted) and BoW vectors. (b) The IDF of each word, natural logs. (c) The TF-IDF vectors of \(d_1\) and \(d_4\). (d) Which word gets the largest weight anywhere, and why?</div></li>
+      <li><div><span class="pill green">compute</span> Run BPE on “low” ×5, “lowest” ×2, “new” ×6, “newer” ×3, “wider” ×3, with the end-of-word marker <code>_</code>. Give the first three merges and their counts. How is “lower” segmented after them?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Derive \(\nabla_{\vu_c}\loss\) and \(\nabla_{\vu_{n_i}}\loss\) from the SGNS loss. (b) If the score \(x\) of one pair can be set freely, and the pair is seen \(\#(w,c)\) times as a positive and \(k\,\#(w)P_n(c)\) times as a negative, show the expected loss is minimised at \(x^\ast=\log\frac{\#(w,c)}{k\,\#(w)P_n(c)}\). (c) Evaluate it for \(\#(w,c)=20\), \(\#(w)=1{,}000\), \(P_n(c)=0.001\), \(k=5\), and interpret the sign.</div></li>
+      <li><div><span class="pill blue">derive</span> A scalar RNN has \(h_t=\tanh(w\,h_{t-1}+u\,x_t)\). (a) Derive \(\partial h_T/\partial h_0\) as a product. (b) With \(w=0.8\), bound it for \(T=10\) and \(T=50\). (c) The smallest \(T\) for which the bound is below \(10^{-3}\)? (d) Can a larger \(w\) always fix vanishing? Use the saturation of \(\tanh\).</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: vocab (bad, food, good, service); BoW d1 = (0,1,2,0), d2 = (1,1,0,0), d3 = (0,0,1,1), d4 = (0,2,0,1); df (1,3,2,2), idf (1.386, 0.288, 0.693, 0.693); d1 = (0, 0.288, 1.386, 0), d4 = (0, 0.575, 0, 0.693); a tie at 1.386: "bad" in d2 (once, in one document) and "good" in d1 (twice, in two documents). E2: (w,_) 11 → w_; (n,e) 9 → ne; (l,o) 7 (tied with (o,w), taken first) → lo; "lower" = lo | w | e | r | _. E3: (a) (σ(s_c) − 1)v_w and σ(s_i)v_w; (b) f(x) = −A log σ(x) − B log σ(−x), f′ = −A(1 − σ) + Bσ = 0 ⇒ e^x = A/B, convex; (c) log(20/5) = log 4 = 1.386 &gt; 0: the pair occurs 4× more than k times its chance rate. E4: (a) ∏ w tanh′(a_t); (b) ≤ 0.8^10 = 0.107, 0.8^50 = 1.4e-5; (c) T = 31; (d) no: saturation lowers tanh′, so w tanh′ can stay below 1; where it is above 1 the gradient explodes instead.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist start5" style="font-size:15.5px">
+      <li><div><span class="pill green">compute</span> An LSTM layer, \(d_x=300\), \(d_h=256\): (a) parameters with one bias per block, and in PyTorch; (b) a GRU, one bias per block; (c) a bidirectional 2-layer LSTM in PyTorch (layer 2's input is \(2d_h\)).</div></li>
+      <li><div><span class="pill yellow">concept</span> (a) Which LSTM gate values copy the memory exactly? Which erase it? (b) Show a GRU with \(\vr_t=\symbf1\), \(\vz_t=\vzero\) is a plain RNN. (c) Why does \(\partial\vc_t/\partial\vc_{t-1}=\operatorname{diag}(\vf_t)\) avoid the problem of Eq. 7.7, and when does it still vanish?</div></li>
+      <li><div><span class="pill green">compute</span> \(\symbf g=(6,\,-8)\). (a) Clip its norm at \(\tau=5\). (b) Clip each entry to \([-5,5]\) instead. (c) By how many degrees does (b) change the direction? Why does that matter?</div></li>
+      <li><div><span class="pill pink">design a loss</span> A Thai bank flags chat messages about fraud: about 1 in 200. Propose the loss (which move, which term, <span class="pill pink">prior</span> or <span class="pill red">fix</span>), the metric (why not accuracy or macro-F1?), and the split. One customer often sends several near-identical messages.</div></li>
+      <li><div><span class="pill red">debug</span> A student's classifier: vocabulary from <code>train + test</code>; <code>text.split()</code>; <code>nn.LSTM(100, 128)</code> fed \((N,T,100)\); summary <code>out[:, -1]</code>; <code>softmax</code> before <code>CrossEntropyLoss</code>; test accuracy reported with 10% positives. Find every problem.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: (a) 4[256·556 + 256] = 570,368; PyTorch 571,392; (b) 3[256·556 + 256] = 427,776; (c) layer 1: 2·571,392 = 1,142,784; layer 2 (d_x = 512): 2·4[256·768 + 2·256] = 1,576,960; total 2,719,744. E6: (a) f = 1, i = 0 copies; f = 0 erases (c_t = i⊙g); (b) z = 0 gives h = n; r = 1 gives tanh(W_in x + b_in + W_hn h + b_hn), the RNN with two biases; (c) no weight matrix and no tanh′, and the network can set f ≈ 1; still vanishes when f stays well below 1 (0.5ⁿ at default init) or when it chooses to forget. E7: (a) ‖g‖ = 10 → (3, −4); (b) (5, −5); (c) cos θ = 70/(10√50) = 0.990, θ = 8.1°; with many parameters and a few large entries, much more: value clipping no longer follows the gradient. E8: weighted CE or focal loss (move 2, fix), tuned on validation; metric: recall of fraud at a precision the team can handle, or PR-AUC, threshold on validation; split by customer and by time. E9: (1) vocabulary leakage; (2) split() keeps punctuation, capitals, &lt;br /&gt;; (3) no batch_first; (4) out[:, -1] reads padding, no padding_idx; (5) softmax before CrossEntropyLoss; (6) accuracy with 10% positives: report the positive F1, select on validation, test once. Add class weights and clipping.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="sparkle"></i></div><h3>Chapter 8: Attention and the Transformer</h3><p>Our RNNs read one token at a time, with two costs. Training can't be parallelised across the sequence, because step \(t\) needs step \(t-1\). And everything passes through one state vector: a decoder sees a 50-word sentence only through \(\vh_T\). Next: let every output position look at <b>every</b> input position directly, with weights computed from the content itself.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 7 scripts: <code>ch07_tfidf_baseline.py</code>, then <code>ch07_rnn_classifier.py</code>. Try exercises E1–E9. Further reading: Mikolov et al. (2013) on negative sampling, Pascanu et al. (2013) on vanishing and exploding gradients, and Karpathy's “The unreasonable effectiveness of recurrent neural networks”.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

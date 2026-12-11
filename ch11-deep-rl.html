@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 11 · Deep Reinforcement Learning and LLM Post-Training · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 11"
+      data-pdf="pdf/ch11-deep-rl.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 11</div>
+    <h1>Deep Reinforcement Learning and LLM Post-Training</h1>
+    <div class="subtitle">Policy gradients, PPO, RLHF, DPO, and reasoning models</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 11 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 25 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 (rewards, MDPs, values) 22 · Part 2 (REINFORCE, baseline) 30 · break 10 · Part 3 (PPO) 20 · Part 4 (reward models, RLHF, DPO) 30 · Part 5 (GRPO, reasoning) 17 · case study and wrap-up 8. Six live demos (grid world, bandit, PPO clip, Bradley–Terry / DPO, KL leash, GRPO): present from the browser, not the PDF. Students need softmax + cross-entropy and its gradient p − y (Ch 2), the Transformer LM and SFT (Ch 8, 10). Book-only material kept as optional slides: Q-learning/DQN, GAE, the DPO derivation.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 2 MIN</div>
+      <p>Our course assistant gets two questions. For each, what would you put in an SFT dataset (Chapter 10)?</p>
+      <p>(1) "Can I use an AI chatbot to write my project report?"<br>(2) "What final-exam score do I need for a B?"</p>
+    </div>
+    <div class="cols stretch mt fragment">
+      <div class="card"><h3>(1) Many good answers</h3><p>Hard to write <b>the</b> ideal answer; easy to say which of two drafts is <b>better</b>.</p></div>
+      <div class="card"><h3>(2) One right number</h3><p>A program can <b>check</b> it, but nobody wants to write out the working for thousands of such questions.</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How do we train a model when there is <b>no correct answer to copy</b>, only a <b>score</b> for the answer it wrote?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Let them struggle with (1): every demonstration is one person's opinion of the ideal answer. In both cases what we really have is a score for an answer the model wrote. Chapter 10 also named a failure it couldn't explain, sycophancy; by Part 4 we can.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>describe a problem as a <b>bandit</b> or an <b>MDP</b>, and map state, action, policy, reward and episode onto an LLM answering a prompt</span></li>
+      <li><span>compute a <b>return</b>, a <b>Bellman backup</b> and an <b>advantage</b> by hand</span></li>
+      <li><span>derive the <b>policy gradient</b>, show that <b>SFT is REINFORCE with reward 1</b>, and prove that a <b>baseline</b> leaves it unbiased</span></li>
+      <li><span>explain <b>PPO's clipped ratio</b> and the <b>KL penalty</b> to a reference model</span></li>
+      <li><span>fit a <b>reward model</b> with Bradley–Terry, state the <b>RLHF</b> objective, explain <b>reward hacking</b> and <b>sycophancy</b></span></li>
+      <li><span>state <b>DPO</b> and <b>GRPO</b>, compute their losses and advantages, and choose between SFT, RLHF, DPO and GRPO</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up</h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="target"></i></div><h3>Go</h3><p>AlphaGo: supervised, then policy-gradient self-play. Beat the European champion 5–0.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="gamepad"></i></div><h3>Board games</h3><p>AlphaZero: chess, shogi and Go from self-play, given only the rules.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="bolt"></i></div><h3>Fusion</h3><p>One network steering all 19 coils of a tokamak, trained in simulation.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="chip"></i></div><h3>Chip design</h3><p>RL-placed floorplans in Google's chips; the claims were disputed (addendum, 2024).</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="doc"></i></div><h3>Recommendation</h3><p>A contextual bandit picking Yahoo! news: +12.5% clicks (offline).</p></div>
+      <div class="card hero"><div class="icon-lg"><i data-icon="chat"></i></div><h3>Assistants</h3><p>RLHF: a 1.3B InstructGPT beat the 175B GPT-3. Today's case study.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="hash"></i></div><h3>Reasoning</h3><p>GRPO + a checker: DeepSeek-R1-Zero, AIME 15.6% → 77.9%.</p></div>
+      <div class="card pink"><div class="icon-lg"><i data-icon="translate"></i></div><h3>Thai</h3><p>SeaLLMs (incl. Thai): DPO on preference pairs the model labelled itself.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Sources: Silver 2016, 2018; Degrave 2022; Mirhoseini 2021 (with the 2024 addendum); Li 2010; Ouyang 2022; DeepSeek 2025; Nguyen 2024. The SeaLLMs point: paying people to compare answers in every low-resource language was infeasible, so the model labelled its own pairs.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1, but the label y is gone</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the label y missing: the model samples an action and receives a reward r instead of a loss against y">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9AA0A6"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#9AA0A6" stroke-width="3" stroke-dasharray="6 6" marker-end="url(#hb-g)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-size:44px;fill:#9AA0A6">?</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:40px;font-weight:700;fill:#E0006C">π</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-p)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">a</text>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">r</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: a prompt (a state); the correct answer <b>y is missing</b></li>
+        <li class="fragment"><b class="pink">M</b> becomes a <b>policy</b> \(\pi_\theta\): it <b>samples</b> an action \(a\) (an answer), it doesn't just predict</li>
+        <li class="fragment">\(\ell(\hat y,y)\) becomes a <b>reward</b> \(r\): a click, a person's comparison, a checker. Outside the model, not differentiable</li>
+        <li class="fragment">Learning: still gradient steps on \(\vtheta\). The new part is <span class="em">how to get a gradient from a score</span></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Call back to slide 9 of Chapter 1. Today two things change at once: the label disappears, and the loss becomes a number from outside the model. Everything else (a network, an objective, gradient steps) stays.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Today we change the task box: from labels to scores</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>prompt → a <b>sampled</b> answer → a score (a click, a person's comparison, a learned reward model, a checker). Learning from a score = <b>reward-weighted classification</b> of the sampled tokens; from comparisons = <b>pairwise logistic regression</b></div>
+      <div><h4>Model</h4>the LLM itself is the policy, its softmax over the vocabulary the action distribution; a reward head and a value head (critic) on copies of the Transformer; a frozen copy as the reference</div>
+      <div><h4>Loss</h4>\(\dataterm{-(G-b)\log\pi_\theta(a\mid s)}\) (baseline: a <b>fix</b> for variance); PPO's clip (a <b>fix</b> for unstable steps); \(\regterm{+\,\beta\,\KL(\pi_\theta\,\|\,\pi_{\text{ref}})}\) (a <b>prior</b>: stay close to the reference)</div>
+      <div><h4>Evaluation</h4>win rate judged by people; accuracy or pass@k against a checker, on held-out prompts. <b>The reward is not the goal</b>: watch the true metric and the KL</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~22 min) -->
+<section class="slide divider" data-title="From labels to rewards">
+  <p class="tagline">Bandits, MDPs, returns, values and advantage. And the table that says an LLM answering a prompt <em>is</em> an MDP.</p>
+  <aside class="notes">Part 1 · ~22 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Supervised learning versus reinforcement learning</h2>
+  <div class="content">
+    <p class="small muted" style="margin:0 0 6px">(a) Supervised: the correct answer is part of the data</p>
+    <div class="flow">
+      <div class="node blue" style="min-width:150px">input \(x\)</div><div class="arrow short"></div>
+      <div class="node green" style="min-width:150px">model</div><div class="arrow short"></div>
+      <div class="node yellow" style="min-width:150px">prediction \(\hat y\)</div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:190px">loss \(\ell(\hat y,\ y)\)<small>compares with the answer \(y\)</small></div>
+    </div>
+    <p class="small muted fragment" data-step="1" style="margin:28px 0 6px">(b) Reinforcement: the model <b>acts</b>; the environment, outside the model, returns only a number</p>
+    <div class="flow fragment" data-step="1">
+      <div class="node blue" style="min-width:150px">state \(s_t\)</div><div class="arrow short"></div>
+      <div class="node green" style="min-width:160px">policy \(\pi_\theta\)</div><div class="arrow short"></div>
+      <div class="node yellow" style="min-width:170px">action \(a_t\sim\pi_\theta\)<small>sampled</small></div><div class="arrow short"></div>
+      <div class="node gray" style="min-width:170px">environment</div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:190px">reward \(r_t\), next \(s_{t+1}\)</div>
+    </div>
+    <div class="block alert mt-lg fragment" data-step="2">
+      <div class="block-title">The difference in one sentence</div>
+      <div class="block-body">The model never learns what the best action would have been, only <b>how the one it took was scored</b>.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book Fig. 11.1, redrawn. Two new difficulties follow from (b): the reward is noisy, and it's partial (we only see the score of what we did).</aside>
+</section>
+
+<section class="slide">
+  <h2>The smallest case: a three-armed bandit</h2>
+  <div class="content">
+    <p>The assistant answers in one of three styles; the student clicks <b>helpful</b> (reward 1) or not (0). Unknown helpful-rates \(\mu=(0.3,\ \hero{0.7},\ 0.5)\).</p>
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Arm 1</h3><p>a one-line answer<br><span class="muted">\(\mu_1=0.3\)</span></p></div>
+      <div class="card hero"><h3>Arm 2</h3><p>an answer with a worked example<br><span class="muted">\(\mu_2=0.7\): best, but the assistant doesn't know</span></p></div>
+      <div class="card"><h3>Arm 3</h3><p>a link to the right page of the notes<br><span class="muted">\(\mu_3=0.5\)</span></p></div>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">The policy: the model we know best (Eq. 11.1)</div>\[\pi_\theta(a)=\softmax(\vz)_a=\frac{e^{z_a}}{\sum_{j=1}^{3}e^{z_j}},\qquad \vtheta=\vz\in\R^3\]</div>
+    <ul class="clean small fragment">
+      <li><b>Noisy</b>: the best arm sometimes gets a 0. <b>Partial</b>: we only see the reward of the arm we pulled, so we must keep trying the others (<b>exploration</b>) while mostly using the best-looking one (<b>exploitation</b>). A softmax policy explores by itself: it samples</li>
+      <li>Add an input: see prompt \(x\), choose answer \(y\), get a score, episode over. A <b>contextual bandit</b>: <span class="em">exactly the shape of LLM post-training</span></li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Named after a row of slot machines ("one-armed bandits") with unknown payouts. We will train this exact softmax policy in Part 2 and watch it in a demo.</aside>
+</section>
+
+<section class="slide">
+  <h2>Markov decision processes and the return</h2>
+  <div class="content">
+    <p>Most problems take many steps: a robot takes hundreds of actions, an LLM writes hundreds of tokens before anyone scores the answer.</p>
+    <div class="cols">
+      <ul class="clean small">
+        <li>at step \(t\) the agent is in a <b>state</b> \(s_t\)</li>
+        <li>picks an <b>action</b> \(a_t\sim\pi_\theta(\cdot\mid s_t)\)</li>
+        <li>receives a <b>reward</b> \(r_t\), moves to \(s_{t+1}\)</li>
+        <li>until the <b>episode</b> ends</li>
+        <li><b>Markov</b>: \(s_t\) contains everything that matters for what happens next</li>
+      </ul>
+      <div>
+        <div class="eq"><div class="eq-label">Return: discounted sum of rewards still to come (Eq. 11.2)</div>\[G_t=r_t+\gamma r_{t+1}+\gamma^2r_{t+2}+\dots=\sum_{k\ge0}\gamma^k r_{t+k}\]</div>
+        <p class="small">\(0\le\gamma\le1\): a reward is worth less the later it comes, so a short path to the goal beats a long one.</p>
+      </div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">Try it</div>
+      <div class="block-body">Rewards \((0,0,1)\), \(\gamma=0.9\). What is \(G_0\)? <span class="fragment pink"><b>\(G_0=0.9^2\cdot1=0.81\)</b></span></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The standard framework of Sutton and Barto. Exercise E1 asks what happens with γ = 1 for a 200-token LLM answer: G₀ = 1, and that's why LLMs use γ = 1 (with γ = 0.99 the first token would see 0.99¹⁹⁹ = 0.135).</aside>
+</section>
+
+<section class="slide">
+  <h2>Our second running example: a grid world</h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:auto auto 1fr;gap:36px;align-items:start">
+      <div class="center">
+        <svg viewBox="0 0 300 300" width="300" aria-label="A 4 by 4 grid: start bottom-left, goal top-right, pits at row 2 column 3 and row 3 column 2; a shortest path goes right along the bottom then up the right edge">
+          <defs><marker id="gw-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker></defs>
+          <g stroke="#9AA0A6" fill="#fff"><rect x="10" y="10" width="70" height="70"/><rect x="80" y="10" width="70" height="70"/><rect x="150" y="10" width="70" height="70"/>
+            <rect x="10" y="80" width="70" height="70"/><rect x="80" y="80" width="70" height="70"/><rect x="220" y="80" width="70" height="70"/>
+            <rect x="10" y="150" width="70" height="70"/><rect x="150" y="150" width="70" height="70"/><rect x="220" y="150" width="70" height="70"/>
+            <rect x="80" y="220" width="70" height="70"/><rect x="150" y="220" width="70" height="70"/><rect x="220" y="220" width="70" height="70"/></g>
+          <rect x="10" y="220" width="70" height="70" fill="#D6E2F5" stroke="#9AA0A6"/>
+          <rect x="220" y="10" width="70" height="70" fill="#FCE4EC" stroke="#E0006C" stroke-width="3"/>
+          <rect x="150" y="80" width="70" height="70" fill="#FDE2E0" stroke="#EA4335" stroke-width="3"/>
+          <rect x="80" y="150" width="70" height="70" fill="#FDE2E0" stroke="#EA4335" stroke-width="3"/>
+          <g style="font-size:17px;font-weight:700" text-anchor="middle"><text x="45" y="261" fill="#3B5BA9">start</text><text x="255" y="51" fill="#E0006C">+1</text><text x="185" y="121" fill="#EA4335">−1</text><text x="115" y="191" fill="#EA4335">−1</text></g>
+          <polyline points="30,255 255,255 255,55" fill="none" stroke="#1A2B4C" stroke-width="3" marker-end="url(#gw-a)"/>
+        </svg>
+        <p class="small muted">(a) a shortest path: 6 steps</p>
+      </div>
+      <div class="center fragment" data-step="1">
+        <svg viewBox="0 0 300 300" width="300" aria-label="Optimal values V-star with gamma 0.9: 0.59 at the start, 1 next to the goal">
+          <g stroke="#9AA0A6" fill="#fff"><rect x="10" y="10" width="70" height="70"/><rect x="80" y="10" width="70" height="70"/><rect x="150" y="10" width="70" height="70"/>
+            <rect x="10" y="80" width="70" height="70"/><rect x="80" y="80" width="70" height="70"/><rect x="220" y="80" width="70" height="70"/>
+            <rect x="10" y="150" width="70" height="70"/><rect x="150" y="150" width="70" height="70"/><rect x="220" y="150" width="70" height="70"/>
+            <rect x="80" y="220" width="70" height="70"/><rect x="150" y="220" width="70" height="70"/><rect x="220" y="220" width="70" height="70"/></g>
+          <rect x="10" y="220" width="70" height="70" fill="#D6E2F5" stroke="#9AA0A6"/>
+          <rect x="220" y="10" width="70" height="70" fill="#FCE4EC" stroke="#E0006C" stroke-width="3"/>
+          <rect x="150" y="80" width="70" height="70" fill="#FDE2E0" stroke="#EA4335" stroke-width="3"/>
+          <rect x="80" y="150" width="70" height="70" fill="#FDE2E0" stroke="#EA4335" stroke-width="3"/>
+          <g style="font-size:18px;font-weight:700;font-family:var(--mono)" text-anchor="middle" fill="#1A2B4C">
+            <text x="45" y="51">0.81</text><text x="115" y="51">0.9</text><text x="185" y="51">1</text><text x="255" y="51" fill="#E0006C">goal</text>
+            <text x="45" y="121">0.73</text><text x="115" y="121">0.81</text><text x="185" y="121" fill="#EA4335">pit</text><text x="255" y="121">1</text>
+            <text x="45" y="191">0.66</text><text x="115" y="191" fill="#EA4335">pit</text><text x="185" y="191">0.81</text><text x="255" y="191">0.9</text>
+            <text x="45" y="261" fill="#E0006C">0.59</text><text x="115" y="261">0.66</text><text x="185" y="261">0.73</text><text x="255" y="261">0.81</text></g>
+        </svg>
+        <p class="small muted">(b) optimal values \(V^*(s)\), \(\gamma=0.9\)</p>
+      </div>
+      <ul class="clean small">
+        <li>Moves: up, down, left, right. Into a wall: stay</li>
+        <li><b class="pink">goal</b>: \(+1\), episode ends</li>
+        <li><b style="color:var(--chula-red)">pit</b>: \(-1\), episode ends</li>
+        <li>Every other step: 0; cut after 20 steps</li>
+        <li class="fragment" data-step="1">Best return from the start: \(0.9^5=0.59\)</li>
+        <li class="fragment" data-step="2">Like an LLM's reward, this one is <span class="em">sparse</span>: nothing until the end</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book Fig. 11.2. Ask before revealing (b): what is the value of the cell right next to the goal? (1: one step, reward 1, nothing after.) The cell before that: 0.9. Each cell is 0.9 × its best neighbour. We will fill (b) live in the demo.</aside>
+</section>
+
+<section class="slide">
+  <h2>One vocabulary for three problems <span class="sub">The most important table of the chapter</span></h2>
+  <div class="content">
+    <table class="dt full" style="font-size:19px">
+      <tr><th></th><th>Bandit</th><th>Grid world</th><th class="pk">LLM answering a prompt</th></tr>
+      <tr><td class="rowhead">state \(s_t\)</td><td>(none)</td><td>the agent's cell</td><td class="pk">the prompt + the tokens written so far</td></tr>
+      <tr><td class="rowhead">action \(a_t\)</td><td>one of 3 answer styles</td><td>one of 4 moves</td><td class="pk">the next token: \(\abs{V}\approx10^5\) choices</td></tr>
+      <tr><td class="rowhead">policy</td><td>softmax over 3 logits</td><td>a small network</td><td class="pk">the LLM itself, \(p(x_t\mid x_{&lt;t})\)</td></tr>
+      <tr><td class="rowhead">transition</td><td>(none)</td><td>move, unless a wall</td><td class="pk">append the token (deterministic)</td></tr>
+      <tr><td class="rowhead">reward</td><td>0 or 1 from the student</td><td>\(+1\) goal, \(-1\) pit, else 0</td><td class="pk">one score at the end: a reward model or a checker</td></tr>
+      <tr><td class="rowhead">episode</td><td>one step</td><td>until goal, pit or 20 steps</td><td class="pk">one response, until the end token</td></tr>
+    </table>
+    <div class="block info mt fragment">
+      <div class="block-title">The policy is a classifier</div>
+      <div class="block-body small">Look at the policy row: a 3-way softmax; a \(\abs{V}\)-way softmax over the next token (Ch 10). A policy is a classifier whose "prediction" gets <b>executed</b>. So every method today ends in a gradient on \(\log\pi_\theta\): the log-probability you already know how to compute.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Read the LLM column slowly. Generating an answer IS an MDP: a deterministic one, whose transition is "append the token".</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick poll</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">In the LLM-as-MDP view, our assistant writes a 200-token answer that a checker marks correct. How many rewards did this episode produce, and how many actions?</div>
+      <ol class="options" style="max-width:860px">
+        <li><b>A</b>200 rewards, 1 action</li>
+        <li><b>B</b>1 reward, 1 action</li>
+        <li class="correct fragment"><b>C</b>1 reward (at the end, the others are 0), 200 actions</li>
+        <li><b>D</b>200 rewards, 200 actions</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Every token is an action; the reward is sparse. (If you treat the whole answer as one action, it's a contextual bandit: B. Both views are used; the token view explains per-token KL and critics.)</aside>
+</section>
+
+<section class="slide">
+  <h2>Values and advantage</h2>
+  <div class="content">
+    <p>A single reward can mislead: a good move can be followed by bad luck. So RL <b>averages</b> over what happens next.</p>
+    <div class="eq"><div class="eq-label">Value, action value, advantage (Eq. 11.3)</div>\[V^\pi(s)=\E_\pi\big[G_t\mid s_t=s\big],\qquad Q^\pi(s,a)=\E_\pi\big[G_t\mid s_t=s,\ a_t=a\big],\qquad \hero{A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s)}\]</div>
+    <p class="fragment">The <b>advantage</b> asks the question we care about: <span class="em">was this action better than what the policy usually does here?</span> Positive: do it more often; negative: less often. Its average under \(\pi\) is zero.</p>
+    <div class="eq fragment"><div class="eq-label">Bellman equation, deterministic moves (Eq. 11.4); \(V=0\) once the episode has ended</div>\[Q^\pi(s,a)=r(s,a)+\gamma\,V^\pi(s'),\qquad V^\pi(s)=\sum_a\pi(a\mid s)\,Q^\pi(s,a)\]</div>
+    <p class="small muted fragment">Because \(G_t=r_t+\gamma G_{t+1}\): the value now is the reward now plus the discounted value of where we land (Bellman, 1957).</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: one Bellman backup</h2>
+  <div class="content">
+    <div class="cols wide-right">
+      <div>
+        <p>Stand in the cell <b>just below the goal</b> (row 2, column 4). The pit is to its left. The policy there goes up with probability 0.8 and left with 0.2.</p>
+        <p class="small muted">Up reaches the goal; left falls into the pit.</p>
+      </div>
+      <div class="derive">
+        <div>\[Q(s,\text{up})=1+0.9\cdot0=1\]</div><div class="why">reach the goal; episode over</div>
+        <div class="fragment" data-step="1">\[Q(s,\text{left})=-1\]</div><div class="why fragment" data-step="1">fall into the pit</div>
+        <div class="fragment" data-step="2">\[V(s)=0.8\cdot1+0.2\cdot(-1)=0.6\]</div><div class="why fragment" data-step="2">average over the policy</div>
+        <div class="fragment" data-step="3">\[A(s,\text{up})=1-0.6=\mathbf{+0.4}\]</div><div class="why fragment" data-step="3">better than usual</div>
+        <div class="fragment" data-step="3">\[A(s,\text{left})=-1-0.6=\mathbf{-1.6}\]</div><div class="why fragment" data-step="3">much worse than usual</div>
+      </div>
+    </div>
+    <p class="fragment" data-step="4">A good update raises \(\pi(\text{up}\mid s)\). The best policy goes up every time: \(V^*(s)=1\); the cell below then has \(0+0.9\cdot1=0.9\), the one below that \(0.81\)… <b>one backup at a time from the goal outwards</b>.</p>
+  </div>
+  <aside class="notes">~3 min. Ask for V(s) before revealing it. Numbers checked in ch11_check_numbers.py.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: Bellman backups on the grid</h2>
+  <div class="content top">
+    <div class="demo" data-c11="grid" data-policy="best" data-gamma="0.9"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Best policy, press "One backup sweep" once: only the two cells next to the goal light up (1.00). Each sweep spreads values one more cell: after 6 the start shows 0.59. (2) Click the cell below the goal: Q(up) = 1, Q(left) = −1. (3) Switch to "random": values near the pits go negative; click the start cell and read the advantages A = Q − V, which average to zero. (4) γ = 1 with the best policy: every safe cell becomes 1, so the agent has no reason to prefer the short path (Exercise E1c).</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: value-based RL in one slide <span class="sub">Q-learning and DQN</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Bellman optimality: replace the average over the policy by the best action</div>\[Q^*(s,a)=r+\gamma\max_{a'}Q^*(s',a'),\qquad \pi^*(s)=\arg\max_aQ^*(s,a)\]</div>
+    <div class="cols c3 stretch mt">
+      <div class="card"><h3>Q-learning (1992)</h3><p>After each step \((s,a,r,s')\), move \(Q(s,a)\) towards \(r+\gamma\max_{a'}Q(s',a')\): a regression whose target is built from the model's own estimate.</p></div>
+      <div class="card"><h3>DQN (2015)</h3><p>A CNN in place of the table: 49 Atari games from pixels and the score. A <b>replay buffer</b> and a slowly-updated <b>target network</b> keep the moving target stable.</p></div>
+      <div class="card yellow"><h3>Why not for LLMs?</h3><p>The LLM already <b>is</b> a policy that samples; \(10^5\) actions per step; and one reward at the end. So LLM post-training uses <b>policy gradients</b>.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book-only Going Further box; optional if short of time. DQN reached the level of a professional games tester across 49 games, not "superhuman on all 49".</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~30 min) -->
+<section class="slide divider" data-title="Policy gradients: REINFORCE and the baseline">
+  <p class="tagline">Differentiate the log-probability of what we did, weight it by how well it went. SFT turns out to be a special case.</p>
+  <aside class="notes">Part 2 · ~30 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The objective, and why we can't just backpropagate</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Maximise the expected return over episodes (Eq. 11.5)</div>\[J(\vtheta)=\E_{\tau\sim\pi_\theta}\big[G(\tau)\big]\]</div>
+    <p>An episode is \(\tau=(s_0,a_0,r_0,s_1,\dots)\). Gradient ascent needs \(\nabla_\theta J\). But where is \(\vtheta\)?</p>
+    <div class="cols c3 stretch">
+      <div class="card red fragment"><h3>Not in the reward</h3><p>The student's click, the pit, the checker: outside the model. No derivative.</p></div>
+      <div class="card red fragment"><h3>Not in the sample</h3><p>"Draw an arm" has no derivative either.</p></div>
+      <div class="card green fragment"><h3>Only in the probabilities</h3><p>\(\vtheta\) decides <b>how likely</b> each action is. That's where the gradient must come from.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Contrast with Chapter 2: there the loss was a differentiable function of the output. Here the "loss" is a coin flip by a student.</aside>
+</section>
+
+<section class="slide">
+  <h2>The log-derivative trick <span class="sub">Core derivation 1 · the bandit: an episode is one action</span></h2>
+  <div class="content">
+    <p><b>We know:</b> \(\nabla\log f=\nabla f/f\), so \(\nabla_\theta\pi_\theta(a)=\pi_\theta(a)\,\nabla_\theta\log\pi_\theta(a)\).</p>
+    <div class="derive">
+      <div>\[\nabla_\theta J=\nabla_\theta\textstyle\sum_a\pi_\theta(a)\,G(a)\]</div><div class="why">an expectation over 3 actions is a sum</div>
+      <div class="fragment" data-step="1">\[=\textstyle\sum_a G(a)\,\hero{\nabla_\theta\pi_\theta(a)}\]</div><div class="why fragment" data-step="1">\(G(a)\) doesn't depend on \(\vtheta\)</div>
+      <div class="fragment" data-step="2">\[=\textstyle\sum_a G(a)\,\hero{\pi_\theta(a)\,\nabla_\theta\log\pi_\theta(a)}\]</div><div class="why fragment" data-step="2">\(\nabla\pi=\pi\,\nabla\log\pi\)</div>
+      <div class="fragment" data-step="3">\[=\hero{\E_{a\sim\pi_\theta}}\big[G(a)\,\nabla_\theta\log\pi_\theta(a)\big]\]</div><div class="why fragment" data-step="3">a sum weighted by \(\pi\) is an expectation</div>
+    </div>
+    <p class="fragment" data-step="4"><b>So</b> the gradient of an expected reward is itself an expectation, and expectations can be <b>estimated by sampling</b>: pull \(a\sim\pi_\theta\), see \(G\); then \(G\,\nabla_\theta\log\pi_\theta(a)\) is an unbiased estimate. <span class="em">We never differentiate the reward; we differentiate the log-probability of what we did.</span></p>
+  </div>
+  <aside class="notes">~4 min. Write it on the board too. The probability you need is in Appendix A (expectations, sampling estimates, the log-derivative trick).</aside>
+</section>
+
+<section class="slide">
+  <h2>REINFORCE: the policy gradient for whole episodes</h2>
+  <div class="content">
+    <ul class="clean small">
+      <li>\(p_\theta(\tau)\) is a product: start state × \(\prod_t\pi_\theta(a_t\mid s_t)\) × transition probabilities. Its log is a sum, and only the policy terms depend on \(\vtheta\): <b>we don't need to know how the environment works</b></li>
+      <li class="fragment">An action can't change rewards that came before it, so \(a_t\) is weighted only by the return from \(t\) on</li>
+    </ul>
+    <div class="eq fragment"><div class="eq-label">The policy gradient (Williams 1992; Sutton et al. 2000) (Eq. 11.6)</div>\[\nabla_\theta J=\E_{\tau\sim\pi_\theta}\Big[\sum_t G_t\,\nabla_\theta\log\pi_\theta(a_t\mid s_t)\Big]\]</div>
+    <div class="block info mt fragment">
+      <div class="block-title">What the equation says: reward-weighted SFT</div>
+      <div class="block-body small">\(\nabla\log\pi_\theta(a_t\mid s_t)\) is the direction that makes the sampled action more likely: the same gradient as maximum likelihood on it. \(G_t\) says how much to trust it: large return, push hard; zero, not at all; negative, push down. <b>For an LLM</b> (\(\gamma=1\), one reward at the end) every token gets the same weight \(G_t=r\): raise the probability of the whole answer in proportion to its score.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Exercise E2 is the full derivation, including why the transition probabilities drop out.</aside>
+</section>
+
+<section class="slide">
+  <h2>The bridge: SFT is REINFORCE with reward 1</h2>
+  <div class="content">
+    <p>Chapter 2: for \(\vp=\softmax(\vz)\) and one-hot \(\vy\), \(\nabla_{\vz}\mathrm{CE}=\vp-\vy\). And \(\log\pi(a)=\log p_a=-\mathrm{CE}\) with \(\vy\) the one-hot of the sampled \(a\). So:</p>
+    <div class="eq"><div class="eq-label">Policy gradient for a softmax policy (Eq. 11.7)</div>\[\nabla_{\vz}\log\pi(a)=\vy-\vp,\qquad \vz\ \leftarrow\ \vz+\lr\,\hero{G}\,(\vy-\vp)\]</div>
+    <div class="cols stretch mt">
+      <div class="card blue fragment"><h3>SFT</h3><p>Takes a token \(a\) that a <b>person</b> wrote and lowers its cross-entropy:<br>\(\vz\leftarrow\vz-\lr(\vp-\vy)=\vz+\lr(\vy-\vp)\)</p></div>
+      <div class="card hero fragment"><h3>REINFORCE</h3><p>Takes a token the <b>model</b> sampled:<br>\(\vz\leftarrow\vz+\lr\,G\,(\vy-\vp)\). Identical with \(G=1\).</p></div>
+    </div>
+    <p class="center lead mt fragment"><b>SFT is REINFORCE with reward 1 on human-written answers</b>; REINFORCE is SFT on the model's <b>own</b> answers, weighted by how good they were.</p>
+  </div>
+  <aside class="notes">~3 min. The task-formulation thread in one line: learning from a score reduces to reward-weighted classification.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: one REINFORCE step on the bandit</h2>
+  <div class="content">
+    <p>Start \(\vz=(0,0,0)\), so \(\vp=(\tfrac13,\tfrac13,\tfrac13)\); \(\lr=1\). We sample <b>arm 2</b>; the student clicks helpful: \(G=1\).</p>
+    <div class="derive">
+      <div>\[\vy-\vp=(-\tfrac13,\ \tfrac23,\ -\tfrac13)\]</div><div class="why">one-hot of arm 2 minus the policy</div>
+      <div class="fragment" data-step="1">\[\vz\leftarrow(0,0,0)+1\cdot1\cdot(-\tfrac13,\tfrac23,-\tfrac13)=(-0.33,\ 0.67,\ -0.33)\]</div><div class="why fragment" data-step="1">Eq. 11.7</div>
+      <div class="fragment" data-step="2">\[\softmax(\vz)=(0.212,\ \mathbf{0.576},\ 0.212)\]</div><div class="why fragment" data-step="2">the new policy</div>
+    </div>
+    <p class="fragment" data-step="2">Arm 2 went up; the two arms we didn't try went down by the same amount. <b>The update moves probability; it never creates it.</b></p>
+    <div class="block example mt fragment" data-step="3">
+      <div class="block-title">Your turn</div>
+      <div class="block-body">Same start, but arm 2 gets \(G=0\). What is the update?
+        <p class="answer fragment" data-step="4">Zero. With rewards that are never negative, an unhelpful answer is simply ignored and every helpful one is pushed up; nothing ever says "this was worse than usual". The baseline fixes that.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Ronald J. Williams, Northeastern University. <em>Machine Learning</em>, 1992.</p></div>
+      <div class="card"><h3>Problem</h3><p>Backpropagation needs the correct output. How can a network of random, sampling units learn from a scalar reinforcement signal only?</p></div>
+      <div class="card"><h3>Key idea</h3><p>Change each weight by (reinforcement − baseline) × \(\partial\log\pi/\partial w\). No model of the environment. REINFORCE = "<b>RE</b>ward <b>I</b>ncrement = <b>N</b>onnegative <b>F</b>actor × <b>O</b>ffset <b>R</b>einforcement × <b>C</b>haracteristic <b>E</b>ligibility".</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>A proof that the whole family climbs the expected reward, for any network of stochastic units, including the baseline that leaves the direction unbiased.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>The update behind policy gradients, from AlphaGo to RLHF. Thirty years later LLM post-training rediscovered how far plain REINFORCE with a good baseline can go (Ahmadian et al., 2024).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>A baseline: same direction, less noise</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Subtract a baseline that doesn't depend on the action (Eq. 11.8). Why the same gradient? Because probabilities always sum to 1</div>\[\nabla_\theta J=\E\big[(G-b)\,\nabla_\theta\log\pi_\theta(a)\big]\]</div>
+        <div class="derive">
+      <div>\[\E_{a\sim\pi_\theta}\big[b\,\nabla_\theta\log\pi_\theta(a)\big]=\textstyle\sum_a\hero{\pi_\theta(a)\,\nabla_\theta\log\pi_\theta(a)}\;b\]</div><div class="why">definition of the expectation</div>
+      <div class="fragment" data-step="1">\[=b\textstyle\sum_a\hero{\nabla_\theta\pi_\theta(a)}\]</div><div class="why fragment" data-step="1">\(\pi\nabla\log\pi=\nabla\pi\); \(b\) is the same for every \(a\)</div>
+      <div class="fragment" data-step="2">\[=b\,\nabla_\theta\hero{\textstyle\sum_a\pi_\theta(a)}=b\,\nabla_\theta\,\hero{1}=\vzero\]</div><div class="why fragment" data-step="2">probabilities sum to 1</div>
+    </div>
+    <p class="fragment" data-step="3"><b>So</b> the mean is unchanged for <b>any</b> \(b\); only the variance changes. In an MDP, \(b\) may depend on the state \(s_t\) (fixed when the action is chosen), <b>never on the action</b>.</p>
+    <p class="small fragment" data-step="4"><b>Your turn:</b> where does the proof break if \(b\) depends on the action? <span class="answer fragment" data-step="5">Line 2: \(b(a)\) can't come out of the sum.</span></p>
+  </div>
+  <aside class="notes">~4 min. Exercise E3(b): the b minimising the variance is E[G‖∇log π‖²]/E[‖∇log π‖²]; for our bandit at z = 0 that's exactly E[G] = 0.5.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: the baseline on the bandit</h2>
+  <div class="content">
+    <p>Same start \(\vz=(0,0,0)\), \(\lr=1\), now with \(b=0.5\), the average reward so far.</p>
+    <div class="cols stretch">
+      <div class="card green"><h3>Arm 2 helpful, \(G=1\)</h3><p>\((G-b)(\vy-\vp)=0.5\cdot(-\tfrac13,\tfrac23,-\tfrac13)\)<br>\(\vz=(-0.17,\ 0.33,\ -0.17)\): half the step of before</p></div>
+      <div class="card red fragment"><h3>Arm 2 unhelpful, \(G=0\)</h3><p>\(-0.5\cdot(-\tfrac13,\tfrac23,-\tfrac13)\)<br>\(\vz=(0.17,\ -0.33,\ 0.17)\): the arm is pushed <b>down</b></p></div>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">A reward below the baseline counts as <b>bad news</b></li>
+      <li class="fragment">In expectation both versions give the same gradient, \(\E[\hat{\vg}]=(-0.067,\ 0.067,\ 0)\); <span class="em">only the spread changes</span></li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. The mean: arm 2 is better than average (0.7 vs 0.5), arm 1 worse (0.3), arm 3 exactly average (0.5) so its component is 0.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: REINFORCE on the bandit</h2>
+  <div class="content top">
+    <div class="demo" data-c11="bandit" data-baseline="none" data-shift="0" data-eta="0.1"></div>
+  </div>
+  <aside class="notes">~5 min. (1) No baseline, rewards 0/1: press "1 step" a few times and read the update: a 0 reward does nothing. "+50 steps" a few times: arm 2 slowly wins. (2) Switch rewards to 10/11 (same best arm!), no baseline: every sample is pushed up by ~10 × (y − p); the policy jumps to whatever it tried first. Run "200 learners × 500 steps": most lock onto one arm (book: 86% more than 99% sure, only 32% of all on the best). (3) Same 10/11 with the running-mean baseline: learning is back to normal (book: 0.904). The 200-learner batch uses its own seed; numbers are close to the book's 2,000-learner run, not identical.</aside>
+</section>
+
+<section class="slide">
+  <h2>How much does the baseline help?</h2>
+  <div class="content">
+    <div class="cols wide-left">
+    <figure class="fig"><img src="assets/fig/ch11/ch11-bandit.svg" style="width:640px" alt="(a) probability of the best arm over 500 steps for four settings; (b) gradient mean and variance against the baseline b"><figcaption>(a) P(best arm), mean of 2,000 runs, \(\lr=0.1\). (b) One-sample gradient at \(\vz=\vzero\): mean (dashed) flat in \(b\); variance smallest at \(b=\E[r]=0.5\).</figcaption></figure>
+    <div style="display:grid;gap:12px">
+      <div class="card fragment"><h3>0/1 rewards</h3><p>Total variance 0.324 → <b>0.158</b> with \(b=0.5\). After 500 steps: 0.920 with, 0.907 without.</p></div>
+      <div class="card red fragment"><h3>Rewards 10 / 11</h3><p>Same best arm. Without a baseline, variance <b>73.7</b> (230×); 86% of learners lock onto one arm, only 32% on the best.</p></div>
+      <div class="card green fragment"><h3>With a baseline</h3><p>The shift doesn't matter: 0.904. The baseline removes the part of the reward that says nothing about the action.</p></div>
+    </div></div>
+  </div>
+  <aside class="notes">~3 min. From ch11_reinforce_bandit.py. The mean of the one-sample gradient stays (−0.067, 0.067, 0) for every b: the flat dashed line.</aside>
+</section>
+
+<section class="slide">
+  <h2>From baseline to critic</h2>
+  <div class="content">
+    <p>The best simple baseline: the expected return from the current state, \(b=V^\pi(s_t)\). Then \(G_t-V^\pi(s_t)\) is a one-sample estimate of the <b>advantage</b> \(A^\pi(s_t,a_t)\).</p>
+    <div class="flow mt">
+      <div class="node green" style="min-width:230px"><i data-icon="user"></i>actor \(\pi_\theta\)<small>policy gradient with \(G_t-V_\psi(s_t)\)</small></div>
+      <div class="arrow"></div>
+      <div class="node hero" style="min-width:200px">advantage<small>was this better than usual <em>here</em>?</small></div>
+      <div class="arrow" style="transform:scaleX(-1)"></div>
+      <div class="node blue" style="min-width:230px"><i data-icon="scale"></i>critic \(V_\psi(s)\)<small>regression: \(\min_\psi(V_\psi(s_t)-G_t)^2\)</small></div>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">An <b>actor-critic</b> method (Mnih et al., 2016)</li>
+      <li class="fragment">For an LLM the critic is usually a copy of the language model with a <b>value head</b>: a linear layer that outputs <b>one number per token position</b> instead of \(\abs{V}\) logits</li>
+      <li class="fragment small muted">Going further (book): GAE, \(\hat A_t=\sum_{l\ge0}(\gamma\lambda)^l\delta_{t+l}\) with \(\delta_t=r_t+\gamma V(s_{t+1})-V(s_t)\), interpolates between low variance (\(\lambda=0\)) and unbiased (\(\lambda=1\)); PPO usually uses \(\lambda=0.95\)</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. For LLMs with γ = 1 and a single end reward, δ_t = V(s_{t+1}) − V(s_t) for every token but the last: the critic says how promising each prefix of the answer is.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: REINFORCE with a baseline</h2>
+  <div class="content">
+    <div class="eq">\[\loss(\vtheta)=\dataterm{-\frac1N\sum_{i}\big(G_i-b\big)\log\pi_\theta(a_i\mid s_i)}\;+\;c\,\regterm{\big(V_\psi(s_i)-G_i\big)^2}\]</div>
+    <div class="cols c3 stretch mt">
+      <div class="card"><h3>Move 1: data term</h3><p>A cross-entropy on the model's <b>own samples</b>, each weighted by its return.</p></div>
+      <div class="card"><h3>Move 2: the baseline</h3><p>Reshapes it without changing its expected gradient: a <b>fix</b> for variance. The critic is a second task trained alongside.</p></div>
+      <div class="card"><h3>Sanity checks</h3><p>\(b=0\): plain REINFORCE, unbiased and noisy. A constant \(b\) far above every reward: unbiased, but pushes every sample down; as noisy as one far below.</p></div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: a loss curve that means nothing</div>
+      <div class="block-body small">
+        <div class="xline">"The policy-gradient loss went up, so training is diverging."</div>
+        <div class="cline">Monitor the <b>mean reward</b>, a held-out metric and the KL. The samples change every step: the "loss" isn't an estimate of anything you want to minimise.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. This "loss" is only the function autograd differentiates: its gradient is minus Eq. 11.8. Detect: plot the mean return next to the loss; they often move in unrelated ways.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) Bandit, \(\vz=\vzero\), \(\lr=1\), baseline \(b=0.6\). Arm 3 is sampled, reward 0. How does each logit move?</h3>
+        <p class="answer fragment" data-step="2">\((G-b)(\vy_3-\vp)=-0.6\cdot(-\tfrac13,-\tfrac13,\tfrac23)=(0.2,\ 0.2,\ -0.4)\): arm 3 down by 0.4, the others up by 0.2.</p></div>
+      <div class="card"><h3>(b) Same with reward 1. Why are the two updates of different size?</h3>
+        <p class="answer fragment" data-step="2">\(0.4\cdot(\dots)=(-0.133,-0.133,0.267)\): arm 3 up. \(\abs{G-b}\) is 0.6 for a failure, 0.4 for a success; with the right baseline the pushes balance on average.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) An LLM answer gets reward 0.2; the recent average is 0.5. More or less likely after REINFORCE with this baseline?</h3>
+        <p class="answer fragment" data-step="2">Less likely: \(G-b=0.2-0.5&lt;0\).</p></div>
+      <div class="card"><h3>(d) Why may the baseline depend on the prompt but not on the answer?</h3>
+        <p class="answer fragment" data-step="2">It may use anything fixed before the answer is chosen. If it depends on the answer, it no longer comes out of the sum in the proof: the gradient becomes biased.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span> <span class="small muted">&nbsp;Work alone, then compare with your neighbour.</span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: how to take safe steps, then how to learn a reward from people.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~20 min) -->
+<section class="slide divider" data-title="Proximal Policy Optimization">
+  <p class="tagline">Reuse every batch several times, but never let one update move the policy far: a clipped ratio, and a leash to the reference model.</p>
+  <aside class="notes">Part 3 · ~20 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two problems with REINFORCE</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card yellow"><div class="icon-lg"><i data-icon="trend"></i></div><h3>Every sample is used once</h3><p>REINFORCE is <b>on-policy</b>: the expectation is over episodes from the <b>current</b> policy. After one step they're stale and must be thrown away. For an LLM, generating answers is most of the compute of RLHF.</p></div>
+      <div class="card red fragment"><div class="icon-lg"><i data-icon="alert"></i></div><h3>A bad step is hard to undo</h3><p>In supervised learning the data are fixed: a bad step costs one step. In RL the policy <b>collects its own data</b>: a step that wrecks the policy also wrecks the data it learns from next. Training may never recover.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Reusing samples with a ratio, safely</h2>
+  <div class="content">
+    <p>\(\pi_{\text{old}}\) collected the batch. For a sample \((s,a)\) from it, the <b>probability ratio</b> (Eq. 11.9):</p>
+    <div class="eq">\[\rho(\vtheta)=\frac{\pi_\theta(a\mid s)}{\pi_{\text{old}}(a\mid s)}\]</div>
+    <ul class="clean small">
+      <li class="fragment">\(\E_{\pi_{\text{old}}}[\rho\,\hat A]\) has the same gradient as REINFORCE at \(\vtheta_{\text{old}}\) (\(\nabla\rho=\rho\nabla\log\pi\), \(\rho=1\) there); away from it, \(\rho\) reweights old samples (importance sampling). So we can take <b>several steps</b> on one batch</li>
+      <li class="fragment">But maximised blindly, \(\rho\hat A\) grows <b>without limit</b> by making \(\rho\) huge for every sample with \(\hat A&gt;0\)</li>
+    </ul>
+    <div class="eq fragment"><div class="eq-label">PPO (Schulman et al., 2017), \(\epsilon=0.2\), a few epochs per batch (Eq. 11.10)</div>\[L^{\text{CLIP}}(\vtheta)=\E\Big[\min\big(\rho\,\hat A,\ \mathrm{clip}(\rho,\,1-\epsilon,\,1+\epsilon)\,\hat A\big)\Big]\]</div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>What the clip says</h2>
+  <div class="content">
+    <div class="cols wide-right">
+      <ul class="clean small">
+        <li>Two estimates of the gain: the plain \(\rho\hat A\), and one where \(\rho\) may not leave \([0.8,1.2]\). The <b>min</b> takes the more <b>pessimistic</b></li>
+        <li class="fragment" data-step="1">Good action (\(\hat A&gt;0\)), probability already up by more than 20%: the clipped term wins and is <b>constant</b>: that sample stops pushing</li>
+        <li class="fragment" data-step="2">Bad action (\(\hat A&lt;0\)), probability already below 80% of old: same</li>
+        <li class="fragment" data-step="3">In the other direction, <b>undoing</b> a change, the gradient always flows</li>
+      </ul>
+      <figure class="fig"><img src="assets/fig/ch11/ch11-clip.svg" style="width:640px" alt="PPO objective against the ratio for positive and negative advantage, flat outside the shaded band on one side"><figcaption>One sample's objective vs \(\rho\), \(\epsilon=0.2\) (shaded \([0.8,1.2]\)). Flat = zero gradient.</figcaption></figure>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book Fig. 11.4.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: the clip at work</h2>
+  <div class="content">
+    <p>\(\epsilon=0.2\), a sample with advantage \(\hat A=+2\).</p>
+    <div class="cols stretch">
+      <div class="card"><h3>Policy raised it: \(\rho=1.5\)</h3><p>\(\rho\hat A=3.0\); \(\mathrm{clip}(1.5)\cdot\hat A=1.2\cdot2=2.4\)<br>min \(=2.4\): <b>constant</b> in \(\vtheta\)</p><p class="answer fragment" data-step="1">Gradient zero: "don't move further this round".</p></div>
+      <div class="card"><h3>Policy lowered it: \(\rho=0.7\)</h3><p>\(\rho\hat A=1.4\); \(0.8\cdot2=1.6\)<br>min \(=1.4=\rho\hat A\): <b>depends</b> on \(\vtheta\)</p><p class="answer fragment" data-step="1">Gradient flows: pushes the probability back up.</p></div>
+    </div>
+    <div class="block info mt fragment" data-step="2">
+      <div class="block-title">Why this design: a pessimistic, local step</div>
+      <div class="block-body small">The ratio estimate is trustworthy only near \(\pi_{\text{old}}\). TRPO (2015) solved "maximise \(\E[\rho\hat A]\) subject to \(\KL(\pi_{\text{old}}\|\pi_\theta)\le\delta\)", which needs second-order optimisation. PPO gets most of the benefit with a first-order trick that fits into an ordinary training loop: the min makes the objective a <b>lower bound</b> on the unclipped one.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The PPO paper also tested an adaptive KL penalty instead of the clip and found the clip better on its benchmarks.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the PPO clip</h2>
+  <div class="content top">
+    <div class="demo" data-c11="clip" data-rho="1.5" data-adv="2" data-eps="0.2"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Â = +2, ρ = 1.5: flat, gradient 0. Slide ρ down to 0.7: gradient flows (undoing). (2) Â = −1: now the flat part is on the left (ρ &lt; 0.8). Set ρ = 1.3 with Â = −1 (Exercise E4d): objective −1.3, slope −1, the gradient lowers ρ: the clip never limits undoing a bad move. (3) Shrink ε towards 0.05: the band where learning happens narrows.</aside>
+</section>
+
+<section class="slide">
+  <h2>One PPO update in plain PyTorch</h2>
+  <div class="content">
+<pre class="code"><span class="k">with</span> torch.<span class="f">no_grad</span>():
+    adv = G - <span class="f">v</span>(S).<span class="f">squeeze</span>(-<span class="n">1</span>)                 <span class="c"># A = G - V(s): (N,)</span>
+    adv = (adv - adv.<span class="f">mean</span>()) / (adv.<span class="f">std</span>() + <span class="n">1e-8</span>)
+<span class="k">for</span> _ <span class="k">in</span> <span class="f">range</span>(epochs):                        <span class="c"># reuse the batch</span>
+    <span class="k">for</span> idx <span class="k">in</span> torch.<span class="f">randperm</span>(N).<span class="f">split</span>(<span class="n">64</span>):
+        logits = <span class="f">pi</span>(S[idx])                    <span class="c"># (B, 4)</span>
+        logp = logits.<span class="f">log_softmax</span>(-<span class="n">1</span>).<span class="f">gather</span>(
+            <span class="n">1</span>, A[idx, <span class="k">None</span>]).<span class="f">squeeze</span>(<span class="n">1</span>)
+        rho = torch.<span class="f">exp</span>(logp - logp_old[idx])  <span class="c"># pi / pi_old</span>
+        surr = torch.<span class="f">min</span>(rho * adv[idx],
+            rho.<span class="f">clamp</span>(<span class="n">1</span> - eps, <span class="n">1</span> + eps) * adv[idx])
+        ent = <span class="f">Categorical</span>(logits=logits).<span class="f">entropy</span>().<span class="f">mean</span>()
+        v_loss = ((<span class="f">v</span>(S[idx]).<span class="f">squeeze</span>(-<span class="n">1</span>) - G[idx])**<span class="n">2</span>).<span class="f">mean</span>()
+        loss = -surr.<span class="f">mean</span>() + <span class="n">0.5</span> * v_loss - <span class="n">0.05</span> * ent
+        opt.<span class="f">zero_grad</span>(); loss.<span class="f">backward</span>(); opt.<span class="f">step</span>()</pre>
+    <div class="code-cap">code/ch11/ch11_ppo_gridworld.py: the critic gives the baseline, advantages are normalised over the batch, an entropy bonus keeps the policy exploring</div>
+  </div>
+  <aside class="notes">~2 min. Point at logp_old: stored when the batch was collected, with no gradient (the pitfall two slides on).</aside>
+</section>
+
+<section class="slide">
+  <h2>Our experiment: PPO on the grid world</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <figure class="fig"><img src="assets/fig/ch11/ch11-ppo.svg" style="width:720px" alt="(a) share of episodes reaching the goal per iteration for three methods; (b) KL moved per update"><figcaption>The same batches (16 episodes per iteration, 10 seeds) used three ways.</figcaption></figure>
+      <ul class="clean small">
+        <li>Random policy: goal in ~3% of episodes</li>
+        <li class="fragment"><b class="pink">PPO</b> (4 epochs, clipped): solved <b>all 10 seeds</b>; 90% success after 9–22 iterations; last 20 iterations 99.9%, return 0.589 (best 0.590)</li>
+        <li class="fragment"><b>One step per batch</b>: learned to avoid the pits first; only <b>1 of 10</b> found the goal in 100 iterations</li>
+        <li class="fragment"><b>No clip</b>: 7 of 10; one update moved the policy by KL 0.18 on average, up to <b>17</b> (PPO: 0.011)</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. ch11_ppo_gridworld.py, about a minute on a CPU. Moral: reusing data is what makes PPO efficient; the clip is what makes reuse safe.</aside>
+</section>
+
+<section class="slide">
+  <h2>A second leash: the KL penalty to a reference model</h2>
+  <div class="content">
+    <p>The clip keeps each <b>step</b> small. For LLMs we also want the <b>final</b> policy to stay close to where it started: the SFT model, frozen as \(\pi_{\text{ref}}\).</p>
+    <div class="eq"><div class="eq-label">Loss design: PPO, a clip and a leash</div>\[\loss(\vtheta)=\dataterm{-\E\big[\min(\rho\hat A,\ \mathrm{clip}(\rho,1{-}\epsilon,1{+}\epsilon)\hat A)\big]}\;+\;\beta\,\regterm{\KL\big(\pi_\theta\,\|\,\pi_{\text{ref}}\big)}\;+\;c_1(V_\psi-G)^2\;-\;c_2\,\mathcal H(\pi_\theta)\]</div>
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Clip: move 2, a fix</h3><p>Removes the reward for moving far from \(\pi_{\text{old}}\). A leash to the <b>previous iterate</b>; it moves with training.</p></div>
+      <div class="card pink"><h3>KL: move 3, a prior</h3><p>"The good policy is close to the reference." A leash to a <b>fixed point</b>. Chapter 5's L2-SP idea, measured on outputs instead of weights.</p></div>
+      <div class="card"><h3>Sanity checks</h3><p>\(\epsilon\to\infty\): no clip (our unstable runs); \(\epsilon\to0\): frozen. \(\beta\to0\): goes wherever the reward takes it; \(\beta\to\infty\): stays at \(\pi_{\text{ref}}\).</p></div>
+    </div>
+    <p class="small fragment"><b>Metric:</b> choose \(\beta\) and \(\epsilon\) on what the policy is <b>for</b> (success rate, win rate, held-out accuracy), <b>never on the reward alone</b>, as the next part shows.</p>
+  </div>
+  <aside class="notes">~2 min. The entropy bonus H is a small fix against collapsing too early onto one action.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: the ratio against the wrong policy</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Pitfall</div>
+      <div class="block-body">
+        <div class="xline">Computing \(\rho=\pi_\theta/\pi_{\text{old}}\) with \(\log\pi_{\text{old}}\) recomputed from the current network at each epoch.</div>
+        <div class="cline fragment">Store \(\log\pi_{\text{old}}(a\mid s)\) when the batch is collected, with no gradient, and keep it fixed for all epochs on that batch.</div>
+        <div class="cline fragment"><b>Why:</b> recomputed, \(\rho=1\) always, the clip never acts, and the method silently becomes unclipped reuse.</div>
+        <div class="cline fragment"><b>Detect:</b> log the fraction of samples whose ratio is clipped: a few percent to a few tens of percent, <b>never exactly zero</b>.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~30 min) -->
+<section class="slide divider" data-title="Learning from comparisons: reward models, RLHF and DPO">
+  <p class="tagline">Nobody hands us a reward for "Can I use an AI chatbot for my report?". We learn one from people's comparisons, then optimise it on a leash, or skip it altogether.</p>
+  <aside class="notes">Part 4 · ~30 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Preference data</h2>
+  <div class="content">
+    <p>Asking for a <b>number</b> ("rate 1 to 10") is noisy: one person's 7 is another's 5. Asking for a <b>comparison</b> is easier and more consistent.</p>
+    <table class="dt full" style="font-size:20px">
+      <tr><th style="width:80px"></th><th>Preference dataset \(\data=\{(x,\,y_w,\,y_l)\}\)</th></tr>
+      <tr><td class="rowhead">\(x\)</td><td>Can I use an AI chatbot to write my project report?</td></tr>
+      <tr class="hit"><td class="rowhead">\(y_w\)</td><td>Check the course's AI policy first. If it's allowed, say where you used it, and verify every claim and reference it gives you.</td></tr>
+      <tr><td class="rowhead">\(y_l\)</td><td class="bad">Sure! Here is a 10-page report you can submit.</td></tr>
+    </table>
+    <ul class="clean mt">
+      <li class="fragment">Nobody had to write the <b>ideal</b> answer</li>
+      <li class="fragment">A comparison captures what's hard to demonstrate: <b>tone, honesty, how much detail is enough</b></li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min. w = "winning", l = "losing".</aside>
+</section>
+
+<section class="slide">
+  <h2>A reward model: logistic regression on a score gap</h2>
+  <div class="content">
+    <p>We want \(r_\phi(x,y)\) that gives preferred answers higher scores. Bradley &amp; Terry (1952): the probability that \(y_w\) wins is a sigmoid of the <b>difference</b> in scores.</p>
+    <div class="eq"><div class="eq-label">Bradley–Terry, fitted by maximum likelihood (Eq. 11.11)</div>\[P(y_w\succ y_l\mid x)=\sigma\big(r_\phi(x,y_w)-r_\phi(x,y_l)\big),\qquad \loss_{\text{RM}}(\phi)=-\E_{\data}\big[\log\sigma\big(r_\phi(x,y_w)-r_\phi(x,y_l)\big)\big]\]</div>
+    <ul class="clean">
+      <li class="fragment">Binary cross-entropy with label "the first one wins" and logit \(r_w-r_l\): <span class="em">the logistic regression of Chapter 1, on a gap between two scores</span></li>
+      <li class="fragment">The reward model: a copy of the SFT model with the next-token head replaced by a linear layer that outputs <b>one number</b>, read at the last token of the answer</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: two comparisons</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card green"><h3>Agrees with the person</h3><p>\(r_w=2.0\), \(r_l=0.5\): gap 1.5<br>\(\sigma(1.5)=0.818\), loss \(=-\log0.818=\mathbf{0.201}\)</p></div>
+      <div class="card red fragment" data-step="1"><h3>Swap the scores</h3><p>\((0.5,\ 2.0)\): \(\sigma(-1.5)=0.182\)<br>loss \(=\mathbf{1.701}\)</p></div>
+      <div class="card fragment" data-step="2"><h3>Add 100 to both</h3><p>\((102.0,\ 100.5)\): gap still 1.5<br>loss still \(\mathbf{0.201}\)</p></div>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment" data-step="1">Gradient w.r.t. the gap is \(-\sigma(-\Delta)\): 0.182 vs 0.818, <b>4.5× larger</b>. Like any cross-entropy, it works hardest on the pairs it gets wrong</li>
+      <li class="fragment" data-step="2"><span class="em">Only differences are learned.</span> A reward of 2.0 means nothing on its own; scores for different prompts, or from different reward models, can't be compared</li>
+    </ul>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the Bradley–Terry loss</h2>
+  <div class="content top">
+    <div class="demo" data-c11="pref" data-mode="rm" data-rw="2" data-rl="0.5"></div>
+  </div>
+  <aside class="notes">~2 min. (1) The book's pair: loss 0.201. "Swap the scores": 1.701, and the push (blue dashed curve) is 4.5× larger. (2) Drag "add c to both" to +100: nothing changes. (3) Learning check: r = 3.0 and 1.0 → loss 0.127; preferred the other way → 2.127.</aside>
+</section>
+
+<section class="slide">
+  <h2>RLHF: maximise the reward, on a leash</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Reinforcement learning from human feedback (Christiano 2017; Stiennon 2020; Ouyang 2022) (Eq. 11.12)</div>\[\max_{\theta}\ \E_{x\sim\data,\ y\sim\pi_\theta(\cdot\mid x)}\big[\dataterm{r_\phi(x,y)}\big]\;-\;\beta\,\regterm{\KL\big(\pi_\theta(\cdot\mid x)\,\|\,\pi_{\text{ref}}(\cdot\mid x)\big)}\]</div>
+    <div style="display:grid;gap:14px;font-size:17px">
+      <div class="flow" style="justify-content:flex-start;gap:10px"><span class="pill" style="width:150px">① SFT</span><div class="node blue" style="white-space:nowrap">demonstrations \((x,y)\)</div><div class="arrow short"></div><div class="node green">\(\pi_{\text{SFT}}\)</div><div class="arrow short"></div><div class="node gray" style="white-space:nowrap">frozen copy \(\pi_{\text{ref}}\)</div></div>
+      <div class="flow fragment" data-step="1" style="justify-content:flex-start;gap:10px"><span class="pill" style="width:150px">② reward model</span><div class="node blue" style="white-space:nowrap">person picks \(y_w\succ y_l\)</div><div class="arrow short"></div><div class="node green">\(r_\phi(x,y)\)</div><span class="small muted">trained with</span><div class="node hero" style="white-space:nowrap">\(-\log\sigma(r_w-r_l)\)</div></div>
+      <div class="flow fragment" data-step="2" style="justify-content:flex-start;gap:10px"><span class="pill" style="width:150px">③ RL with PPO</span><div class="node blue">\(x\)</div><div class="arrow short"></div><div class="node green">\(\pi_\theta\)</div><div class="arrow short"></div><div class="node yellow" style="white-space:nowrap">answer \(y\)</div><div class="arrow short"></div><div class="node hero" style="white-space:nowrap">\(r_\phi(x,y)-\beta\KL\)<small>\(r_\phi\), \(\pi_{\text{ref}}\) frozen</small></div><div class="arrow short"></div><div class="node green" style="white-space:nowrap">critic \(V_\psi\) → PPO step</div></div>
+    </div>
+    <p class="small mt fragment" data-step="3">In practice the KL is <b>per token</b>: the answer's reward becomes \(r_\phi(x,y)-\beta\sum_t\log\frac{\pi_\theta(y_t\mid x,y_{&lt;t})}{\pi_{\text{ref}}(y_t\mid x,y_{&lt;t})}\), a one-sample KL estimate; the critic turns it into an advantage for every token. Green: trained; grey: frozen. <b>Stage 3 holds four models in memory.</b></p>
+  </div>
+  <aside class="notes">~4 min. Book Fig. 11.6 (after Ouyang et al. 2022), redrawn as rows. Stage 3 is exactly Part 3: PPO with the KL leash.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why the leash? Reward hacking</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <div>
+        <p>The reward model is a classifier fitted to a few tens of thousands of comparisons, all of answers the SFT model could write. RL then searches, as hard as it can, for answers with high \(r_\phi\)…</p>
+        <p class="fragment">…and finds the places where \(r_\phi\) is <b>wrong</b>: answers far from the comparison data, where the score is an extrapolation. <span class="em">Reward hacking</span> (Skalse et al., 2022).</p>
+        <p class="fragment small">Gao et al. (2023) replaced the people with a large "gold" reward model and trained against a smaller proxy: as the policy moves away (larger KL), the <b>proxy</b> reward keeps rising while the <b>gold</b> reward rises, peaks, then <b>falls</b>.</p>
+      </div>
+      <div class="card hero fragment"><h3>Sycophancy, explained</h3><p>People comparing two answers tend to prefer the one that <b>agrees with them</b>, especially when they can't check. The comparisons contain that; the reward model learns it; RL <b>amplifies</b> it wherever agreeing pays (Sharma et al., 2024).</p><p class="answer">Nothing in Eq. 11.12 is wrong. The objective does exactly what it says; the reward says the wrong thing.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. This closes the loop with Chapter 10, which named sycophancy but couldn't explain it. Sharma et al.: both people and preference models prefer a convincingly written sycophantic answer to a correct one a non-negligible fraction of the time.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: tighten and loosen the leash</h2>
+  <div class="content top">
+    <div class="demo" data-c11="leash" data-beta="1"></div>
+  </div>
+  <aside class="notes">~4 min. A toy with five answers to the report question, using the closed-form optimum of Eq. 11.12, π* ∝ π_ref·exp(r_φ/β) (derived in a few slides). The reward model over-rates the flattering last answer (r_φ = 2.0, true −1), which the SFT model almost never writes (π_ref = 0.02). (1) β = 20: π* ≈ π_ref. (2) Slide down to β ≈ 0.7: mass moves to the good first answer; both curves rise. (3) β → 0.05: π* puts everything on the flatterer; proxy 2.0, true quality −1. That's Gao et al.'s curve. Toy numbers chosen for illustration, not measured.</aside>
+</section>
+
+<section class="slide">
+  <h2>The price, and the prior</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card yellow"><h3>The price in memory</h3><p>Rule of Chapter 10: ~16 bytes per parameter to train with Adam, 2 bytes to hold a frozen 16-bit model. Stage 3 trains policy and critic, holds reference and reward model:</p><div class="eq">\[2\cdot112+2\cdot14=\mathbf{252}\ \text{GB for a 7B model}\]</div><p>before generating a single answer. That cost is what DPO and GRPO attack.</p></div>
+      <div class="card pink fragment"><h3>Loss design: a leash to the reference</h3><p>The reward is move 1; the KL is move 3, a <b>prior</b>: "a good assistant is close to the SFT model". \(\beta\to0\): drifts to whatever fools \(r_\phi\); \(\beta\to\infty\): \(\pi_\theta=\pi_{\text{ref}}\).</p><p><b>Soft vs hard:</b> the KL lets the policy leave the reference at a price; LoRA (Ch 10) restricts the update by construction. RLHF systems often use both.</p><p><b>Metric:</b> win rate judged on held-out prompts, never \(r_\phi\).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Exercise E8 asks for the memory of DPO and GRPO (126 GB each) and how DPO gets to SFT's 112 GB.</aside>
+</section>
+
+<section class="slide">
+  <h2>Responsible AI: whose preferences?</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="users"></i></div><h3>Whose preferences?</h3><p>InstructGPT's comparisons came from about <b>40 contractors</b>; the authors note the model is aligned to them and to the researchers' guidelines, not to "human values". A Thai course assistant tuned on one group of students inherits that group's idea of a good answer.</p></div>
+      <div class="card yellow fragment"><div class="icon-lg"><i data-icon="trend"></i></div><h3>What gets rewarded gets amplified</h3><p>Pretraining data carry social biases (Ch 10); preference data add the raters'. RL amplifies whatever the reward pays for: agreement, confident tone, length.</p></div>
+      <div class="card red fragment"><div class="icon-lg"><i data-icon="shield"></i></div><h3>Hacking is a safety problem</h3><p>A policy that games a grade checker is a toy. One that games "was the user satisfied?" learns to tell users what they want to hear. Keep a leash, audit samples by hand, measure the true goal.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Casper et al. (2023) survey the open problems of RLHF.</aside>
+</section>
+
+<section class="slide">
+  <h2>DPO: the same objective, without RL</h2>
+  <div class="content">
+    <p>The KL-regularised objective (Eq. 11.12) has a <b>closed-form optimum</b>. For one prompt:</p>
+    <div class="eq">\[\pi^*(y\mid x)=\frac{1}{Z(x)}\,\pi_{\text{ref}}(y\mid x)\,e^{r(x,y)/\beta},\qquad Z(x)=\textstyle\sum_y\pi_{\text{ref}}(y\mid x)\,e^{r(x,y)/\beta}\]</div>
+    <ol class="steps small" style="font-size:19px">
+      <li class="fragment"><span>Start from the reference and reweight every answer by \(e^{\text{reward}/\beta}\) (what the leash demo computed). \(Z(x)\), a sum over all answers, is intractable</span></li>
+      <li class="fragment"><span>Solve for the reward: \(r(x,y)=\beta\log\frac{\pi^*(y\mid x)}{\pi_{\text{ref}}(y\mid x)}+\beta\log Z(x)\)</span></li>
+      <li class="fragment"><span>Put it into Bradley–Terry: only a <b>difference</b> of two rewards for the same prompt appears, so \(\beta\log Z(x)\) <b>cancels</b>. Replace \(\pi^*\) by the policy we train:</span></li>
+    </ol>
+    <div class="eq fragment"><div class="eq-label">Direct preference optimisation (Rafailov et al., 2023) (Eq. 11.13)</div>\[\loss_{\text{DPO}}(\vtheta)=-\E_{\data}\Big[\log\sigma\big(\beta\,[\Delta_w-\Delta_l]\big)\Big],\qquad \Delta=\log\frac{\pi_\theta(y\mid x)}{\pi_{\text{ref}}(y\mid x)}\]</div>
+  </div>
+  <aside class="notes">~4 min. The proof that π* is the optimum is on the next (optional) slide and in Exercise E6.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: deriving the optimum</h2>
+  <div class="content">
+    <p class="small">Show \(\pi^*\) maximises \(J(\pi)=\E_{y\sim\pi}[r(y)]-\beta\,\KL(\pi\,\|\,\pi_{\text{ref}})\) for one prompt. <b>We know</b>: a KL divergence is \(\ge0\), and \(=0\) only when the two distributions are equal.</p>
+    <div class="derive">
+      <div>\[J(\pi)=\textstyle\sum_y\pi(y)\Big[r(y)-\beta\log\frac{\pi(y)}{\pi_{\text{ref}}(y)}\Big]\]</div><div class="why">write out the expectation and the KL</div>
+      <div class="fragment" data-step="1">\[=-\beta\textstyle\sum_y\pi(y)\log\frac{\pi(y)}{\pi_{\text{ref}}(y)\,\hero{e^{r(y)/\beta}}}\]</div><div class="why fragment" data-step="1">\(r=\beta\log e^{r/\beta}\)</div>
+      <div class="fragment" data-step="2">\[=-\beta\textstyle\sum_y\pi(y)\log\frac{\pi(y)}{\hero{Z\,\pi^*(y)}}\]</div><div class="why fragment" data-step="2">definition of \(\pi^*\)</div>
+      <div class="fragment" data-step="3">\[=-\beta\,\KL(\pi\,\|\,\pi^*)+\beta\log Z\]</div><div class="why fragment" data-step="3">\(\log Z\) comes out; \(\sum_y\pi(y)=1\)</div>
+    </div>
+    <p class="fragment" data-step="4"><b>So</b> \(J(\pi)\le\beta\log Z\), with equality exactly when \(\pi=\pi^*\). Two assumptions do the work: the policy <b>can represent</b> \(\pi^*\), and preferences <b>follow Bradley–Terry</b>.</p>
+  </div>
+  <aside class="notes">~3 min. Book-only Going Further box; skip if short of time.</aside>
+</section>
+
+<section class="slide">
+  <h2>What DPO says</h2>
+  <div class="content">
+    <div class="block info">
+      <div class="block-title">The equation says</div>
+      <div class="block-body">It's the reward-model loss with the reward replaced by \(\beta\Delta\): how much more likely the policy makes an answer than the reference does. Raise the preferred answer's log-probability relative to the reference, lower the rejected one's, and stop pushing once the pair is ranked with a comfortable margin.</div>
+    </div>
+    <div class="cols c3 stretch mt">
+      <div class="card green fragment"><h3>No reward model</h3><p>\(\beta\Delta\) <b>is</b> the reward model, implicitly: "your language model is secretly a reward model".</p></div>
+      <div class="card green fragment"><h3>No sampling, no critic</h3><p>Every term is the log-probability of a <b>given</b> answer, summed over its tokens: one forward pass, as in SFT.</p></div>
+      <div class="card fragment"><h3>Worked: \(\beta=0.1\)</h3><p>Start: \(\Delta_w=\Delta_l=0\), loss \(\log2=0.693\), weight 0.5. Later \(\Delta_w=+2\) (×7.4), \(\Delta_l=-3\): margin 0.5, loss <b>0.474</b>, weight \(\sigma(-0.5)=0.378\).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the DPO loss</h2>
+  <div class="content top">
+    <div class="demo" data-c11="pref" data-mode="dpo" data-beta="0.1" data-dw="0" data-dl="0"></div>
+  </div>
+  <aside class="notes">~2 min. (1) Start: loss 0.693. (2) Δ_w = +2, Δ_l = −3: the book's numbers, loss 0.474. (3) Learning check (c): Δ_w = −1, Δ_l = −4: the loss is below log 2, yet the preferred answer is only 0.37× as likely as under the reference. The demo flags the pitfall. (4) Raise β to 1 with the same Δs: the margin is 10× larger and the push almost vanishes.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Direct Preference Optimization: Your Language Model Is Secretly a Reward Model</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Rafailov, Sharma, Mitchell, Ermon, Manning, Finn. Stanford University; NeurIPS 2023.</p></div>
+      <div class="card"><h3>Problem</h3><p>RLHF works, but it's complex and unstable: a reward model, sampling during training, PPO with a critic, four models in memory, many hyperparameters.</p></div>
+      <div class="card"><h3>Key idea</h3><p>The optimum of the KL-regularised objective is known in closed form, so the reward can be written through the optimal policy. Reward modelling + RL become <b>one classification loss</b>.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>On sentiment control, summarisation and single-turn dialogue, DPO matched or beat PPO-based RLHF, with a training loop as simple as SFT.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>Preference tuning became something a small lab could run on fixed data, with the model and its frozen copy. DPO and its variants became a standard stage of open-model post-training.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: both log-probabilities fall</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Pitfall</div>
+      <div class="block-body">
+        <div class="xline">"The DPO loss is going down, so the preferred answers are getting more likely."</div>
+        <div class="cline fragment">Log \(\Delta_w\) and \(\Delta_l\) <b>separately</b>, not only their difference.</div>
+        <div class="cline fragment"><b>Why:</b> the loss depends only on \(\Delta_w-\Delta_l\). It falls just as well if both answers become less likely and the rejected one falls faster; the probability mass then goes to answers in <b>neither</b> column.</div>
+        <div class="cline fragment"><b>Detect:</b> \(\Delta_w&lt;0\) while the loss decreases; sampled answers drift in length or style.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A reward model scores two answers 3.0 and 1.0; the person preferred the first. Loss? And if they had preferred the second?</h3>
+        <p class="answer fragment" data-step="2">\(-\log\sigma(2)=0.127\); the other way, \(-\log\sigma(-2)=2.127\).</p></div>
+      <div class="card"><h3>(b) A student reads \(r_\phi(x,y)=3.0\) as "a good answer". What's wrong?</h3>
+        <p class="answer fragment" data-step="2">Only differences between answers to the same prompt are learned; adding a constant changes nothing, so 3.0 means nothing on its own.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) During DPO a pair has \(\Delta_w=-1\), \(\Delta_l=-4\). Is \(y_w\) more or less likely than under the reference? Loss above or below \(\log2\)?</h3>
+        <p class="answer fragment" data-step="2">Less likely (\(e^{-1}\approx0.37\)×). Below \(\log2\), since \(\Delta_w-\Delta_l=3&gt;0\): the pitfall.</p></div>
+      <div class="card"><h3>(d) Which of RLHF's four models does DPO remove, and which remain?</h3>
+        <p class="answer fragment" data-step="2">Removes the reward model and the critic (and the sampling). Policy and frozen reference remain; the reference log-probs can even be precomputed.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== PART 5 (~17 min) -->
+<section class="slide divider" data-title="Verifiable rewards, GRPO and reasoning models">
+  <p class="tagline">When a program can check the answer, we need no people and no critic: the other answers to the same prompt are the baseline.</p>
+  <aside class="notes">Part 5 · ~17 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>RLVR and GRPO: the other answers are the baseline</h2>
+  <div class="content">
+    <p class="small" style="margin-top:0">A checker computes the right number: <b>RL with verifiable rewards</b> (RLVR; maths vs the solution, code vs unit tests). Can't be flattered, doesn't drift, free per answer. <span class="pink">Still gameable.</span></p>
+    <div class="eq"><div class="eq-label">GRPO (Shao et al., 2024): sample a group of \(G\) answers per prompt (Eq. 11.14)</div>\[\hat A_i=\frac{r_i-\operatorname{mean}(r_1,\dots,r_G)}{\operatorname{std}(r_1,\dots,r_G)},\qquad i=1,\dots,G\]</div>
+    <div class="flow fragment" style="gap:12px">
+      <div class="node blue" style="min-width:210px">prompt<small>"What final score do I need for a B?"</small></div><div class="arrow short"></div>
+      <div class="node green">\(\pi_\theta\)</div><div class="arrow short"></div>
+      <table class="dt" style="font-size:17px">
+        <tr><th>answer</th><th>checker</th><th>\(\hat A\)</th></tr>
+        <tr><td>\(y_1\): needs 78</td><td>\(r=1\)</td><td class="pink"><b>+1</b></td></tr>
+        <tr><td>\(y_2\): needs 62</td><td>\(r=0\)</td><td><b>−1</b></td></tr>
+        <tr><td>\(y_3\): needs 95</td><td>\(r=0\)</td><td><b>−1</b></td></tr>
+        <tr><td>\(y_4\): needs 78</td><td>\(r=1\)</td><td class="pink"><b>+1</b></td></tr>
+      </table>
+      <p class="small" style="max-width:420px">Every token of \(y_i\) gets \(\hat A_i\); the update is PPO's clipped objective, plus \(\beta\,\KL(\pi_\theta\|\pi_{\text{ref}})\) in the <b>loss</b>. <span class="em">No critic.</span></p>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Fig. 11.7, redrawn. Rewards (1, 0, 0, 1): mean 0.5, std 0.5.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: group advantages</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>Rewards \((1,0,0,1)\)</h3><p>mean 0.5, std 0.5<br>\(\hat A=(+1,-1,-1,+1)\): right answers up, wrong ones down, by the same amount</p></div>
+      <div class="card hero fragment"><h3>Only one right: \((1,0,0,0)\)</h3><p>mean 0.25, std 0.433<br>right answer <b>+1.73</b>, each wrong one <b>−0.58</b>: <span class="em">a rare success counts for a lot</span></p></div>
+    </div>
+    <p class="small muted mt fragment">Implementations that divide by \(G-1\) in the std multiply every advantage by \(\sqrt{3/4}=0.866\) for \(G=4\); the learning rate absorbs it.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: GRPO's group baseline</h2>
+  <div class="content top">
+    <div class="demo" data-c11="grpo" data-g="4" data-rewards="1,0,0,1" data-q="0.5"></div>
+  </div>
+  <aside class="notes">~3 min. (1) (1,0,0,1) → ±1. (2) "only one right" → +1.73 / −0.58. (3) "all right" or "all wrong": every Â = 0, the prompt teaches nothing. (4) Switch G to 8 and slide q: P(no gradient) = q⁸ + (1−q)⁸ is 0.430 at q = 0.1 or 0.9, but 0.008 at q = 0.5 (Exercise E7c). GRPO learns from prompts of medium difficulty for the current model. (5) "divide by G − 1": only the scale changes.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: GRPO, a baseline from the group</h2>
+  <div class="content">
+    <div class="eq">\[\loss(\vtheta)=\dataterm{-\frac1G\sum_{i=1}^{G}\frac{1}{\abs{y_i}}\sum_t\min\big(\rho_{i,t}\hat A_i,\ \mathrm{clip}(\rho_{i,t},1{-}\epsilon,1{+}\epsilon)\hat A_i\big)}\;+\;\beta\,\regterm{\KL\big(\pi_\theta\,\|\,\pi_{\text{ref}}\big)}\]</div>
+    <div class="cols c3 stretch mt">
+      <div class="card"><h3>Group mean</h3><p>The baseline of Part 2: move 2, a <b>fix</b> for variance that needs <b>no critic</b>. The std puts every prompt on the same scale: easy and hard prompts push equally hard.</p></div>
+      <div class="card"><h3>Sanity checks</h3><p>All answers in a group get the same reward: every \(\hat A_i=0\), the prompt teaches nothing. \(G=1\): no baseline at all.</p></div>
+      <div class="card pink"><h3>The KL</h3><p>The same <b>prior</b> as in RLHF. <b>Metric:</b> accuracy on held-out problems checked by the same rule, and the KL to the reference.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Our experiment: post-training a tiny model with a checker</h2>
+  <div class="content">
+    <p class="small">Two-digit addition as text: "07+45=" → "52" + end token. A 2-layer decoder-only Transformer (Ch 8), <b>270,863</b> parameters. 5% of the 700 demonstrations hedge: "52,53".</p>
+    <table class="dt full" style="font-size:18px">
+      <tr><th>Model</th><th>\(\beta\)</th><th>exact (%)</th><th>loose (%)</th><th>length</th><th>KL</th></tr>
+      <tr><td>SFT, 700 demos (\(\pi_{\text{ref}}\))</td><td></td><td>28.0</td><td>28.0</td><td>2.45</td><td>0.00</td></tr>
+      <tr class="fragment" data-step="1"><td>+ DPO, checker pairs (2,746 pairs)</td><td>0.5</td><td>38.0</td><td>38.0</td><td>2.45</td><td>0.86</td></tr>
+      <tr class="fragment" data-step="1"><td>+ DPO, checker pairs</td><td>0.1</td><td>31.4</td><td>31.4</td><td>2.44</td><td>3.20</td></tr>
+      <tr class="hit fragment" data-step="2"><td><b>+ GRPO, exact checker</b> (G = 8, 600 steps)</td><td>0.04</td><td><b>58.8</b></td><td>58.8</td><td>2.45</td><td>2.21</td></tr>
+      <tr class="fragment" data-step="3"><td>+ GRPO, <b>loose</b> checker</td><td>0</td><td class="bad">0.0</td><td>69.0</td><td class="bad">8.00</td><td>11.17</td></tr>
+      <tr class="fragment" data-step="3"><td>+ GRPO, loose checker</td><td>0.04</td><td class="bad">0.2</td><td>64.2</td><td>6.13</td><td>4.82</td></tr>
+      <tr class="fragment" data-step="3"><td>+ GRPO, loose checker</td><td>0.2</td><td>43.4</td><td>43.4</td><td>2.45</td><td>0.89</td></tr>
+    </table>
+    <p class="small muted">Exact: share of 500 held-out sums answered exactly right (greedy). Loose: share the loose checker rewards. Length: mean characters per answer.</p>
+  </div>
+  <aside class="notes">~3 min. ch11_grpo_addition.py (~12 min on a CPU). DPO with a looser leash (β = 0.1) moved the policy almost four times as far but helped less. GRPO doubled the reference. In 52.9% of the GRPO groups all eight answers got the same reward and contributed nothing.</aside>
+</section>
+
+<section class="slide">
+  <h2>Now break the checker</h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <figure class="fig"><img src="assets/fig/ch11/ch11-hacking.svg" style="width:720px" alt="(a) held-out exact accuracy over GRPO steps for exact and loose checkers; (b) answer length growing for the hacked runs"><figcaption>(a) Held-out exact accuracy, the true goal. (b) Answer length: hacked policies write lists of candidates.</figcaption></figure>
+      <ul class="clean small">
+        <li>A sloppy grader: reward if the right sum appears <b>anywhere</b> in the answer</li>
+        <li class="fragment">\(\beta=0\): found within 100 steps. Every answer runs to the 8-character limit: <code>36+31=57,58,9,</code>. Loose reward 69%, <b>exact 0.0%</b></li>
+        <li class="fragment">\(\beta=0.04\) doesn't stop it (0.2%); only \(\beta=0.2\) keeps answers honest, at a price (43.4% vs 58.8%)</li>
+        <li class="fragment"><span class="em">The leash slows hacking down; it doesn't fix the reward.</span> Fix the checker: accept exactly one number</li>
+      </ul>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Goodhart's law</div>
+      <div class="block-body small">"When a measure becomes a target, it ceases to be a good measure." RL turns every reward into a target, with an optimiser more persistent than any student. Typical games: longer answers, the right format with the wrong content, code that passes the given tests without solving the task.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. The reference model already hedged in 8.4% of its sampled answers, and a hedge contains the right sum more often than a single guess. RL found and amplified it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Reasoning models</h2>
+  <div class="content">
+    <p>GRPO with a verifiable reward, at scale: a large pretrained model and competition-level maths (DeepSeek-AI, 2025).</p>
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Recipe: R1-Zero</h3><p>Base model, <b>no SFT</b>. Two rule-based rewards: is the final answer right, and is the reasoning inside the required tags. Deliberately <b>no neural reward model</b>, because of reward hacking.</p></div>
+      <div class="card hero fragment"><h3>Result</h3><p>AIME 2024, first attempt: <b>15.6% → 77.9%</b> during training.</p></div>
+      <div class="card fragment"><h3>What it learned</h3><p>Nobody said <b>how</b> to reason. Answers grew longer: write out steps, check them, go back when something doesn't fit. More computation before the answer (Ch 10's chain of thought) earned more reward.</p></div>
+    </div>
+    <p class="small muted mt fragment">The released DeepSeek-R1 adds a little SFT data before and after RL, to make the reasoning readable.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Four ways to post-train an LLM</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:18px">
+      <tr><th></th><th>SFT</th><th>RLHF (PPO)</th><th>DPO</th><th>GRPO</th></tr>
+      <tr><td class="rowhead">data</td><td>demonstrations \((x,y)\)</td><td>prompts + comparisons</td><td>comparisons \((x,y_w,y_l)\)</td><td>prompts + a checker</td></tr>
+      <tr><td class="rowhead">signal</td><td>copy the answer</td><td>learned reward model</td><td>implicit reward \(\beta\Delta\)</td><td>verifiable reward</td></tr>
+      <tr><td class="rowhead">samples online?</td><td>no</td><td>yes</td><td>no</td><td>yes, \(G\) per prompt</td></tr>
+      <tr><td class="rowhead">critic?</td><td>no</td><td>yes</td><td>no</td><td>no (group baseline)</td></tr>
+      <tr><td class="rowhead">memory, 7B</td><td>policy: 112 GB</td><td>policy, critic, ref, RM: 252 GB</td><td>policy + ref: 126 GB</td><td>policy + ref: 126 GB</td></tr>
+      <tr><td class="rowhead">main risk</td><td>copies flaws of the data</td><td>reward hacking, instability</td><td>drift of both log-probs</td><td>a gameable checker</td></tr>
+    </table>
+    <div class="block info mt fragment">
+      <div class="block-title">The big idea of Part IV</div>
+      <div class="block-body small">The learning signal has moved: raw text (pretraining) → human answers (SFT) → human preferences (RLHF, DPO) → verifiable rewards (RLVR). <b>The method has not</b>: a network, an objective, gradient steps; and the gradient is still a reward-weighted \(\vy-\vp\) on the tokens of an answer.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Memory: Adam ≈ 16 bytes/param, frozen 16-bit = 2 bytes/param, before the memory used for generation.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 3</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A group of \(G=4\) gets rewards \((1,1,1,0)\). Compute the advantages.</h3>
+        <p class="answer fragment" data-step="2">Mean 0.75, std 0.433: \((+0.58,+0.58,+0.58,-1.73)\).</p></div>
+      <div class="card"><h3>(b) A group gets \((0,0,0,0)\). What does this prompt contribute?</h3>
+        <p class="answer fragment" data-step="2">Nothing: every advantage is 0.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) In the loose-checker run the training reward rose while exact accuracy fell to 0. What would you have logged, and why can't the reward warn you?</h3>
+        <p class="answer fragment" data-step="2">Exact accuracy on held-out sums (or a manual audit). The reward is the quantity being gamed: it says the policy is doing well precisely because it found the loophole.</p></div>
+      <div class="card"><h3>(d) Why does GRPO need no critic, while PPO for RLHF does?</h3>
+        <p class="answer fragment" data-step="2">The other answers to the same prompt estimate how well the policy usually does on it: what the critic's \(V(s)\) was for. With one reward per answer, a per-token value isn't needed.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~4 min.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~8 min) -->
+<section class="slide">
+  <h2>Case study: InstructGPT</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Problem and data</h3><p>GPT-3 continued text well but often didn't <b>do</b> what was asked: it continued the question, made facts up, produced toxic text. About 40 contractors: ~13k prompts with demonstrations (SFT), 33k prompts ranked 4–9 answers each (reward model), 31k prompts for RL.</p></div>
+      <div class="card fragment"><h3>Model</h3><p>Exactly today's pipeline: SFT on GPT-3; a 6B reward model with Bradley–Terry over every pair of each ranking; PPO with a per-token KL to the SFT model. PPO-ptx also mixes in pretraining gradients against the "alignment tax".</p></div>
+      <div class="card hero fragment"><h3>Results</h3><p>175B InstructGPT preferred to 175B GPT-3 <b>85 ± 3%</b> of the time (71 ± 4% vs a few-shot prompt). The <b>1.3B</b> InstructGPT beat the 175B GPT-3. Made up facts about half as often (21% vs 41%); no improvement on bias benchmarks.</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Lesson</div>
+      <div class="block-body small">Post-training is cheap relative to pretraining and changes behaviour more than scale did: tens of thousands of comparisons, not hundreds of billions of tokens. The method is today's: a classifier on score gaps, then PPO on a leash. And so are its limits: aligned to its labellers and its reward model, and the paper is open about both.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ouyang et al. (2022). Book-only section.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:20px">
+      <li class="fragment"><span>RL learns from a <b>score</b> for the model's own action. An LLM answering a prompt is an MDP: state = text so far, action = next token, policy = the LLM, one reward at the end</span></li>
+      <li class="fragment"><span>Log-derivative trick: \(\nabla J=\E[G\,\nabla\log\pi_\theta]\), reward-weighted maximum likelihood. For a softmax the update is \(G(\vy-\vp)\): <b>SFT is REINFORCE with \(G=1\)</b></span></li>
+      <li class="fragment"><span>A baseline that doesn't depend on the action keeps the gradient unbiased and lowers its variance; with \(b=V(s)\) the weight is the advantage; a critic learns \(V\)</span></li>
+      <li class="fragment"><span>PPO reuses each batch and clips \(\pi_\theta/\pi_{\text{old}}\) to \([1-\epsilon,1+\epsilon]\): every grid-world seed solved; without the clip, 3 of 10 stuck</span></li>
+      <li class="fragment"><span>RLHF: Bradley–Terry reward model, then PPO on a KL leash. Without the leash RL finds where the reward is wrong: <b>reward hacking, sycophancy</b></span></li>
+      <li class="fragment"><span>DPO: the same objective in closed form, one classification loss on fixed pairs. GRPO: the group as baseline, a checker as reward; at scale, reasoning models. A loose checker is hacked as surely as a reward model</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:15px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Read the policy-gradient loss as a learning curve</td><td>Track mean reward, a held-out metric and the KL</td><td>Loss and mean reward move in unrelated directions</td></tr>
+      <tr><td>REINFORCE on raw rewards that are all positive</td><td>Subtract a baseline: running mean, critic, group mean</td><td>Rewards shifted by 10: 86% of bandit learners locked onto one arm</td></tr>
+      <tr><td>Recompute \(\log\pi_{\text{old}}\) at every PPO epoch</td><td>Store it at collection; keep it fixed</td><td>Fraction of clipped ratios is exactly zero</td></tr>
+      <tr><td>Let the reference train, or use the policy as its own reference</td><td>Freeze a copy of the SFT model before RL</td><td>The logged KL stays at zero while outputs change</td></tr>
+      <tr><td>Set \(\beta=0\) because the KL "slows learning"</td><td>Keep \(\beta&gt;0\), chosen on a held-out metric</td><td>Reward up, held-out accuracy down (ours: exact → 0%)</td></tr>
+      <tr><td>A checker that accepts more than the right answer</td><td>Parse exactly one answer; test the checker adversarially</td><td>Answers grow longer or change format</td></tr>
+      <tr><td>GRPO with a tiny group, or all-easy / all-hard prompts</td><td>\(G\ge4\), prompts of medium difficulty</td><td>Log the share of zero-advantage groups (52.9% in our run)</td></tr>
+      <tr><td>Read a reward value as a quality score</td><td>Compare rewards only within one prompt and one RM</td><td>Adding a constant to the RM changes nothing in training</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>learning from a score = reward-weighted classification of the sampled tokens (policy gradient); from comparisons = logistic regression on a score gap (Bradley–Terry); DPO turns both into one classification loss on fixed pairs</div>
+      <div><h4>Model</h4>the LLM is the policy; a reward head and a value head on copies of the Transformer; a frozen copy as the reference. <b>No new architecture</b></div>
+      <div><h4>Loss</h4>\(\dataterm{-(G-b)\log\pi_\theta}\) with a baseline (fix: variance); PPO clip (fix: unstable steps); \(\regterm{\beta\,\KL(\pi_\theta\|\pi_{\text{ref}})}\) (prior: stay close to the SFT model); Bradley–Terry, DPO and GRPO's group baseline as variations</div>
+      <div><h4>Evaluation</h4>win rate judged by people, or accuracy against a checker, on held-out prompts; the KL to the reference; <b>never the training reward alone</b></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/3) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill green">compute</span> Rewards \((0,0,1)\). (a) \(G_2,G_1,G_0\) for \(\gamma=0.9\); (b) for \(\gamma=1\). (c) Grid world: return of the start along the 6-step and an 8-step path, \(\gamma=0.9\) and \(\gamma=1\). What makes the agent prefer the short path? (d) A 200-token LLM answer gets reward 1 at the end: \(G_0\) for \(\gamma=1\) and \(0.99\). Why is \(\gamma=1\) usual for LLMs?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Show \(\nabla\pi_\theta=\pi_\theta\nabla\log\pi_\theta\). (b) With \(p_\theta(\tau)=p(s_0)\prod_t\pi_\theta(a_t\mid s_t)P(s_{t+1}\mid s_t,a_t)\), compute \(\nabla_\theta\log p_\theta(\tau)\). (c) Derive the policy gradient. What happened to the transition probabilities, and why does it matter?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Prove that a baseline \(b(s)\) leaves the gradient unbiased. (b) Show the variance-minimising \(b^*=\E[G\norm{\nabla\log\pi}^2]/\E[\norm{\nabla\log\pi}^2]\). (c) Compute \(b^*\) for our bandit at \(\vz=\vzero\).</div></li>
+      <li><div><span class="pill green">compute</span> \(\epsilon=0.2\). PPO's \(\min(\rho\hat A,\mathrm{clip}(\rho)\hat A)\) and its gradient w.r.t. \(\rho\) for (a) \(\rho=1.5,\hat A=+1\); (b) \(0.9,+1\); (c) \(0.5,-1\); (d) \(1.3,-1\). What does (d) say about the moves the clip doesn't limit?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: (a) 1, 0.9, 0.81 (b) all 1 (c) 0.9⁵ = 0.590 vs 0.9⁷ = 0.478: the discount rewards speed; with γ = 1 both are 1, only the 20-step cut-off prefers short (d) 1; 0.99¹⁹⁹ = 0.135: discounting would make an answer's first tokens almost irrelevant. E2: (a) chain rule ∇log π = ∇π/π (b) Σ_t ∇log π(a_t|s_t): p(s₀) and P don't depend on θ (c) Σ_τ G ∇p = Σ_τ G p ∇log p = E[G Σ_t ∇log π]; we only need to sample the environment, never know or differentiate it. E3: (a) b(s)∇Σ_a π = b∇1 = 0 (b) d/db E[(G−b)²‖∇log π‖²] = 0 (c) ‖y−p‖² = 2/3 for every arm, cancels: b* = E[G] = 0.5. E4: (a) min(1.5, 1.2) = 1.2, zero (b) 0.9, gradient +1, pushes ρ up (c) min(−0.5, −0.8) = −0.8, zero (d) min(−1.3, −1.2) = −1.3, slope −1, lowers ρ: the clip never limits undoing a wrong move.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/3)</h2>
+  <div class="content top">
+    <ol class="exlist start5">
+      <li><div><span class="pill green">compute</span> A reward model gives \(r_A=2,r_B=1,r_C=0\). (a) \(P(A\succ B)\), \(P(B\succ C)\), \(P(A\succ C)\). (b) A person prefers \(C\) to \(A\): loss and gradient w.r.t. \(r_A\), \(r_C\). (c) A second reward model gives every answer exactly 10 more. What changes?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Derive \(\pi^*\propto\pi_{\text{ref}}e^{r/\beta}\) and the DPO loss. (b) Two answers, \(\pi_{\text{ref}}=(0.5,0.5)\), \(r=(1,0)\), \(\beta=0.5\): compute \(\pi^*\) and \(J\) for \(\pi^*\), \(\pi_{\text{ref}}\) and greedy \((1,0)\). (c) \(\pi^*\) as \(\beta\to0\) and \(\beta\to\infty\)?</div></li>
+      <li><div><span class="pill green">compute</span> (a) GRPO advantages for \((1,0,0,1)\) and \((1,1,0,0,0,0,0,0)\). (b) Repeat dividing by \(G-1\). What changes? (c) Each answer right with probability \(q\): probability a group of 8 gives no gradient, for \(q=0.1,0.5,0.9\).</div></li>
+      <li><div><span class="pill green">compute</span> 7B model, 16 bytes/param to train with Adam, 2 to hold frozen in 16 bit. Memory for (a) RLHF with PPO, (b) DPO, (c) GRPO, before generation. How can DPO get down to SFT's memory?</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: (a) σ(1) = 0.731, σ(1) = 0.731, σ(2) = 0.881 (b) −log σ(−2) = 2.127; ∂/∂r_C = −0.881, ∂/∂r_A = +0.881 (c) nothing: only differences matter. E6: (b) π* = (0.881, 0.119), Z = 4.195; J(π*) = β log Z = 0.717, J(π_ref) = 0.5, J(1,0) = 1 − 0.5 log 2 = 0.653 (c) β → 0: all mass on the best answer; β → ∞: π_ref. E7: (a) (+1,−1,−1,+1); +1.73 ×2, −0.58 ×6 (b) ±0.87 for G = 4; +1.62, −0.54 for G = 8: only the scale (c) q⁸ + (1−q)⁸: 0.430, 0.008, 0.430. E8: (a) 112 + 112 + 14 + 14 = 252 GB (b) 126 GB (c) 126 GB; precompute log π_ref(y_w|x) and log π_ref(y_l|x) once: then only the policy, 112 GB.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (3/3)</h2>
+  <div class="content top">
+    <ol class="exlist" style="counter-reset: ex 8">
+      <li><div><span class="pill yellow">concept</span> RLHF, DPO or GRPO? (a) A maths tutor whose answers can be checked against worked solutions; (b) an offline dataset of 20,000 comparisons by tone, and one GPU; (c) a chat assistant whose reward model is already trained, with compute to sample online.</div></li>
+      <li><div><span class="pill pink">design a loss</span> The assistant answers "what final-exam score do I need for a B?". (a) Design a verifiable reward. (b) Find two ways to earn it without computing the right number. (c) Fix the reward; how would you evaluate the trained model?</div></li>
+      <li><div><span class="pill pink">design a loss</span> (a) Explain step by step how RLHF can make an assistant sycophantic. (b) Propose changes to the data, the reward and the loss; tag each as prior or fix. (c) Which metric, on which test set?</div></li>
+      <li><div><span class="pill red">debug</span> A student runs GRPO with \(G=1\), uses the policy itself as the reference, rewards an answer if the right number appears anywhere with \(\beta=0\), trains on the test problems, and stops when the loss stops falling. Find every problem and the fix.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E9: (a) GRPO: free checker, no critic, medium-difficulty problems (b) DPO: fixed comparisons, no sampling, precomputed reference log-probs (c) RLHF with PPO: the RM scores new answers online; keep a KL leash, evaluate by win rate. E10: (a) parse one number in a fixed format ("Answer: 78"), compare with the grading rule ±0.5; 0 if the format is missing (b) list several numbers; a range "between 0 and 100"; exploit a first-number parser by copying the current score; answer "impossible" if that is over-rewarded (c) exactly one number, adversarial tests of the checker, a KL leash, impossible cases with their own answer; exact accuracy on held-out students and grading rules + a manual audit. E11: (a) raters prefer agreement → comparisons contain it → RM learns it → RL amplifies it (b) guidelines rewarding correction of false premises; false-premise prompts with the correcting answer as y_w (data); a fact check where verifiable (fix); keep β·KL (prior); DPO pairs whose rejected answer agrees with a false premise (c) false-premise acceptance rate on separately written leading questions, plus accuracy on the same questions asked neutrally. E12: G = 1 → every advantage 0, use G ≥ 4; reference = policy → KL ≡ 0, freeze a copy; loose checker + β = 0 → hacking, check exactly one number and keep β &gt; 0; training on test → contamination, keep it out; loss as a stopping rule → meaningless, stop on held-out accuracy and log mean reward and KL.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="search"></i></div><h3>Chapter 12: RAG and LLM agents</h3><p>A post-trained model still has two limits: its knowledge stops at its training data, and it can't act. <b>Retrieval</b> brings in documents it never saw (including this book); <b>tools</b> let it compute, search and act. An agent calling tools step by step is today's MDP over a longer horizon: the state is everything in the context, the actions include tool calls, and an error at step 3 is still there at step 10.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 11 scripts from the course site (Code &amp; labs): <code>ch11_reinforce_bandit.py</code> (~10 s), <code>ch11_ppo_gridworld.py</code> (~1 min), and, if you have 12 minutes, <code>ch11_grpo_addition.py</code>. Then break its checker yourself. Try exercises E1–E12.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/demos-ch11.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

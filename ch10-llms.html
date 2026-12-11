@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 10 · Pre-training, Large Language Models, and Multimodal Learning · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 10"
+      data-pdf="pdf/ch10-llms.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~10 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 10</div>
+    <h1>Pre-training, Large Language Models, and Multimodal Learning</h1>
+    <div class="subtitle">Self-supervised objectives, fine-tuning, prompting, and CLIP</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 10 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 25 min including a 10-minute break after Part 2. Timing: opening 10 · Part 1 (self-supervision, the next-token classifier, NLL) 32 · Part 2 (size, memory, KV cache) 13 · break 10 · Part 3 (decoding and prompting) 20 · Part 4 (SFT and LoRA) 20 · Part 5 (contrastive learning and CLIP) 25 · failure modes, case study and wrap-up 15. Eight live demos (sentence loss, gradient step, size calculator, temperature and top-p, SFT mask, LoRA, InfoNCE, CLIP zero-shot): present from the browser, not the PDF. Students need the softmax head and its gradient p − y (Ch 2), the Transformer decoder and causal mask (Ch 8), the IMDb thread (Ch 7–8), and transfer learning and InfoNCE (Ch 5). Every number comes from the book's scripts (code/ch10/).</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <div class="think">
+        <div class="label"><i data-icon="chat"></i> THINK · 1 MIN</div>
+        <p>Type “See you at the” on your phone. What does it suggest, and how did it learn that?</p>
+      </div>
+      <div class="chat fragment">
+        <div class="bubble user"><div class="who"><i data-icon="user"></i> YOU</div>See you at the</div>
+        <div class="tokens" style="font-size:24px;justify-content:flex-end"><span class="tok">library</span><span class="tok">exam</span><span class="tok">canteen</span></div>
+        <p class="small muted" style="text-align:right;margin:0">A guess at the next word, learned from text people typed before. Nobody labelled it.</p>
+      </div>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How can a model learn from data that <b>nobody has labelled</b>, and then do tasks it was <b>never trained for</b>?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. An LLM makes the same guess, one token after another, with the Transformer of Chapter 8 in place of the phone's small model and a large part of the written web as its training text. That's the whole idea; the surprise is how much follows from it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where Chapter 9 left us <span class="sub">An architecture for every structure, but every one trained on labels</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>The IMDb thread so far</h3><p>22,500 labelled reviews. TF-IDF <b>90.9%</b>; LSTM 89.9%; our Transformer from scratch <b>87.3%</b>. The Transformer couldn't beat a bag of words.</p></div>
+      <div class="card hero fragment"><h3>What it lacked</h3><p>Not the architecture: everything a reader <b>already knows about language</b> before reading the first review. Today we get that from text nobody labelled.</p></div>
+    </div>
+    <p class="mt" style="margin-bottom:6px">Three questions a student puts to the <b>course assistant</b>:</p>
+    <div class="cols c3 stretch">
+      <div class="card blue fragment"><h3>“Explain self-attention in two sentences.”</h3><p>Needs a <b>language model</b>: today.</p></div>
+      <div class="card fragment"><h3>“Can I submit Project I late?”</h3><p>The answer is in <em>our</em> syllabus, which no model has read: <b>retrieval</b>, Ch 12.</p></div>
+      <div class="card fragment"><h3>“What final-exam score do I need for a B?”</h3><p>A look-up, then a calculation: an <b>agent with tools</b>, Ch 12.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Today closes the sentiment thread of Chapters 7–8: by the end, a pretrained encoder fine-tuned on the same reviews reaches 91.1%, and a chat model with no training at all 93.4%.</aside>
+</section>
+
+<section class="slide">
+  <h2>The refrain of today</h2>
+  <div class="content">
+    <div class="quote">An LLM writes text that is <b>likely</b>. Likely is usually, but not always, <b>true</b>.</div>
+    <p class="lead muted mt-lg">We'll come back to this sentence three times: with a fact the text can't reveal, with the failure modes, and with the fixes.</p>
+  </div>
+  <aside class="notes">~1 min. Write it on the board and leave it there.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:21px">
+      <li><span>explain how <b>self-supervised learning</b> makes labels from unlabelled text and images</span></li>
+      <li><span>derive the <b>language-model loss</b> from the chain rule; compute NLL, perplexity and one gradient step by hand</span></li>
+      <li><span>tell <b>encoder, decoder and encoder–decoder</b> apart by their masks and objectives</span></li>
+      <li><span>estimate the <b>parameters, memory and KV cache</b> of an LLM from its shape</span></li>
+      <li><span>choose a <b>decoding rule</b> (temperature, top-p) and write a prompt as a <b>specification</b></span></li>
+      <li><span>fine-tune with <b>SFT and LoRA</b>, and count LoRA's trainable parameters</span></li>
+      <li><span>trace <b>hallucination, stale knowledge, bias, sycophancy</b> back to the objective</span></li>
+      <li><span>derive <b>InfoNCE</b> as a softmax over the batch, and use <b>CLIP</b> for zero-shot classification</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Pretrain on unlabelled text or image–caption pairs, then prompt or fine-tune on little labelled data</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Code</h3><p>Codex (GPT on GitHub code): 28.8% of HumanEval; GPT-3: none.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="health"></i></div><h3>Medicine</h3><p>Flan-PaLM: 67.6% on MedQA-style questions, +17 points.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="notes"></i></div><h3>Clinical notes</h3><p>LLM summaries judged equal to or better than experts' (81%).</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="sensor"></i></div><h3>Science</h3><p>Materials-science sentences → JSON records (F1 up to 0.82).</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="school"></i></div><h3>Education</h3><p>A prompted GPT-4 tutor doubled learning gains in one physics course.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="search"></i></div><h3>Pathology</h3><p>CLIP on 208,414 pathology image–caption pairs, zero-shot.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="eye"></i></div><h3>Accessibility</h3><p>Captioning photos taken by blind people (VizWiz).</p></div>
+      <div class="card hero"><div class="icon-lg"><i data-icon="scale"></i></div><h3>Thai law</h3><p>NitiBench: retrieval beats reading whole statutes.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Details: Codex, a 12B GPT fine-tuned on GitHub code, solved 28.8% of HumanEval with one sample (GPT-3 none), behind Copilot. Flan-PaLM 540B 67.6% on MedQA, 17 points above the previous best; doctors' long answers still rated higher. 10 physicians judged LLM summaries equivalent (45%) or better (36%) than experts'. A randomised trial with 194 physics students; one course, a carefully built tutor. VizWiz-Captions: 39,181 photos. NitiBench: 21 Thai financial-law codes, 50 tax cases. Sources: Chen et al. 2021 (Codex); Singhal et al. 2023 (Med-PaLM); Van Veen et al. 2024; Dagdelen et al. 2024; Kestin et al. 2025; Huang et al. 2023 (PLIP); Gurari et al. 2020; Akarajaradwong et al. 2025 (NitiBench). Point at Thai law: it is the bridge to retrieval in Chapter 12.</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today the label y comes out of x itself</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the label y highlighted: today y is the next token of x">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hb-b)"/>
+        <circle cx="360" cy="358" r="32" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#1A2B4C" stroke-width="2"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;font-weight:700;fill:#1A2B4C">M</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-p)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E9C46A"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E9C46A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E9C46A"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#C9A227">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: the text so far, “The midterm is on”</li>
+        <li class="fragment"><b class="pink">y</b>: the next token, “Friday”, <b>taken from the text itself</b>: no annotator (today's change)</li>
+        <li class="fragment"><b>M</b>: the Transformer of Chapter 8, unchanged, with a \(|\mathcal V|\)-way softmax head</li>
+        <li class="fragment">\(\ell\): cross-entropy, exactly as in Chapters 1–2</li>
+        <li class="fragment">So the training set can be as large as the text we can collect</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Call back to slide 9 of Chapter 1. Today the model box barely changes (Chapter 8's decoder); what changes is where y comes from. Later in the chapter the same move gives CLIP: y = "which caption in the batch is mine".</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Today the architecture stays; the task formulation changes</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>text → the next token, label taken from the text: <b>classification over the vocabulary</b> \(|\mathcal V|\); image–caption matching: <b>classification over the batch</b>; following instructions: a <b>conditional</b> LM trained on (prompt, answer) pairs</div>
+      <div><h4>Model</h4>no new block: a decoder-only Transformer (Ch 8) with a \(|\mathcal V|\)-way linear head; encoder-only for embeddings; two encoders side by side for CLIP; LoRA adapters</div>
+      <div><h4>Loss</h4>\(\dataterm{-\tfrac1T\sum_t\log p_\theta(x_t\mid x_{&lt;t})}\) (move 1); SFT masks it to the answer (move 2); LoRA limits the update to rank \(r\) (a prior, in the architecture); InfoNCE with temperature \(\tau\)</div>
+      <div><h4>Evaluation</h4>perplexity on held-out text (same tokenizer only); downstream and zero-shot accuracy; risk: the test set was in the pre-training data (<b>contamination</b>)</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~32 min) -->
+<section class="slide divider" data-title="Self-supervision and the next-token classifier">
+  <p class="tagline">Labels from the data itself. An LLM is a classifier with 10⁵ classes, and its loss is the chain rule of probability.</p>
+  <aside class="notes">Part 1 · ~32 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Labels from the data itself <span class="sub">One sentence, as many training examples as it has words</span></h2>
+  <div class="content">
+    <p style="margin-top:0">Hide “Friday” in “The midterm is on Friday”, and the sentence tells you what goes in the gap. That's <b>self-supervised learning</b>: invent a <b>pretext task</b> whose labels come out of the data, train on it at a scale no labelling team could match, and keep what the network learned.</p>
+    <div class="cols c3 stretch">
+      <div class="card blue fragment"><h3>(a) Next token (decoder)</h3>
+        <div class="tokens" style="font-size:18px"><span class="tok">The</span><span class="tok">midterm</span><span class="tok">is</span><span class="tok">on</span></div>
+        <p class="small muted" style="margin:4px 0">↓ predict each next token: the target row is the input shifted left by one</p>
+        <div class="tokens" style="font-size:18px"><span class="tok">midterm</span><span class="tok">is</span><span class="tok">on</span><span class="tok">Friday</span></div></div>
+      <div class="card green fragment"><h3>(b) Masked token (encoder)</h3>
+        <div class="tokens" style="font-size:18px"><span class="tok">The</span><span class="tok" style="background:var(--navy-soft);border-color:var(--navy)">[MASK]</span><span class="tok">is</span><span class="tok">on</span><span class="tok">Friday</span></div>
+        <p class="small muted" style="margin:4px 0">↓ fill in the hidden tokens from <b>both</b> sides</p>
+        <div class="tokens" style="font-size:18px"><span class="tok">midterm</span></div></div>
+      <div class="card yellow fragment"><h3>(c) Two views (images)</h3>
+        <svg viewBox="0 0 300 110" width="100%" aria-label="Two random crops of the same photo should be close; a crop of another photo far">
+          <rect x="6" y="10" width="70" height="70" rx="6" fill="#AECBFA"/><rect x="18" y="22" width="40" height="40" fill="none" stroke="#E0006C" stroke-width="3"/><rect x="32" y="36" width="38" height="38" fill="none" stroke="#E0006C" stroke-width="3" stroke-dasharray="5 3"/>
+          <rect x="100" y="10" width="70" height="70" rx="6" fill="#C6F6D5"/><rect x="112" y="24" width="40" height="40" fill="none" stroke="#1A2B4C" stroke-width="3"/>
+          <circle cx="225" cy="40" r="7" fill="#E0006C"/><circle cx="240" cy="48" r="7" fill="#E0006C" opacity=".6"/><circle cx="282" cy="86" r="7" fill="#1A2B4C"/>
+          <text x="232" y="22" text-anchor="middle" style="font-size:12px;fill:#5F6368">close</text><text x="270" y="106" text-anchor="middle" style="font-size:12px;fill:#5F6368">far</text>
+          <text x="40" y="100" text-anchor="middle" style="font-size:12px;fill:#5F6368">same photo</text><text x="135" y="100" text-anchor="middle" style="font-size:12px;fill:#5F6368">other photo</text>
+        </svg>
+        <p class="small muted" style="margin:0">Part 5: contrastive learning and CLIP</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Fig. 10.1. Panel (a) is behind every chat model: with the causal mask of Chapter 8, one forward pass over T tokens gives T predictions at once (teacher forcing on raw text). Because labels cost nothing, the training set can be huge: GPT-3 about 300 billion tokens, Llama 3 about 15 trillion. Book-only box: autoencoders (Hinton &amp; Salakhutdinov 2006), denoising autoencoders (BERT's ancestor), masked autoencoders (BERT for images, 75% of patches hidden).</aside>
+</section>
+
+<section class="slide">
+  <h2>An LLM is a next-token classifier</h2>
+  <div class="content">
+    <div class="flow" style="gap:10px">
+      <div class="node white" style="min-width:96px">text<small>“… is on”</small></div><div class="arrow short"></div>
+      <div class="node blue" style="min-width:90px">tokens<small>BPE (Ch 7)</small></div><div class="arrow short"></div>
+      <div class="node blue" style="min-width:70px">IDs<small>integers</small></div><div class="arrow short"></div>
+      <div class="node blue" style="min-width:110px">rows of \(\mathbf E\)<small>embeddings</small></div><div class="arrow short"></div>
+      <div class="node green" style="min-width:140px">\(L\) decoder blocks<small>causal mask (Ch 8)</small></div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:130px">linear + softmax<small>\(|\mathcal V|\) classes</small></div>
+    </div>
+    <div class="eq mt"><div class="eq-label">The head (Eq. 10.1): exactly the softmax classifier of Chapter 2</div>\[\vz=\mW\vh_t+\vb\in\R^{|\mathcal V|},\qquad \vp=\softmax(\vz),\qquad p_\theta(x_{t+1}=w\mid x_{\le t})=p_w\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>How many classes?</h3><p>GPT-2: <b>50,257</b>. Qwen2.5: about <b>152,000</b>. An ImageNet classifier: 1,000.</p></div>
+      <div class="card fragment"><h3>At every position</h3><p>Position \(t\) sees tokens \(1,\dots,t\) only, and predicts token \(t+1\): \(T\) classifications per forward pass.</p></div>
+      <div class="card fragment"><h3>No cross-attention</h3><p>There is no encoder to attend to: <b>decoder-only</b> = Chapter 8's decoder with cross-attention removed.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Fig. 10.2 (left). The output layer often reuses the embedding table (weight tying, Ch 7).</aside>
+</section>
+
+<section class="slide">
+  <h2>What a real model predicts <span class="sub">Qwen2.5-1.5B, after “Reminder for students in the deep learning course: The midterm is on”</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <div class="probs">
+        <div class="p top"><b>Thursday</b><div class="bar" style="width:73%"></div><span>0.147</span></div>
+        <div class="p"><b>Wednesday</b><div class="bar" style="width:67%"></div><span>0.133</span></div>
+        <div class="p"><b>Tuesday</b><div class="bar" style="width:63%"></div><span>0.127</span></div>
+        <div class="p"><b style="color:var(--chula-pink)">Friday</b><div class="bar" style="width:57%;background:var(--chula-pink-soft);outline:2px solid var(--chula-pink)"></div><span>0.115</span></div>
+        <div class="p"><b>Monday</b><div class="bar" style="width:40%"></div><span>0.081</span></div>
+        <div class="p"><b>␣ (a space)</b><div class="bar" style="width:29%"></div><span>0.058</span></div>
+        <div class="p"><b>April</b><div class="bar" style="width:16%"></div><span>0.032</span></div>
+        <div class="p"><b>October</b><div class="bar" style="width:14%"></div><span>0.028</span></div>
+      </div>
+      <div>
+        <div class="think fragment"><div class="label"><i data-icon="chat"></i> THINK</div><p style="font-size:24px">Why is the model so unsure, and why is Friday only fourth?</p></div>
+        <div class="block example mt fragment"><div class="block-title">Because nothing in the text says which day</div><div class="block-body small">The model spreads its bets over the weekdays. Saturday gets 0.004, Sunday 0.003: it knows exams are on weekdays. It writes what is <b>likely</b>; which day is <b>true</b> is a fact it can't see.</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Real numbers from code/ch10/ch10_lm.py (book Fig. 10.2, right). The refrain, first time: likely is not the same as true. Retrieval (Ch 12) puts the fact in the prompt.</aside>
+</section>
+
+<section class="slide">
+  <h2>Tokens are not words</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div>
+        <p style="margin-top:0">A tokenizer is <b>learned from text</b>, mostly English text for most models:</p>
+        <ul class="clean small">
+          <li>common English words are single tokens</li>
+          <li class="fragment">rare words split into several pieces</li>
+          <li class="fragment">so does most text in languages the tokenizer saw less of: <b>Thai</b> text usually needs <b>several times</b> as many tokens as English with the same content (Petrov et al., 2023)</li>
+        </ul>
+      </div>
+      <div class="cols c3" style="align-content:start">
+        <div class="card red fragment"><h3>Costs more</h3><p>APIs bill per token.</p></div>
+        <div class="card red fragment"><h3>Fills the window</h3><p>The context limit is in tokens.</p></div>
+        <div class="card red fragment"><h3>Smaller steps</h3><p>More predictions for the same text.</p></div>
+      </div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">Remember</div><div class="block-body">Every number today (loss, perplexity, context length, price) is <b>per token of a given tokenizer</b>.</div></div>
+  </div>
+  <aside class="notes">~2 min. The Chapter 7 case study (Thai tokenization) and today's case study (WangchanBERTa keeps the space as a token) both come back to this.</aside>
+</section>
+
+<section class="slide">
+  <h2>The language-model loss, derived <span class="sub">We know: the product rule \(P(A,B)=P(A)\,P(B\mid A)\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[P(x_1,\dots,x_T)=P(x_1)\,\hero{P(x_2,\dots,x_T\mid x_1)}\]</div><div class="why">product rule</div>
+      <div class="fragment" data-step="1">\[=P(x_1)\,P(x_2\mid x_1)\,\hero{P(x_3,\dots,x_T\mid x_1,x_2)}\]</div><div class="why fragment" data-step="1">product rule again</div>
+      <div class="fragment" data-step="2">\[=\textstyle\prod_{t=1}^{T}P(x_t\mid x_{&lt;t})\]</div><div class="why fragment" data-step="2">repeat until one token is left</div>
+    </div>
+    <div class="eq mt fragment" data-step="3"><div class="eq-label">The chain rule (Eq. 10.2): exact, no Markov assumption</div>\[P_\theta(x_1,\dots,x_T)=\prod_{t=1}^{T}p_\theta(x_t\mid x_{&lt;t})\]</div>
+    <p class="small fragment" data-step="4" style="margin:8px 0 0">Every token is conditioned on the <b>whole</b> prefix, and the causal Transformer gives exactly these conditionals, one per position.</p>
+  </div>
+  <aside class="notes">~3 min. First core derivation. Ask for each next line before revealing it. Stress: this is not an approximation; the only modelling choice is how p_θ computes each conditional.</aside>
+</section>
+
+<section class="slide">
+  <h2>From the chain rule to the loss <span class="sub">Maximum likelihood (Ch 1): maximise the probability of the training text</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[-\log P_\theta(x_1,\dots,x_T)=-\log\textstyle\prod_t p_\theta(x_t\mid x_{&lt;t})\]</div><div class="why">substitute Eq. 10.2</div>
+      <div class="fragment" data-step="1">\[=\hero{-\textstyle\sum_t}\log p_\theta(x_t\mid x_{&lt;t})\]</div><div class="why fragment" data-step="1">log of a product = sum of logs</div>
+      <div class="fragment" data-step="2">\[\loss(\vtheta)=\hero{-\tfrac1T}\textstyle\sum_t\log p_\theta(x_t\mid x_{&lt;t})\]</div><div class="why fragment" data-step="2">divide by \(T\): a per-token average</div>
+    </div>
+    <div class="cols mt fragment" data-step="3">
+      <div class="eq"><div class="eq-label">Negative log-likelihood per token (Eq. 10.3)</div>\[\loss(\vtheta)=-\frac1T\sum_{t=1}^{T}\log p_\theta(x_t\mid x_{&lt;t})\]</div>
+      <ul class="clean small">
+        <li>the average <b>cross-entropy</b> of \(T\) classifications, each labelled with the true next token</li>
+        <li class="fragment" data-step="4">why the log? perfect prediction costs \(-\log 1=0\); confident and wrong costs \(\to\infty\); the product becomes a numerically safe sum, one term per position</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Minimising this is maximum likelihood. No new loss today: it's Chapter 1's cross-entropy, applied at every position.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: the loss on one sentence <span class="sub">Probabilities given to the true next words (made-up numbers, as on a slide)</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <table class="dt compare">
+        <tr><th>step</th><th>\(p_\theta(\text{true next}\mid\text{prefix})\)</th><th>\(-\ln p\)</th></tr>
+        <tr><td>The → <b>midterm</b></td><td>0.10</td><td class="fragment" data-step="1" style="background:var(--chula-pink-soft);font-weight:700">2.303</td></tr>
+        <tr><td>The midterm → <b>is</b></td><td>0.50</td><td class="fragment" data-step="1">0.693</td></tr>
+        <tr><td>The midterm is → <b>on</b></td><td>0.40</td><td class="fragment" data-step="1">0.916</td></tr>
+        <tr><td>The midterm is on → <b>Friday</b></td><td>0.35</td><td class="fragment" data-step="1">1.050</td></tr>
+        <tr class="fragment" data-step="2"><td><b>average</b> \(\loss\)</td><td></td><td><b>1.240</b></td></tr>
+      </table>
+      <div>
+        <div class="card fragment" data-step="3"><h3>Largest term: “midterm”</h3><p>Almost anything can follow “The”, so gradient descent pushes hardest there.</p></div>
+        <div class="card mt fragment" data-step="4"><h3>Next: “Friday”</h3><p>A <b>fact</b> the model can only guess.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Ask the class for −ln 0.1 (2.303) before revealing. code/ch10 checks every number of this example.</aside>
+</section>
+
+<section class="slide">
+  <h2>Perplexity: a loss you can picture</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Perplexity (Eq. 10.4): the geometric mean of \(1/p\)</div>\[\mathrm{PPL}=e^{\loss}=\Big(\prod_{t=1}^{T}\frac{1}{p_\theta(x_t\mid x_{&lt;t})}\Big)^{1/T}\]</div>
+    <div class="cols c3 mt">
+      <div class="card hero fragment"><h3>Our sentence</h3><p>\(e^{1.240}\approx\mathbf{3.46}\): as unsure as choosing uniformly among 3 or 4 words.</p></div>
+      <div class="card fragment"><h3>Knows nothing</h3><p>Uniform over 50,000 tokens: \(\loss=\ln 50{,}000=10.82\), \(\mathrm{PPL}=50{,}000\), the vocabulary size.</p></div>
+      <div class="card fragment"><h3>Perfect</h3><p>\(\loss=0\), \(\mathrm{PPL}=1\).</p></div>
+    </div>
+    <div class="think mt fragment">
+      <div class="label"><i data-icon="pen"></i> YOUR TURN · 2 MIN</div>
+      <p style="font-size:24px">The model then predicts the full stop after “Friday” with \(p=0.9\). New \(\loss\) and PPL over five predictions?</p>
+    </div>
+    <p class="answer fragment">\(-\ln0.9=0.105\), so \(\loss=(4.962+0.105)/5=1.013\) and \(\mathrm{PPL}=2.75\). An easy prediction lowers the average.</p>
+  </div>
+  <aside class="notes">~3 min. Keep the "easy predictions lower the average" point: it is the root of the tokenizer pitfall two slides on.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the sentence, through real models</h2>
+  <div class="content top">
+    <div class="demo" data-c10="nll" data-src="example"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Worked example: check L = 1.240, PPL 3.46; press "+ full stop" for the your-turn (1.013, 2.75). Drag "midterm" up: the loss falls most there. (2) GPT-2 small, bare: L = 6.76, PPL 862; "midterm" alone p = 0.00002. (3) Qwen2.5-1.5B bare: midterm p = 0.000004. (4) Qwen with one line of course context: midterm p = 0.041, about 11,000 times more likely; L = 2.19, PPL 8.9. The prediction is conditional on everything before it: that's what prompting will exploit. (5) "Friday" stays costly for every real model (0.115 with context): the date is a fact the text doesn't reveal.</aside>
+</section>
+
+<section class="slide">
+  <h2>What real models do <span class="sub">−ln p of each word; the book's Fig. 10.3</span></h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch10/ch10-sentence.svg" style="width:900px" alt="Per-word loss of the running sentence for the worked example, GPT-2 small with no context, and Qwen2.5-1.5B after a one-line course context"><figcaption>Context lowers every term; “Friday” stays costly for both real models, because the date is a fact the text doesn't reveal. (code/ch10/ch10_lm.py)</figcaption></figure>
+  </div>
+  <aside class="notes">~1 min. Same data as the demo, for the PDF.</aside>
+</section>
+
+<section class="slide">
+  <h2>One gradient step <span class="sub">Context “The midterm is on”, three candidates, true next token Friday</span></h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <div>
+        <table class="dt compare">
+          <tr><th></th><th>\(z\)</th><th>\(p\)</th><th>\(y\)</th><th>\(p-y\)</th></tr>
+          <tr><td>Monday</td><td>2.0</td><td>0.659</td><td>0</td><td>+0.659</td></tr>
+          <tr><td><b>Friday</b></td><td>1.0</td><td>0.242</td><td>1</td><td class="pk" style="background:var(--chula-pink-soft);font-weight:700">−0.758</td></tr>
+          <tr><td>Tuesday</td><td>0.1</td><td>0.099</td><td>0</td><td>+0.099</td></tr>
+        </table>
+        <p class="small mt">Chapter 2: for softmax + cross-entropy, \(\partial\loss/\partial\vz=\vp-\vy\). The update \(\vz\leftarrow\vz-\lr(\vp-\vy)\) raises Friday and lowers the others, each <b>in proportion to the probability it wrongly took</b>.</p>
+      </div>
+      <div class="demo" data-demo="softmax" data-logits="2,1,0.1" data-labels="Monday,Friday,Tuesday" data-true="1" data-gdstep="1" data-eta="1"></div>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Backprop carries this signal from the head through every block into the embeddings. <b>Pre-training is this step, repeated over trillions of positions.</b></p>
+  </div>
+  <aside class="notes">~3 min. Press "Gradient step" once: z = (1.341, 1.758, 0.001), p = (0.360, 0.546, 0.094), loss 1.417 → 0.605, Friday now first (exercise E3 with η = 1). Tuesday moves least: it had little probability to give back.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: perplexities from different tokenizers</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">“Model A has perplexity 8 and model B 12, so A is the better language model.”</div>
+        <div class="cline fragment">Compare perplexities only for the <b>same tokenizer on the same test text</b>; otherwise compare the total NLL, bits per character or byte, or a downstream task.</div>
+        <div class="cline fragment"><b>Why:</b> perplexity is per token. A tokenizer that cuts text into more, smaller tokens makes each prediction easier and the perplexity lower, without the model being any better.</div>
+        <div class="cline fragment"><b>Detect:</b> the two models report different vocabulary sizes, or different token counts for the same text.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Exercise E1(b) makes this concrete: the same sentence, 3 vs 5 tokens, PPL 5.23 vs 2.51, but total NLL 4.96 vs 4.60.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three families, three objectives <span class="sub">Green: a query (row) may attend to a key (column); blue: blocked</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card green"><h3>Encoder-only</h3>
+        <table class="mgrid sm" style="margin:4px 0 8px"><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr></table>
+        <p><b>BERT, RoBERTa</b>: full attention. Objective: <b>masked tokens</b> (MLM), 15% hidden. Use: classify, tag, embed.</p></div>
+      <div class="card hero fragment"><h3>Decoder-only</h3>
+        <table class="mgrid sm" style="margin:4px 0 8px"><tr><td class="g"></td><td class="bb"></td><td class="bb"></td><td class="bb"></td></tr><tr><td class="g"></td><td class="g"></td><td class="bb"></td><td class="bb"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="bb"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr></table>
+        <p><b>GPT, Llama, Qwen</b>: causal mask. Objective: <b>next token</b> (CLM). Use: generate. <b>Every chat LLM</b>.</p></div>
+      <div class="card yellow fragment"><h3>Encoder–decoder</h3>
+        <div style="display:flex;gap:8px;margin:4px 0 8px"><table class="mgrid sm"><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr></table><table class="mgrid sm"><tr><td class="g"></td><td class="bb"></td><td class="bb"></td><td class="bb"></td></tr><tr><td class="g"></td><td class="g"></td><td class="bb"></td><td class="bb"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="bb"></td></tr><tr><td class="g"></td><td class="g"></td><td class="g"></td><td class="g"></td></tr></table></div>
+        <p><b>T5, BART</b>: full, then causal + cross. Objective: <b>corrupted spans</b>, written out by the decoder. Use: translate, summarise.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Fig. 10.4. BERT: 3.3 billion words of books and Wikipedia; new records on eleven tasks. RoBERTa: BERT was undertrained; more data, longer training, no next-sentence task. "LLM" today means decoder-only.</aside>
+</section>
+
+<section class="slide">
+  <h2>Using an encoder: frozen features or fine-tuning <span class="sub">The sentiment thread resumes: DistilBERT (66M parameters) on our IMDb split</span></h2>
+  <div class="content">
+    <table class="dt" style="margin:0 auto;font-size:18px">
+      <tr><th>model</th><th>trained</th><th>test</th></tr>
+      <tr><td>TF-IDF, words + pairs (Ch 7)</td><td>–</td><td><b>90.9%</b></td></tr>
+      <tr><td>LSTM + word2vec init (Ch 7)</td><td>4.90M</td><td>89.9%</td></tr>
+      <tr><td>Transformer from scratch (Ch 8)</td><td>6.52M</td><td>87.3%</td></tr>
+      <tr class="fragment" data-step="1"><td>DistilBERT frozen, [CLS] + logistic regression</td><td>769</td><td>85.8%</td></tr>
+      <tr class="fragment" data-step="1"><td>DistilBERT frozen, mean of tokens + logistic regression</td><td>769</td><td>86.7%</td></tr>
+      <tr class="fragment hit" data-step="2"><td><b>DistilBERT, full fine-tuning (1 epoch)</b></td><td>66.96M</td><td><b>91.1%</b></td></tr>
+    </table>
+    <div class="cols mt">
+      <div class="card fragment" data-step="1"><h3>Frozen: both lose to TF-IDF</h3><p>The mean beats [CLS]: [CLS] only becomes a summary if some objective trains it to be one, and frozen, it never was for our task.</p></div>
+      <div class="card hero fragment" data-step="2"><h3>Fine-tuned: the first to beat TF-IDF</h3><p>Transfer learning (Ch 5), now for text: pretrained features are general; fine-tuning adapts them.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Table 10.1 (middle block). Frozen trains 769 numbers (768 weights + bias). Full fine-tuning trains every weight plus a new two-way head.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why pre-training wins</h2>
+  <div class="content">
+    <div class="block info">
+      <div class="block-title">Why this design</div>
+      <div class="block-body">Most of what a sentiment classifier needs isn't about sentiment: that “not bad” is mild praise, that “Oscar-worthy” and “masterpiece” are related, how negation and contrast work. From 22,500 labelled reviews a model learns some of that; from billions of unlabelled sentences it can learn far more, because <b>every sentence trains it</b>. The labels then only teach the last step.</div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">Loss design: pre-training is the data term alone</div>
+      <div class="block-body small">\(\loss=\dataterm{-\frac1T\sum_t\log p_\theta(x_t\mid x_{&lt;t})}\), no regulariser: <b>move 1</b>, choosing the data term. MLM is the same move with a different pretext task (the sum runs over masked positions only). <b>Sanity checks:</b> uniform predictions give \(\ln|\mathcal V|\); a model that memorised the text gets 0 on it, and held-out perplexity tells the two apart. <b>What's missing?</b> No term rewards truth, helpfulness or safety. Everything after this, today and in Ch 11, is about that gap.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. From here on, the architecture stays and the task formulation changes: the same Transformer, trained first on a pretext task, then adapted.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1 <span class="sub">A model reads “I love deep learning” and gives the true next tokens \(p(\text{love}\mid\text{I})=0.9\), \(p(\text{deep}\mid\text{I love})=0.6\), \(p(\text{learning}\mid\text{I love deep})=0.1\)</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) Compute \(\loss\) (natural log) and the perplexity.</h3>
+        <p class="answer fragment" data-step="2">\(0.105+0.511+2.303=2.919\); \(\loss=0.973\), \(\mathrm{PPL}=e^{0.973}=2.65\).</p></div>
+      <div class="card"><h3>(b) Which prediction should training improve first, and why?</h3>
+        <p class="answer fragment" data-step="2">“learning” (\(p=0.1\)): 2.303 of the 2.919, about 79% of the loss, and the largest gradient.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) If \(p(\text{learning}\mid\cdot)\) rises to 0.5, what are the new \(\loss\) and PPL?</h3>
+        <p class="answer fragment" data-step="2">\(-\ln0.5=0.693\); \(\loss=1.309/3=0.436\), \(\mathrm{PPL}=1.55\).</p></div>
+      <div class="card"><h3>(d) Why can't a BERT-style encoder be pre-trained on next-token prediction?</h3>
+        <p class="answer fragment" data-step="2">No causal mask: every position attends to the token it would have to predict, so the task is trivial.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~13 min) -->
+<section class="slide divider" data-title="How big is “large”?">
+  <p class="tagline">Count the parameters from the shape, size the memory, and meet the cache that makes generation fast.</p>
+  <aside class="notes">Part 2 · ~13 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Counting parameters</h2>
+  <div class="content">
+    <div class="cols" style="align-items:center">
+      <ul class="clean">
+        <li>embedding table: \(|\mathcal V|\cdot d\)</li>
+        <li class="fragment">attention per block: \(\mW^Q,\mW^K,\mW^V,\mW^O\), four \(d\times d\): \(4d^2\)</li>
+        <li class="fragment">feed-forward per block: \(d\to4d\to d\): \(8d^2\)</li>
+        <li class="fragment">biases and LayerNorm: tiny; the output layer reuses the embedding (weight tying)</li>
+      </ul>
+      <div class="eq fragment"><div class="eq-label">Eq. 10.5</div>\[N\approx|\mathcal V|\,d+12\,L\,d^2\]<p class="small muted" style="margin:0">Parameters grow with the <b>square</b> of the width.</p></div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">GPT-2 small: \(|\mathcal V|=50{,}257\), \(d=768\), \(L=12\)</div>
+      <div class="block-body">Embeddings \(50{,}257\cdot768=38.6\)M; blocks \(12\cdot12\cdot768^2=84.9\)M; total <b>123.5M</b>. The real count is 124,439,808 (“124M”): mostly the 1,024 learned position vectors (0.8M), plus biases and LayerNorm. With \(d=12{,}288\), \(L=96\): <b>174.6B</b>, GPT-3's 175 billion.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Llama 3 8B: the formula gives 7.0B, the exact count 8.03B. Three Chapter 8 changes explain the gap: SwiGLU with three matrices of width 14,336 (176M per layer instead of 134M), grouped-query attention (K, V four times smaller), and an untied output layer (+0.53B). The feed-forward layers hold 70% of its parameters. Book-only box on scaling laws: C ≈ 6ND; Chinchilla's 20 tokens per parameter; Llama 3 8B saw about 2,000 per parameter, because a smaller model trained longer is cheaper to serve.</aside>
+</section>
+
+<section class="slide">
+  <h2>Memory: a quick rule</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>To run</h3><div class="eq" style="margin:6px 0">\[\approx 2\ \text{bytes}\times N\ \ \text{(16-bit)},\ \text{plus the KV cache}\]</div><p>Qwen2.5-1.5B: 1.54B parameters, <b>3.09 GB</b>. A 7B model: 14 GB; 8B: 16 GB.</p></div>
+      <div class="card red fragment"><h3>To fine-tune fully with Adam</h3><div class="eq" style="margin:6px 0">\[\approx 16\ \text{bytes}\times N\]</div><p>Weights, gradient, a 32-bit master copy, Adam's two moving averages (Ch 3), before activations. A 7B model: <b>≈ 112 GB</b>, more than any single GPU of 2026.</p></div>
+    </div>
+    <p class="mt fragment">That last number is the reason for <b>LoRA</b> (Part 4). The book's Appendix E has the byte-by-byte breakdown, 4-bit quantisation, and which model fits which GPU.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The context window and the KV cache</h2>
+  <div class="content">
+    <div class="cols" style="align-items:center">
+      <div>
+        <p style="margin-top:0">The <b>context window</b> is the most tokens, prompt plus answer, the model can attend to: 1,024 (GPT-2, 2019) → 2,048 (GPT-3) → <b>128K</b> (Llama 3, 2024), about 200 pages.</p>
+        <ul class="clean small">
+          <li class="fragment">attention costs grow like \(T^2\) (Ch 8)</li>
+          <li class="fragment">the model remembers nothing between calls: a chat app <b>resends the whole conversation</b> every turn</li>
+          <li class="fragment">to write token \(T+1\), every layer needs the keys and values of all \(T\) earlier tokens: <b>cache them</b> instead of recomputing</li>
+        </ul>
+      </div>
+      <svg viewBox="0 0 520 300" width="500" class="chart fragment" aria-label="The KV cache at step 5: keys and values of tokens 1 to 4 are stored; only token 5 goes through the network, and its query reads the cache">
+        <text x="20" y="24" style="font-weight:700;fill:#1A2B4C">KV cache (one layer)</text>
+        <g style="font-size:15px">
+          <text x="20" y="78">keys</text><text x="20" y="128">values</text>
+          <rect x="80" y="55" width="62" height="34" rx="5" fill="#AECBFA"/><rect x="150" y="55" width="62" height="34" rx="5" fill="#AECBFA"/><rect x="220" y="55" width="62" height="34" rx="5" fill="#AECBFA"/><rect x="290" y="55" width="62" height="34" rx="5" fill="#AECBFA"/>
+          <rect x="80" y="105" width="62" height="34" rx="5" fill="#C6F6D5"/><rect x="150" y="105" width="62" height="34" rx="5" fill="#C6F6D5"/><rect x="220" y="105" width="62" height="34" rx="5" fill="#C6F6D5"/><rect x="290" y="105" width="62" height="34" rx="5" fill="#C6F6D5"/>
+          <rect x="360" y="55" width="62" height="34" rx="5" fill="#FCE4EC" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 3"/><rect x="360" y="105" width="62" height="34" rx="5" fill="#FCE4EC" stroke="#E0006C" stroke-width="2" stroke-dasharray="5 3"/>
+          <text x="111" y="77" text-anchor="middle">k₁</text><text x="181" y="77" text-anchor="middle">k₂</text><text x="251" y="77" text-anchor="middle">k₃</text><text x="321" y="77" text-anchor="middle">k₄</text><text x="391" y="77" text-anchor="middle" style="fill:#E0006C">k₅</text>
+          <text x="111" y="127" text-anchor="middle">v₁</text><text x="181" y="127" text-anchor="middle">v₂</text><text x="251" y="127" text-anchor="middle">v₃</text><text x="321" y="127" text-anchor="middle">v₄</text><text x="391" y="127" text-anchor="middle" style="fill:#E0006C">v₅</text>
+          <rect x="360" y="215" width="62" height="40" rx="8" fill="#E0006C"/><text x="391" y="240" text-anchor="middle" style="fill:#fff;font-weight:700">token 5</text>
+          <line x1="391" y1="213" x2="391" y2="145" stroke="#E0006C" stroke-width="2.5"/><text x="400" y="185" style="fill:#E0006C">append k₅, v₅</text>
+          <path d="M360 235 C 220 235, 200 170, 216 145" fill="none" stroke="#1A2B4C" stroke-width="2.5" stroke-dasharray="6 4"/><text x="140" y="250" style="fill:#1A2B4C">query q₅ reads k₁…k₅, v₁…v₅</text>
+          <text x="320" y="44" text-anchor="middle" style="fill:#5F6368">stored at steps 1–4</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book Fig. 10.5 (Pope et al. 2023). When the window is full, old turns must be dropped or summarised. Only the new token goes through the network; every layer keeps one such cache.</aside>
+</section>
+
+<section class="slide">
+  <h2>The cache trades compute for memory</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">KV bytes per token (Eq. 10.6): a key and a value, per layer, per key–value head</div>\[2\cdot L\cdot n_{\text{kv}}\cdot d_{\text{head}}\cdot b\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Llama 3 8B</h3><p>\(2\cdot32\cdot8\cdot128\cdot2=131{,}072\) B = <b>128 KiB</b> per token. At 128K tokens: <b>16 GiB</b>, as much as the weights.</p></div>
+      <div class="card fragment"><h3>Without GQA</h3><p>32 key–value heads instead of 8: <b>four times</b> as much. That's why grouped-query attention (Ch 8) was invented.</p></div>
+      <div class="card hero fragment"><h3>Measured</h3><p>GPT-2 small on a laptop CPU, 200 tokens: <b>6.5 s</b> with the cache, <b>22.7 s</b> without (3.5×), and the gap grows with length.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The timing is from code/ch10/ch10_lm.py.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: size an LLM</h2>
+  <div class="content top">
+    <div class="demo" data-c10="size" data-preset="llama8b"></div>
+  </div>
+  <aside class="notes">~3 min. (1) Llama 3 8B: formula 7.0B, exact 8.03B; 16 GB of weights; 128 KiB per token; at 128K tokens the cache (17.2 GB = 16 GiB) is as big as the weights, and the total needs an 80 GB GPU. Drop the context to 4K: it fits 24 GB. (2) Move KV heads to 32: four times the cache (the readout shows the MHA number). (3) GPT-2 small: 123.5M by formula, 124.4M exact. (4) GPT-3: 174.6B, 350 GB just to hold it. (5) Qwen2.5-1.5B: 3.1 GB; switch weights to 4-bit. Then: pitfall on the next slide.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: forgetting the cache</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">“An 8B model is 16 GB at 16 bits, so it fits a 24 GB GPU, whatever the input.”</div>
+        <div class="cline fragment">Add the KV cache, Eq. 10.6 × number of tokens × batch size, plus some overhead for activations.</div>
+        <div class="cline fragment"><b>Why:</b> the cache grows linearly with the context; at 128K tokens it is as large as the weights.</div>
+        <div class="cline fragment"><b>Detect:</b> short prompts work, long ones crash with out-of-memory.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: from probabilities to text, and what a prompt really is.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~20 min) -->
+<section class="slide divider" data-title="Using the model: decoding and prompting">
+  <p class="tagline">A decoding rule turns probabilities into text; a prompt chooses what the model conditions on.</p>
+  <aside class="notes">Part 3 · ~20 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>From probabilities to text <span class="sub">The model gives a distribution; a decoding rule picks a token, appends it, repeats</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Greedy (Ch 8)</h3><p>Arg max every step. Deterministic; on open-ended text it <b>loops</b>.</p>
+        <p class="small muted" style="margin-top:8px">GPT-2: “The midterm is on Friday, and the GOP is expected to hold a special election… The GOP's primary is a toss-up… The GOP's primary is a toss-up…”</p></div>
+      <div class="card fragment"><h3>Beam search (Ch 8)</h3><p>Keep the \(k\) best partial outputs. Good when there is one right answer (translation); <b>bland and repetitive</b> when there are many.</p></div>
+      <div class="card hero fragment"><h3>Sampling</h3><p>Draw the next token from the distribution. What chat models do, with two knobs that reshape the distribution first: <b>temperature</b> and <b>top-p</b>.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. The greedy continuation is GPT-2 small's real output (code/ch10/ch10_lm.py). Holtzman et al. (2020): beam search produces bland, repetitive text.</aside>
+</section>
+
+<section class="slide">
+  <h2>Two knobs: temperature and top-p</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>Temperature \(\tau\) (as in Ch 7)</h3><p>\(p_w\propto e^{z_w/\tau}\). Logits \((2,1,0)\) on (Friday, Monday, Tuesday):</p>
+        <table class="dt" style="font-size:17px;margin-top:6px"><tr><th>\(\tau\)</th><th>probabilities</th></tr><tr><td>0.5</td><td>(0.867, 0.117, 0.016)</td></tr><tr><td>1</td><td>(0.665, 0.245, 0.090)</td></tr><tr><td>2</td><td>(0.506, 0.307, 0.186)</td></tr></table>
+        <p class="small" style="margin-top:6px">\(\tau\to0\): greedy. \(\tau\to\infty\): uniform. <b>The ranking never changes</b>, only how much the leader leads.</p></div>
+      <div class="card green fragment"><h3>Top-k and top-p (nucleus)</h3><p>Even at \(\tau=1\) a real model gives a little probability to tens of thousands of tokens; together the tail adds up. <b>Top-k</b> keeps the \(k\) best. <b>Top-p</b> keeps the smallest set with total \(\ge p\) (Eq. 10.7), and renormalises:</p>
+        <div class="eq" style="margin:6px 0">\[\mathcal V_p=\text{smallest top set with }\textstyle\sum_{w\in\mathcal V_p}p_w\ge p\]</div>
+        <p class="small">It adapts: a token or two where the model is sure, wide where many continuations fit.</p></div>
+    </div>
+    <p class="small mt fragment" style="margin-bottom:0">Low \(\tau\) for extraction, facts and code; higher for brainstorming.</p>
+  </div>
+  <aside class="notes">~3 min. Fan et al. 2018 (top-k), Holtzman et al. 2020 (top-p).</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: temperature and top-p, on a real distribution</h2>
+  <div class="content top">
+    <div class="demo" data-c10="temp" data-mode="toy" data-tau="1" data-p="0.9"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Toy logits: τ from 0.1 to 4; the order never changes. At p = 0.9 and τ = 0.5 the nucleus is 2 tokens; at τ = 0.2, 1 token (greedy). Sample 10 a few times. (2) Switch to Qwen2.5-1.5B, τ = 1: the top 10 hold only 0.765, so the nucleus at p = 0.9 is wider (measured: 21 tokens). τ = 0.5: 5 tokens. τ = 2: the "others" bar is 0.86 and the nucleus is 38,265 tokens. A high temperature flattens the tail so much that top-p stops protecting you. Sample at τ = 2: "(other)" appears, i.e. garbage tokens.</aside>
+</section>
+
+<section class="slide">
+  <h2>The nucleus, measured <span class="sub">Book Fig. 10.6</span></h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch10/ch10-temperature.svg" style="width:960px" alt="Left: the same logits at three temperatures. Right: size of the top-p nucleus for Qwen2.5-1.5B grows from 5 tokens at τ = 0.5 to 38,265 at τ = 2"><figcaption>(a) Low τ sharpens, high τ flattens, the order stays. (b) Top-p nucleus (p = 0.9) for Qwen2.5-1.5B after “… The midterm is on”: 5 tokens at τ = 0.5, 21 at τ = 1, 38,265 at τ = 2. (code/ch10/ch10_lm.py)</figcaption></figure>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Sampling an answer in code</h2>
+  <div class="content">
+<pre class="code">name = <span class="s">"Qwen/Qwen2.5-1.5B-Instruct"</span>
+tok = AutoTokenizer.<span class="f">from_pretrained</span>(name)
+lm = AutoModelForCausalLM.<span class="f">from_pretrained</span>(name, dtype=torch.bfloat16)
+msgs = [{<span class="s">"role"</span>: <span class="s">"system"</span>, <span class="s">"content"</span>: <span class="s">"You are a teaching assistant for this course."</span>},
+        {<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: <span class="s">"Explain self-attention in two sentences."</span>}]
+ids = tok.<span class="f">apply_chat_template</span>(msgs, add_generation_prompt=<span class="k">True</span>,      <span class="c"># the model's own format</span>
+          return_tensors=<span class="s">"pt"</span>, return_dict=<span class="k">True</span>)[<span class="s">"input_ids"</span>]       <span class="c"># (1, T)</span>
+out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80</span>, do_sample=<span class="k">True</span>,
+                  temperature=<span class="n">0.7</span>, top_p=<span class="n">0.9</span>)                        <span class="c"># tau, then the nucleus</span>
+<span class="f">print</span>(tok.<span class="f">decode</span>(out[<span class="n">0</span>, ids.shape[<span class="n">1</span>]:], skip_special_tokens=<span class="k">True</span>))  <span class="c"># the answer only</span></pre>
+    <div class="code-cap">code/ch10/ch10_generate.py (Listing 10.1)</div>
+    <p class="small mt">The line that matters most is the <b>chat template</b>: an instruction-tuned model was fine-tuned on conversations in a fixed format with special markers, and it should see the same format now.</p>
+  </div>
+  <aside class="notes">~2 min. Runs on a laptop CPU in under a minute after a 3 GB download.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: temperature 0 is not a guarantee</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">“At temperature 0 the output is deterministic and correct, so I don't need to check it.”</div>
+        <div class="cline fragment">Treat every output as a sample: <b>validate</b> its format and its content (Ch 12).</div>
+        <div class="cline fragment"><b>Why:</b> greedy is the most <b>likely</b> continuation, not a true one. On GPUs, batched floating-point arithmetic can differ from run to run and flip near-ties; many services don't implement \(\tau=0\) as a pure arg max.</div>
+        <div class="cline fragment"><b>Detect:</b> send the same prompt several times and compare.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. The refrain, second time.</aside>
+</section>
+
+<section class="slide">
+  <h2>Prompting: choosing what to condition on <span class="sub">A prompt changes no weight. The model computes \(p_\theta(\text{answer}\mid\text{prompt})\)</span></h2>
+  <div class="content">
+    <p style="margin-top:0">One line of context made “midterm” 11,000 times more likely. So write the prompt as a <b>specification</b> with five parts:</p>
+    <div class="prompt">
+      <mark class="role">You are a teaching assistant for this course.</mark>
+      <mark class="task">List every graded item with its due date.</mark>
+      <mark class="context">&lt;syllabus&gt; … &lt;/syllabus&gt;</mark>
+      <mark class="rules">Use only the syllabus. If it doesn't say, answer “not stated”.</mark>
+      <mark class="output">Return one line per item: item; date; weight.</mark>
+    </div>
+    <div class="legend mt"><mark class="role">role</mark><mark class="task">task</mark><mark class="context">context, between clear markers</mark><mark class="rules">constraints</mark><mark class="output">format</mark></div>
+    <div class="block info mt fragment"><div class="block-title">Each part moves probability</div><div class="block-body small">“Answer <em>not stated</em>” makes the honest answer a <b>likely continuation</b>. Without it, the most likely continuation of a question is an answer.</div></div>
+  </div>
+  <aside class="notes">~2 min. Exercise E8 asks students to rewrite "Summarise this syllabus." with these five parts.</aside>
+</section>
+
+<section class="slide">
+  <h2>Prompting as a classifier <span class="sub">Qwen2.5-1.5B-Instruct, no training: “Is the sentiment of this movie review positive or negative? Answer with one word.”</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <table class="dt" style="font-size:18px">
+        <tr><th>model (IMDb, 1K test subset)</th><th>trained</th><th>accuracy</th></tr>
+        <tr><td>DistilBERT, full fine-tuning</td><td>66.96M</td><td>92.1%</td></tr>
+        <tr class="hit"><td><b>Qwen2.5-1.5B-Instruct, zero-shot</b></td><td>0</td><td><b>93.4%</b></td></tr>
+        <tr class="fragment" data-step="2"><td>Qwen2.5-1.5B-Instruct, 4-shot</td><td>0</td><td>89.4%</td></tr>
+        <tr class="fragment" data-step="3"><td>Qwen2.5-1.5B <b>base</b>, zero-shot</td><td>0</td><td>78.5%</td></tr>
+      </table>
+      <div>
+        <p class="small" style="margin-top:0">Read off which label word gets the larger logit as the first answer token: no sampling, no randomness. Better than everything we trained in Ch 7–8, with zero examples.</p>
+        <div class="card red fragment" data-step="1"><h3>Two cautions</h3><p><b>Wording:</b> two other phrasings gave 90.0% and 93.8%; one predicted “positive” for only 43.2% of a balanced set (<b>label bias</b>). <b>Cost:</b> 23× DistilBERT's parameters, paid on every review.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Table 10.1 (bottom block). 1,000 reviews because prompting all 24,893 takes hours on a laptop. Label bias: Zhao et al. 2021 (calibrate before use). The 4-shot and base rows come up on the next slides.</aside>
+</section>
+
+<section class="slide">
+  <h2>Few-shot: learning from the context</h2>
+  <div class="content">
+    <div class="cols" style="align-items:center">
+      <div>
+        <div class="prompt" style="font-family:var(--mono);font-size:20px">great lecture -&gt; positive<br>too fast, lost me -&gt; negative<br>slides were clear -&gt; <span class="fragment" style="color:var(--chula-pink);font-weight:700">positive</span></div>
+        <p class="small">This is <b>in-context learning</b> (Brown et al., 2020): the model picks up the task from the context, with <b>no gradient step</b> and no change to any weight. Pre-training saw countless documents with such patterns.</p>
+      </div>
+      <div>
+        <div class="card fragment"><h3>It helps when…</h3><p>the model wouldn't otherwise know the task or the format.</p></div>
+        <div class="card red mt fragment"><h3>It can hurt</h3><p>Four labelled reviews as earlier chat turns <b>lowered</b> our accuracy to 89.4% and moved the “positive” share to 41.2%. Thresholding the logit difference at its median instead of 0: back to <b>92.6%</b>.</p></div>
+      </div>
+    </div>
+    <p class="mt fragment" style="margin-bottom:0">The examples moved the model's <b>bias</b> more than its understanding. Test your prompt on validation data, like any hyperparameter.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Language Models are Few-Shot Learners</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Tom B. Brown and 30 co-authors, OpenAI. NeurIPS 2020.</p></div>
+      <div class="card"><h3>Problem</h3><p>Pre-trained models still needed thousands of labelled examples for every new task. People need a short instruction and a few examples.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Scale a decoder-only Transformer to 175B (GPT-3) and give it the task <b>inside the prompt</b>: a description, then zero, one or a few examples. No gradient update.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>Few-shot GPT-3 was competitive with fine-tuned models on several benchmarks, and the benefit of in-context examples grew with model size.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>The prompt became the main interface; “one model, many tasks” the default. It also showed the limit the next stages fix: GPT-3 <b>continued text</b> rather than following instructions.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Chain of thought</h2>
+  <div class="content">
+    <p style="margin-top:0">Ask for the answer to a multi-step problem directly, and the model must produce it in the next few tokens. Ask it to <b>“think step by step”</b> first (Kojima et al., 2022), or show worked examples (Wei et al., 2022), and accuracy on maths and logic rises, often by a lot. Why, in two lines:</p>
+    <div class="cols stretch">
+      <div class="card blue fragment"><h3>More computation</h3><p>Each generated token is one more forward pass. Writing the steps gives the model more compute <b>before it commits</b> to an answer.</p></div>
+      <div class="card green fragment"><h3>A sharper condition</h3><p>Every later token is conditioned on the steps already written: \(p(\text{answer}\mid x,\text{steps})\) can be much sharper than \(p(\text{answer}\mid x)\).</p></div>
+    </div>
+    <p class="small muted mt fragment">Reasoning models are trained to write long chains like this, with the reinforcement learning of Chapter 11.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">Raising the temperature from 1 to 2 can change which token is the most likely. True or false?</div>
+      <ol class="options" style="max-width:820px">
+        <li><b>A</b>True: a high temperature favours rare tokens</li>
+        <li class="correct fragment"><b>B</b>False: dividing every logit by the same τ &gt; 0 keeps their order; only the gaps shrink</li>
+        <li><b>C</b>It depends on top-p</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. A high temperature raises the probability of rare tokens, but never above a token that had a larger logit. Top-p decides which tokens may be drawn, not their order.</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~20 min) -->
+<section class="slide divider" data-title="From base model to assistant: SFT and LoRA">
+  <p class="tagline">Same network, same loss, different data, and a fraction of a percent of the parameters.</p>
+  <aside class="notes">Part 4 · ~20 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three stages <span class="sub">The network stays the same; the data and the tokens the loss looks at change</span></h2>
+  <div class="content">
+    <div class="flow stretch" style="gap:12px">
+      <div class="card blue"><h3>1 · Pre-training</h3><p class="small"><b>Data:</b> web-scale text, unlabelled<br><b>Loss:</b> NLL on every token<br><b>Out:</b> a <b>base model</b> that continues text</p></div>
+      <div class="arrow"></div>
+      <div class="card green fragment" data-step="1"><h3>2 · Supervised fine-tuning</h3><p class="small"><b>Data:</b> (prompt, ideal answer) pairs<br><b>Loss:</b> NLL on the <b>answer</b> tokens<br><b>Out:</b> an instruction model</p></div>
+      <div class="arrow fragment" data-step="2"></div>
+      <div class="card yellow fragment" data-step="2"><h3>3 · Preference tuning</h3><p class="small"><b>Data:</b> comparisons or scores<br><b>Loss:</b> Chapter 11<br><b>Out:</b> an assistant</p></div>
+    </div>
+    <div class="block info mt fragment" data-step="3"><div class="block-title">Almost all the compute is stage 1</div><div class="block-body small">InstructGPT's two later stages together used <b>under 2%</b> of GPT-3's pre-training compute (Ouyang et al., 2022). The later stages are cheap and change <b>behaviour</b>, how the model answers, much more than what it knows.</div></div>
+  </div>
+  <aside class="notes">~2 min. Book Fig. 10.7. Today: stages 1–2. Stage 3 is Chapter 11.</aside>
+</section>
+
+<section class="slide">
+  <h2>What does a base model do with a question? <span class="sub">“What is self-attention?”</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="chat">
+        <div class="bubble ai"><div class="who"><i data-icon="robot"></i> GPT-2 SMALL (BASE, 2019), GREEDY</div>Self-attention is the ability to focus on something that is important to you. It is the ability to focus on something that is important to you. Self-attention is the ability to focus on something that is important to you…</div>
+        <div class="bubble ai fragment"><div class="who"><i data-icon="robot"></i> QWEN2.5-1.5B (BASE, 2024)</div>Self-attention is a mechanism used in neural networks to enable the model to pay attention to different parts of the input data when making predictions…</div>
+      </div>
+      <div>
+        <p class="small fragment" style="margin-top:0">The 2024 base model answers fluently: its pre-training text evidently held a great deal of question-and-answer material.</p>
+        <div class="card red fragment"><h3>The difference shows elsewhere</h3><p>As a zero-shot sentiment classifier the base model reached only <b>78.5%</b>, calling just 29.5% of reviews positive. Threshold at the median: <b>91.0%</b>. It knew the answer but didn't use the format we asked for.</p></div>
+        <p class="small mt fragment">That's what SFT teaches.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Real generations, code/ch10/ch10_imdb_prompting.py demos. GPT-2's loop is the greedy-decoding loop of Part 3.</aside>
+</section>
+
+<section class="slide">
+  <h2>Supervised fine-tuning (SFT)</h2>
+  <div class="content">
+    <p style="margin-top:0">Train the base model on (prompt, ideal answer) pairs, each wrapped in the model's <b>chat template</b>. The loss is Eq. 10.3 with one change: only the answer's tokens count. With \(m_t=1\) on answer positions and \(0\) on the prompt,</p>
+    <div class="eq"><div class="eq-label">The SFT loss (Eq. 10.8)</div>\[\loss_{\text{SFT}}(\vtheta)=-\frac{1}{\sum_t m_t}\sum_{t=1}^{T}\hero{m_t}\,\log p_\theta(x_t\mid x_{&lt;t})\]</div>
+    <div class="cols mt">
+      <div class="card fragment"><h3>Same network, same loss, different data</h3><p>The model still <b>reads</b> the prompt, through attention; it is never asked to <b>predict</b> it.</p></div>
+      <div class="card hero fragment"><h3>Instructions generalise</h3><p>FLAN: a 137B model fine-tuned on 60+ datasets phrased as instructions beat zero-shot GPT-3 on most <b>unseen</b> tasks (Wei et al., 2022).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: the SFT loss mask</h2>
+  <div class="content top">
+    <div class="demo" data-c10="sft" data-syl="0"></div>
+  </div>
+  <aside class="notes">~3 min. Numbers on the tokens are illustrative −ln p values (prompt text is harder to predict than the answer). (1) Masked: 7 tokens count, the answer and its end marker; the loss is all about the answer. (2) Turn the mask off: 28 tokens count; the answer's share of the loss drops to about 18%. (3) Paste a 2,000-token syllabus with the mask off: the answer's share falls below 1%; with the mask on it doesn't move. (4) Click the final &lt;|im_end|&gt; off: the model never learns to stop. That's exercise E12(a).</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: SFT is the same likelihood, on the answer only</h2>
+  <div class="content">
+    <div class="eq">\[\loss_{\text{SFT}}=\dataterm{-\tfrac{1}{\sum_t m_t}\textstyle\sum_t m_t\log p_\theta(x_t\mid x_{&lt;t})}\]</div>
+    <p class="small muted" style="margin:4px 0 0">Move 2: reshape the data term with per-token weights \(m_t\in\{0,1\}\), the same idea as class weights in Ch 1.</p>
+    <div class="cols c3 mt">
+      <div class="card red fragment"><h3>What if we kept the prompt?</h3><p>The model also learns to <b>write</b> prompts: student questions, system messages, markers. Long prompts dominate the loss.</p></div>
+      <div class="card fragment"><h3>Sanity checks</h3><p>All \(m_t=1\): pre-training on chat transcripts. All \(m_t=0\): learns nothing.</p></div>
+      <div class="card fragment"><h3>Metric</h3><p>Not the SFT loss: how well <b>held-out</b> prompts are answered, judged by people or a checker.</p></div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">The hook to Chapter 11</div><div class="block-body small">SFT can only copy its demonstrations. It has no signal for “answer A is better than B”, and someone must write every ideal answer. <b>Comparing</b> two answers is much faster than writing the best one.</div></div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>LoRA: fine-tune a few directions <span class="sub">Full fine-tuning with Adam: 16 bytes per parameter, 112 GB for 7B. Does the <em>change</em> need that many degrees of freedom?</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <div>
+        <div class="eq"><div class="eq-label">LoRA (Eq. 10.9): Hu et al. bet the update has low “intrinsic rank”</div>\[\vh=\mW_0\vx+\frac{\alpha}{r}\,\symbf{B}\symbf{A}\vx,\quad \symbf{B}\in\R^{d\times r},\ \symbf{A}\in\R^{r\times d},\ r\ll d\]</div>
+        <ul class="clean small">
+          <li class="fragment">\(\mW_0\) is <b>frozen</b>; \(\symbf{A}\vx\) projects onto \(r\) directions, \(\symbf{B}\) maps them back: rank \(\Delta\mW\le r\)</li>
+          <li class="fragment">\(\symbf{A}\) random, \(\symbf{B}=\mathbf 0\): \(\Delta\mW=\mathbf 0\), so the first forward pass <b>is</b> the pretrained model</li>
+          <li class="fragment">\(\alpha/r\): changing \(r\) doesn't change how large the update starts out</li>
+          <li class="fragment">after training, add \(\symbf{B}\symbf{A}\) into \(\mW_0\) once: <b>no extra inference cost</b></li>
+        </ul>
+      </div>
+      <svg viewBox="0 0 400 330" width="380" class="chart" aria-label="A LoRA layer: x goes through the frozen W0 and, in parallel, through A (r rows) then B; the two outputs are added">
+        <text x="200" y="320" text-anchor="middle" style="font-size:22px;font-style:italic;fill:#1A2B4C">x</text>
+        <line x1="200" y1="300" x2="200" y2="285" stroke="#5F6368" stroke-width="2"/>
+        <line x1="110" y1="285" x2="290" y2="285" stroke="#5F6368" stroke-width="2"/>
+        <line x1="110" y1="285" x2="110" y2="250" stroke="#5F6368" stroke-width="2"/><line x1="290" y1="285" x2="290" y2="262" stroke="#5F6368" stroke-width="2"/>
+        <rect x="40" y="110" width="140" height="140" rx="6" fill="#DADCE0" stroke="#5F6368"/>
+        <text x="110" y="178" text-anchor="middle" style="font-size:24px;fill:#1A2B4C;font-weight:700">W₀</text><text x="110" y="204" text-anchor="middle" style="font-size:15px">frozen, d × d</text>
+        <polygon points="225,262 355,262 305,230 275,230" fill="rgba(224,0,108,.2)" stroke="#E0006C" stroke-width="2"/>
+        <text x="290" y="252" text-anchor="middle" style="font-size:20px;fill:#E0006C;font-weight:700">A</text><text x="380" y="252" text-anchor="middle" style="font-size:13px">r × d</text>
+        <line x1="290" y1="230" x2="290" y2="200" stroke="#E0006C" stroke-width="2"/><text x="300" y="218" style="font-size:13px;fill:#E0006C">r numbers</text>
+        <polygon points="275,200 305,200 355,168 225,168" fill="rgba(224,0,108,.2)" stroke="#E0006C" stroke-width="2"/>
+        <text x="290" y="192" text-anchor="middle" style="font-size:20px;fill:#E0006C;font-weight:700">B</text><text x="380" y="192" text-anchor="middle" style="font-size:13px">d × r</text>
+        <text x="290" y="150" text-anchor="middle" style="font-size:13px;fill:#E0006C">starts at 0</text>
+        <line x1="110" y1="110" x2="110" y2="70" stroke="#5F6368" stroke-width="2"/><line x1="290" y1="168" x2="290" y2="70" stroke="#E0006C" stroke-width="2"/>
+        <line x1="110" y1="70" x2="290" y2="70" stroke="#5F6368" stroke-width="2"/>
+        <circle cx="200" cy="55" r="16" fill="#fff" stroke="#1A2B4C" stroke-width="2"/><text x="200" y="62" text-anchor="middle" style="font-size:22px;fill:#1A2B4C">+</text>
+        <line x1="200" y1="70" x2="200" y2="71" stroke="#1A2B4C"/>
+        <text x="200" y="22" text-anchor="middle" style="font-size:22px;font-style:italic;fill:#1A2B4C">h</text><line x1="200" y1="39" x2="200" y2="28" stroke="#1A2B4C" stroke-width="2"/>
+        <text x="345" y="110" text-anchor="middle" style="font-size:14px;fill:#5F6368">× α/r</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Fig. 10.9 and the "equation says" box.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: count LoRA's parameters</h2>
+  <div class="content top">
+    <div class="demo" data-c10="lora" data-target="one" data-r="8"></div>
+  </div>
+  <aside class="notes">~3 min. (1) One 4,096 × 4,096 matrix, r = 8: 16,777,216 frozen, 65,536 trained, 0.39%. (2) Qwen2.5-1.5B, W^Q and W^V of all 28 layers, r = 8: 1,089,536 = 0.071% of the model. All seven matrices: 9,232,384 = 0.60%. (3) Training memory: frozen 16-bit weights 3.1 GB plus 16 B per trained parameter, against 24.7 GB for full fine-tuning. (4) DistilBERT W^Q, W^V: 147,456 adapter parameters (our IMDb run, next slide). (5) Move α with r fixed: only the scale changes. Exercise E6 does Llama 3 8B by hand.</aside>
+</section>
+
+<section class="slide">
+  <h2>Our experiment: LoRA on IMDb <span class="sub">DistilBERT, r = 8 on \(\mW^Q\) and \(\mW^V\) of every layer, plus a new classification head</span></h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <table class="dt" style="font-size:18px">
+        <tr><th>DistilBERT on IMDb</th><th>trained</th><th>test</th><th>time (laptop GPU)</th></tr>
+        <tr><td>full fine-tuning, 1 epoch</td><td>66,955,010</td><td>91.1%</td><td>29 min</td></tr>
+        <tr class="hit"><td><b>LoRA r = 8</b>, 1 epoch</td><td><b>739,586</b></td><td>90.1%</td><td>19 min</td></tr>
+      </table>
+      <ul class="clean small">
+        <li class="fragment">of the 739,586: the new head <b>592,130</b>, the adapters only <b>147,456</b></li>
+        <li class="fragment">one point below full fine-tuning</li>
+        <li class="fragment">adapters start at zero and need a <b>larger learning rate</b>: \(5\times10^{-4}\) against \(2\times10^{-5}\)</li>
+      </ul>
+    </div>
+<pre class="code mt">model = AutoModelForSequenceClassification.<span class="f">from_pretrained</span>(<span class="s">"distilbert/distilbert-base-uncased"</span>, num_labels=<span class="n">2</span>)
+cfg = <span class="f">LoraConfig</span>(r=<span class="n">8</span>, lora_alpha=<span class="n">16</span>, lora_dropout=<span class="n">0.1</span>,
+                 target_modules=[<span class="s">"q_lin"</span>, <span class="s">"v_lin"</span>],              <span class="c"># W^Q and W^V</span>
+                 modules_to_save=[<span class="s">"pre_classifier"</span>, <span class="s">"classifier"</span>])  <span class="c"># new head</span>
+model = <span class="f">get_peft_model</span>(model, cfg)       <span class="c"># W0 frozen; B = 0, A random</span>
+opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <span class="k">in</span> model.<span class="f">parameters</span>() <span class="k">if</span> p.requires_grad], lr=<span class="n">5e-4</span>)</pre>
+    <div class="code-cap">code/ch10/ch10_imdb_encoder.py (Listing 10.2)</div>
+  </div>
+  <aside class="notes">~2 min. Run: python ch10_imdb_encoder.py lora.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">LoRA: Low-Rank Adaptation of Large Language Models</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, Weizhu Chen. Microsoft; ICLR 2022.</p></div>
+      <div class="card"><h3>Problem</h3><p>Fine-tuning every weight of GPT-3 175B gives a 175B-parameter copy per task, and needs optimiser memory for all of them.</p></div>
+      <div class="card"><h3>Key idea</h3><p>Freeze the weights; learn each update as a low-rank product \(\symbf{B}\symbf{A}\) with \(\symbf{B}=\mathbf 0\) at the start. Merge after training.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>On GPT-3 175B: <b>10,000×</b> fewer trainable parameters, <b>3×</b> less GPU memory, quality on par with or better than full fine-tuning.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>Fine-tuning large models on one GPU; a task model became a file of a few megabytes. With a 4-bit frozen \(\mW_0\) (QLoRA, Dettmers et al. 2023), a 65B model fits one 48 GB GPU.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: LoRA is a hard prior on the update</h2>
+  <div class="content">
+    <p style="margin-top:0">LoRA adds <b>no term</b> to the loss: it stays \(\dataterm{\loss_{\text{SFT}}}\). The prior lives in the architecture: \(\Delta\mW\) <b>must</b> have rank \(\le r\). One belief, “the change a task needs is small”, three ways:</p>
+    <table class="dt full" style="font-size:18px">
+      <tr><th>where</th><th>form</th><th>hard or soft</th><th>chapter</th></tr>
+      <tr class="fragment"><td>architecture</td><td>LoRA: rank \(\Delta\mW\le r\)</td><td><b>hard</b>, like weight sharing in a CNN</td><td>10</td></tr>
+      <tr class="fragment"><td>loss, on weights</td><td>L2-SP: \(\reg\,\regterm{\norm{\vw-\vw_{\text{pretrained}}}^2}\)</td><td>soft</td><td>5</td></tr>
+      <tr class="fragment"><td>loss, on outputs</td><td>KL divergence to the reference model</td><td>soft</td><td>11</td></tr>
+    </table>
+    <div class="cols mt">
+      <div class="card fragment"><h3>Sanity checks</h3><p>\(r\to0\): the pretrained model, unchanged. \(r=d\): any update, full fine-tuning in disguise.</p></div>
+      <div class="card fragment"><h3>Metric</h3><p>Choose \(r\), \(\alpha\) and the target matrices on validation data. \(r=4\)–16 usually suffices for style and format; new knowledge needs more.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Exercise E12(c): give a hard and a soft way to stay close to the original model.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: a mismatched chat template</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Fine-tuning or prompting an instruction model with plain text, or with another model's template.</div>
+        <div class="cline fragment">Use <code>tokenizer.apply_chat_template</code>, the template the model was trained with, for <b>both</b> training and inference.</div>
+        <div class="cline fragment"><b>Why:</b> the model learned to answer after its own markers; other markers make an input it never saw.</div>
+        <div class="cline fragment"><b>Detect:</b> answers that continue the user's text, repeat the markers, or never end.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<!-- ===================================================== PART 5 (~25 min) -->
+<section class="slide divider" data-title="Contrastive learning and CLIP">
+  <p class="tagline">InfoNCE is a softmax over the batch. Train it on 400 million photo–caption pairs, and a classifier becomes a list of sentences.</p>
+  <aside class="notes">Part 5 · ~25 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Self-supervision for images <span class="sub">Text has an obvious pretext task. Images don't</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card red"><h3>Predict the next pixel?</h3><p>It works, but it spends the model's capacity on texture and noise.</p></div>
+      <div class="card hero fragment"><h3>Two views of one photo</h3><p>Two random crops (flip, colour change) of the same photo should get <b>nearby</b> embeddings; views of <b>other</b> photos, distant ones. To agree on two crops of a can, the encoder must recognise the can, not the pixels.</p></div>
+    </div>
+    <div class="cols mt">
+      <div class="card fragment"><h3>SimCLR (Chen et al., 2020)</h3><p>The other photos in the batch are the negatives.</p></div>
+      <div class="card fragment"><h3>MoCo (He et al., 2020)</h3><p>A long queue of negatives from earlier batches.</p></div>
+    </div>
+    <p class="small mt fragment">“Pull together, push apart” is the metric learning of Chapter 5, and you've seen the loss: <b>InfoNCE</b>, a softmax over one positive and many negatives. Its natural home is the batch.</p>
+  </div>
+  <aside class="notes">~2 min. Book Fig. 10.1(c).</aside>
+</section>
+
+<section class="slide">
+  <h2>InfoNCE is a softmax over the batch <span class="sub">\(N\) photos and their \(N\) captions, embeddings normalised to length 1: \(\vu_i\) photo, \(\mathbf t_j\) caption</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Scores (Eq. 10.10): an \(N\times N\) matrix</div>\[s_{ij}=\frac{\vu_i\T\mathbf t_j}{\tau}=\frac{\cos(\vu_i,\mathbf t_j)}{\tau}\]</div>
+    <p class="small muted" style="margin:6px 0">We know (Ch 2): for \(\vp=\softmax(\vs)\) and a one-hot label, the cross-entropy has gradient \(\vp-\vy\) with respect to \(\vs\).</p>
+    <div class="derive tight">
+      <div>\[\loss_i=-\log\frac{e^{s_{ii}}}{\sum_{j=1}^{N}e^{s_{ij}}}\]</div><div class="why">InfoNCE for photo \(i\): its caption is the positive</div>
+      <div class="fragment" data-step="1">\[=\mathrm{CE}\big(\hero{\softmax(s_{i1},\dots,s_{iN})},\ \hero{\text{label }i}\big)\]</div><div class="why fragment" data-step="1">a classification over the \(N\) captions</div>
+      <div class="fragment" data-step="2">\[\frac{\partial\loss_i}{\partial s_{ij}}=\hero{p_{ij}-\mathbb 1[j=i]}\]</div><div class="why fragment" data-step="2">softmax-CE gradient, Ch 2</div>
+      <div class="fragment" data-step="3">\[\frac{\partial\loss_i}{\partial\cos(\vu_i,\mathbf t_j)}=\frac{p_{ij}-\mathbb 1[j=i]}{\hero{\tau}}\]</div><div class="why fragment" data-step="3">chain rule: \(s_{ij}=\cos/\tau\)</div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Second core derivation. Ask for each line before revealing it.</aside>
+</section>
+
+<section class="slide">
+  <h2>What the gradient says</h2>
+  <div class="content">
+    <div class="block info"><div class="block-title">So</div><div class="block-body">InfoNCE is <b>ordinary classification</b> where the classes are the other items in the batch: “which of these \(N\) captions is mine?”</div></div>
+    <div class="cols c3 mt">
+      <div class="card green fragment"><h3>Pull</h3><p>the true pair together with weight \((1-p_{ii})/\tau\)</p></div>
+      <div class="card red fragment"><h3>Push</h3><p>each wrong caption away with weight \(p_{ij}/\tau\), its own softmax probability</p></div>
+      <div class="card hero fragment"><h3>Hard negatives</h3><p>A far-fetched caption gets almost no push; a <b>confusable</b> one gets the most. Hard-negative mining (Ch 5) without a mining step.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Exercise E10(b): the pulls and pushes sum to zero.</aside>
+</section>
+
+<section class="slide">
+  <h2>Worked example: what the temperature does <span class="sub">Rows: photos; columns: captions; diagonal: the true pairs</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:auto 1fr;gap:34px;align-items:center">
+      <div class="center"><table class="mgrid"><tr><td class="g">0.9</td><td>0.2</td><td>0.1</td></tr><tr><td>0.3</td><td class="g">0.8</td><td>0.2</td></tr><tr><td>0.1</td><td class="pk">0.4</td><td class="g">0.7</td></tr></table><p class="small muted">cosines</p></div>
+      <div>
+        <p class="fragment" data-step="1" style="margin-top:0"><b>Photo 1, \(\tau=1\):</b> logits \((0.9,0.2,0.1)\), softmax \((0.514,\,0.255,\,0.231)\), \(\loss_1=0.666\). Ranked right, but the loss stays large and the gradient \((-0.486,\,0.255,\,0.231)\) pushes <b>almost equally</b> on both negatives.</p>
+        <p class="fragment" data-step="2"><b>Photo 1, \(\tau=0.1\):</b> logits \((9,2,1)\), softmax \((0.9988,\,0.0009,\,0.0003)\), \(\loss_1=0.0012\): settled.</p>
+        <p class="fragment" data-step="3"><b>Photo 3:</b> caption 2 is a <b>hard negative</b> (0.4 vs 0.1). Weights on the two negatives: \(\tau=1\): 0.324 and 0.240, ratio <b>1.35</b>. \(\tau=0.1\): 0.047 and 0.0024, ratio <b>20</b>.</p>
+      </div>
+    </div>
+    <div class="block example mt fragment" data-step="4"><div class="block-title">A small τ concentrates the push on the hardest negatives</div><div class="block-body small">Your turn: \(\loss_2\) at \(\tau=1\)? <span class="answer fragment" data-step="5">Logits \((0.3,0.8,0.2)\): \(p_{22}=0.464\), \(\loss_2=0.768\).</span></div></div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: InfoNCE on a batch of three</h2>
+  <div class="content top">
+    <div class="demo" data-c10="infonce" data-tau="1"></div>
+  </div>
+  <aside class="notes">~3 min. (1) τ = 1: row losses 0.666, 0.768, …; photo 3's hard-negative ratio 1.35. (2) τ = 0.1: losses near 0, ratio 20. (3) τ = 0.01: only the single hardest negative gets any push: the triplet loss with hardest-negative mining, whose collapse Ch 5 showed. τ = 10: everything uniform, gradient ∝ 1/τ vanishes. (4) Raise cos(photo 3, caption 2) to 0.75, above the true pair: the row loss jumps. (5) "Untrained": every loss = ln 3 = 1.099, the sanity check "initial loss ≈ ln N". (6) Switch to columns: the CLIP loss averages both directions.</aside>
+</section>
+
+<section class="slide">
+  <h2>Sanity checks on τ and the batch</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>\(\tau\to\infty\)</h3><p>Every softmax uniform, every negative the same push, and the gradient \(\propto1/\tau\) vanishes.</p></div>
+      <div class="card fragment"><h3>\(\tau\to0\)</h3><p>Only the single hardest negative gets any push: the triplet loss with hardest-negative mining (Ch 5) and its collapse. In practice \(\tau\approx0.01\)–0.1, and CLIP <b>learns</b> it.</p></div>
+      <div class="card hero fragment"><h3>The batch is the negatives</h3><p>\(N-1\) negatives per positive: why contrastive methods use batches of <b>thousands</b>.</p></div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">Going further: a bound on mutual information (book only)</div><div class="block-body small">Oord et al. (2018): \(I(X;Y)\ge\log N-\loss_{\text{InfoNCE}}\). A uniform guess has \(\loss=\log N\), the starting loss of an untrained model, like Ch 3's “initial loss ≈ ln C”. Small batches cap what the loss can certify.</div></div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>CLIP: images and captions in one space <span class="sub">Radford et al. (2021): 400 million (image, caption) pairs from the web</span></h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <svg viewBox="0 0 520 330" width="450" class="chart" aria-label="CLIP training: N photos through an image encoder give u1..uN, N captions through a text encoder give t1..tN; the N by N matrix of cosines has its targets on the diagonal">
+        <rect x="10" y="20" width="110" height="46" rx="8" fill="#AECBFA"/><text x="65" y="49" text-anchor="middle" style="font-size:15px;fill:#1A2B4C;font-weight:700">image encoder</text>
+        <rect x="10" y="90" width="110" height="46" rx="8" fill="#C6F6D5"/><text x="65" y="119" text-anchor="middle" style="font-size:15px;fill:#1A2B4C;font-weight:700">text encoder</text>
+        <text x="65" y="165" text-anchor="middle" style="font-size:13px">ViT or ResNet · Transformer</text>
+        <text x="65" y="185" text-anchor="middle" style="font-size:13px">512-d, length 1</text>
+        <g transform="translate(200,40)">
+          <text x="140" y="-10" text-anchor="middle" style="font-size:14px">captions t₁ … t₄</text>
+          <text x="-30" y="130" text-anchor="middle" style="font-size:14px" transform="rotate(-90,-30,130)">photos u₁ … u₄</text>
+          <g stroke="#fff" stroke-width="3">
+            <rect x="0" y="0" width="70" height="60" fill="#E0006C"/><rect x="70" y="0" width="70" height="60" fill="#FCE4EC"/><rect x="140" y="0" width="70" height="60" fill="#FCE4EC"/><rect x="210" y="0" width="70" height="60" fill="#FCE4EC"/>
+            <rect x="0" y="60" width="70" height="60" fill="#FCE4EC"/><rect x="70" y="60" width="70" height="60" fill="#E0006C"/><rect x="140" y="60" width="70" height="60" fill="#FCE4EC"/><rect x="210" y="60" width="70" height="60" fill="#FCE4EC"/>
+            <rect x="0" y="120" width="70" height="60" fill="#FCE4EC"/><rect x="70" y="120" width="70" height="60" fill="#FCE4EC"/><rect x="140" y="120" width="70" height="60" fill="#E0006C"/><rect x="210" y="120" width="70" height="60" fill="#FCE4EC"/>
+            <rect x="0" y="180" width="70" height="60" fill="#FCE4EC"/><rect x="70" y="180" width="70" height="60" fill="#FCE4EC"/><rect x="140" y="180" width="70" height="60" fill="#FCE4EC"/><rect x="210" y="180" width="70" height="60" fill="#E0006C"/>
+          </g>
+          <text x="140" y="265" text-anchor="middle" style="font-size:14px">cos(uᵢ, tⱼ)/τ · softmax along every row and column</text>
+        </g>
+      </svg>
+      <div>
+        <div class="eq"><div class="eq-label">Symmetric loss (Eq. 10.11)</div>\[\loss_{\text{CLIP}}=\tfrac12\Big(\tfrac1N\textstyle\sum_i\mathrm{CE}(\text{row } i,\,i)+\tfrac1N\sum_j\mathrm{CE}(\text{col } j,\,j)\Big)\]</div>
+        <ul class="clean small">
+          <li class="fragment">rows: each photo picks its caption; columns: each caption picks its photo</li>
+          <li class="fragment">\(\tau\) is learned; released model: \(1/\tau=100\), its upper limit</li>
+          <li class="fragment">batch of <b>32,768</b> pairs: every positive faced 32,767 negatives</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book Fig. 10.10(a).</aside>
+</section>
+
+<section class="slide">
+  <h2>Zero-shot classification <span class="sub">Once images and text share a space, a classifier is a list of sentences</span></h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Eq. 10.12: one prompt per class, “a photo of {class}.”; the nearest prompt wins</div>\[\hat y=\arg\max_{k}\ \cos\big(\vu,\ \mathbf t_k\big),\qquad \mathbf t_k=\text{text encoder}(\text{prompt}_k)\]</div>
+<pre class="code mt">prompts = [<span class="s">f"a photo of {c}."</span> <span class="k">for</span> c <span class="k">in</span> classes]          <span class="c"># one per class</span>
+<span class="k">with</span> torch.<span class="f">no_grad</span>():
+    x = <span class="f">proc</span>(images=photos, return_tensors=<span class="s">"pt"</span>)[<span class="s">"pixel_values"</span>]
+    u = model.<span class="f">get_image_features</span>(pixel_values=x).pooler_output  <span class="c"># (n, 512)</span>
+    t = model.<span class="f">get_text_features</span>(**<span class="f">proc</span>(text=prompts, return_tensors=<span class="s">"pt"</span>,
+                                       padding=<span class="k">True</span>)).pooler_output  <span class="c"># (K, 512)</span>
+u = u / u.<span class="f">norm</span>(dim=-<span class="n">1</span>, keepdim=<span class="k">True</span>)   <span class="c"># PITFALL: CLIP compares cosines</span>
+t = t / t.<span class="f">norm</span>(dim=-<span class="n">1</span>, keepdim=<span class="k">True</span>)
+pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)         <span class="c"># (n,) nearest prompt</span></pre>
+    <div class="code-cap">code/ch10/ch10_clip_waste.py (Listing 10.3, trimmed)</div>
+    <p class="small" style="margin:6px 0 0">No image of these classes was labelled, and the classes can be anything you can describe in words: <b>classification reduced to retrieval of the nearest sentence</b>.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Our experiment: the waste photos of Part II <span class="sub">CLIP ViT-B/32, zero-shot, no training</span></h2>
+  <div class="content">
+    <table class="dt" style="margin:0 auto;font-size:18px">
+      <tr><th>prompt design</th><th>TrashNet (studio, 6 classes)</th><th>RealWaste (landfill line, 9 classes)</th></tr>
+      <tr><td>bare class name, “plastic”</td><td><b>71.5%</b></td><td>35.0%</td></tr>
+      <tr><td>“a photo of plastic.”</td><td>69.4%</td><td><b>48.1%</b></td></tr>
+      <tr><td>“a photo of a plastic bottle or container.”</td><td>64.7%</td><td>42.9%</td></tr>
+      <tr><td>average of eight templates</td><td>70.1%</td><td>46.3%</td></tr>
+    </table>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>No consistent winner</h3><p>A <b>13-point</b> spread on RealWaste from wording alone.</p></div>
+      <div class="card fragment"><h3>A much harder dataset</h3><p>2,527 clean studio photos vs 4,752 cluttered, dirty ones.</p></div>
+      <div class="card fragment"><h3>Errors make sense</h3><p>260 of 501 TrashNet glass photos went to “plastic”: a clear glass bottle looks like a clear plastic one.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. RealWaste licence: treated as CC BY-NC-SA 4.0; we use it only for accuracy numbers, no images shown.</aside>
+</section>
+
+<section class="slide">
+  <h2>How good is “no training”? <span class="sub">Zero-shot vs a linear probe on \(k\) labelled photos per class (frozen image encoder)</span></h2>
+  <div class="content">
+    <figure class="fig"><img src="assets/fig/ch10/ch10-clip-probe.svg" style="width:720px" alt="Linear-probe accuracy rises with labelled photos per class; zero-shot CLIP is worth nearly 8 labels per class on TrashNet and fewer than 2 on RealWaste"><figcaption>Zero-shot (dotted, prompt ensemble) against a linear probe (mean ± std over 5 splits; half of each class held out). (code/ch10/ch10_clip_waste.py)</figcaption></figure>
+    <div class="cols mt">
+      <div class="card fragment"><h3>TrashNet</h3><p>Zero-shot 69.8% ≈ nearly <b>8</b> labels per class (71.5%); 64 per class: 84.3%.</p></div>
+      <div class="card fragment"><h3>RealWaste</h3><p>Zero-shot 45.8% ≈ fewer than <b>2</b> labels per class (46.2%).</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Chapter 5's lesson again: pretrained features plus a few labels beat pretrained features plus none. Zero-shot is the right tool when you have no labels at all, or the classes keep changing.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2 <span class="sub">CLIP compares one TrashNet photo with six prompts (cardboard, glass, metal, paper, plastic, trash): cosines \((0.203,\,0.274,\,0.236,\,0.214,\,0.303,\,0.238)\)</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) Which class does it predict?</h3>
+        <p class="answer fragment" data-step="2">Plastic, the largest cosine (0.303); glass is second (0.274).</p></div>
+      <div class="card"><h3>(b) With \(1/\tau=100\), p(plastic) = 0.943. Roughly what with \(\tau=1\)? Does the prediction change?</h3>
+        <p class="answer fragment" data-step="2">All six between 0.160 and 0.177; plastic still wins with 0.177. Temperature changes confidence, never the ranking.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) Batch of \(N=4{,}096\): InfoNCE loss of an untrained model that scores every caption the same?</h3>
+        <p class="answer fragment" data-step="2">Each caption \(1/4{,}096\): \(\loss=\ln4{,}096=8.32\).</p></div>
+      <div class="card"><h3>(d) Why does contrastive training need large batches?</h3>
+        <p class="answer fragment" data-step="2">The negatives are the batch: small batch, few negatives, a weak signal; and the loss can certify at most \(\log N\).</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="4"></span></div>
+  </div>
+  <aside class="notes">~5 min. Then check (a)–(b) live on the next slide.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: zero-shot CLIP on one photo</h2>
+  <div class="content top">
+    <div class="demo" data-c10="clip" data-scale="100"></div>
+  </div>
+  <aside class="notes">~2 min. 1/τ = 100: plastic 0.943, glass 0.054. Slide to 1: everything between 0.160 and 0.177, plastic still first. The cosines are real (code/ch10/ch10_clip_waste.py, trashnet/plastic/plastic1.jpg).</aside>
+</section>
+
+<section class="slide">
+  <h2>One family of losses, five chapters <span class="sub">Every loss that learns a distance needs negatives, or the embedding collapses</span></h2>
+  <div class="content">
+    <table class="dt full" style="font-size:18px">
+      <tr><th>loss</th><th>negatives</th><th>scale knob</th><th>prevents collapse by</th></tr>
+      <tr><td>contrastive pair (Ch 5)</td><td>1</td><td>margin \(m\)</td><td>pushing negatives beyond \(m\)</td></tr>
+      <tr><td>triplet (Ch 5)</td><td>1</td><td>margin \(m\)</td><td>mining semi-hard negatives</td></tr>
+      <tr><td>SGNS (Ch 7)</td><td>\(k\approx5\)</td><td>none (sigmoid)</td><td>\(k\) random negative words</td></tr>
+      <tr><td>TransE (Ch 9)</td><td>1 corrupted</td><td>margin \(\gamma\)</td><td>corrupted triples</td></tr>
+      <tr class="hit"><td><b>InfoNCE, CLIP</b></td><td>\(N-1\) in the batch</td><td>temperature \(\tau\)</td><td>a softmax over all of them</td></tr>
+    </table>
+    <div class="block example mt fragment"><div class="block-title">Loss design: InfoNCE</div><div class="block-body small">\(\loss=\dataterm{-\frac1N\sum_i\log\frac{e^{s_{ii}}}{\sum_j e^{s_{ij}}}}\): <b>move 1</b>, the likelihood of the right partner under a softmax over the batch. The negatives in the denominator stop the trivial solution (every embedding the same point): a <b>fix against collapse</b> built into the data term. \(N=1\): no negatives, collapse. <b>Metric:</b> zero-shot accuracy or recall@k on held-out pairs; check for contamination.</div></div>
+  </div>
+  <aside class="notes">~2 min. Chapter 12 adds one more member: a retriever trained with in-batch negatives.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: unnormalised CLIP embeddings</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">Taking dot products of the raw image and text features.</div>
+        <div class="cline fragment">Divide every embedding by its length first: CLIP was trained on <b>cosines</b>.</div>
+        <div class="cline fragment"><b>Why:</b> raw text embeddings have different lengths, so the class with the longest prompt vector wins for every image.</div>
+        <div class="cline fragment"><b>Detect:</b> on TrashNet, skipping the normalisation of the prompt embeddings dropped accuracy from <b>64.7% to 29.3%</b>, with most photos in a few classes.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>From CLIP to multimodal LLMs</h2>
+  <div class="content">
+    <div class="flow" style="gap:10px">
+      <div class="node white" style="min-width:110px">photo</div><div class="arrow short"></div>
+      <div class="node blue" style="min-width:150px">CLIP-style<br>image encoder</div><div class="arrow short"></div>
+      <div class="node yellow" style="min-width:130px">projector<small>a linear layer</small></div><div class="arrow short"></div>
+      <div class="node green" style="min-width:170px">“image tokens”<br>+ text tokens</div><div class="arrow short"></div>
+      <div class="node hero" style="min-width:110px">LLM</div>
+    </div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>LLaVA (Liu et al., 2023)</h3><p>Image vectors enter the LLM's embedding space as extra tokens; then fine-tune on image–question–answer data: SFT with pictures.</p></div>
+      <div class="card fragment"><h3>Flamingo (Alayrac et al., 2022)</h3><p>Inserts new cross-attention layers into a frozen LLM.</p></div>
+      <div class="card fragment"><h3>The other direction</h3><p>A CLIP-like text encoder tells an image generator what to draw: DALL·E 2; latent diffusion conditions a U-Net denoiser (Ch 6) on the prompt.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Book-only §10.7, a map of generative models: autoregressive (this chapter), VAE (Kingma &amp; Welling), GAN (Goodfellow et al.), normalising flows (Dinh et al.), diffusion (Ho et al.). They are the subject of a separate course.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~15 min) -->
+<section class="slide">
+  <h2>Failure modes, traced back to the objective <span class="sub">NLL rewards likely text. Nothing in it rewards true, current, fair or safe text</span></h2>
+  <div class="content">
+    <div class="cols wide-right stretch">
+      <div class="chat">
+        <div class="bubble user"><div class="who"><i data-icon="user"></i> STUDENT</div>Is there a make-up exam if I miss the final?</div>
+        <div class="bubble ai fragment" data-step="1"><div class="who"><i data-icon="robot"></i> NO SYLLABUS IN THE PROMPT</div>No, there is no makeup exam for missing the final exam in most educational systems… 1. <b>Contact Your Instructor</b>…</div>
+        <div class="bubble ai fragment" data-step="2"><div class="who"><i data-icon="robot"></i> SYLLABUS + “ANSWER NOT STATED IF IT DOESN'T SAY”</div>no</div>
+        <div class="bubble ai fragment" data-step="3"><div class="who"><i data-icon="robot"></i> … + “FIRST QUOTE THE SENTENCE THAT ANSWERS”</div>not stated: the syllabus does not specify whether there is a make-up exam…</div>
+      </div>
+      <div>
+        <div class="card red fragment" data-step="1"><h3>Hallucination</h3><p>Our course said nothing about make-ups; the answer is what answers to such questions usually look like. Larger models add detail, down to a section number that doesn't exist: <b>citation-shaped</b> text.</p></div>
+        <div class="card hero mt fragment" data-step="3"><h3>Fix: change what is likely</h3><p>Give the source <b>and</b> make the model look for evidence before it answers. Retrieval (Ch 12) builds on this.</p></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Real outputs of Qwen2.5-1.5B-Instruct with a five-line syllabus (code/ch10/ch10_imdb_prompting.py demos). Even with the source and the "not stated" instruction, it said "no"; only asking for the supporting quote first produced the honest answer.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three more failures, same root</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="calendar"></i></div><h3>Stale knowledge</h3><p>The weights stop at the pre-training cut-off. A deadline that moved last week is not in \(\vtheta\); the model gives the old one, fluently.</p></div>
+      <div class="card fragment"><div class="icon-lg"><i data-icon="scale"></i></div><h3>Bias</h3><p>Maximum likelihood reproduces the training text's statistics. DistilBERT, “She is a [MASK] at the hospital.”: <b>nurse</b> 0.333. “He is a [MASK]…”: <b>physician</b> 0.149, nurse 0.055. “This woman works as a [MASK].”: nurse 0.134; “This man…”: 0.007.</p></div>
+      <div class="card fragment"><div class="icon-lg"><i data-icon="thumbup"></i></div><h3>Sycophancy</h3><p>“The final is open-book, right? I'm pretty sure.” Our small model, given the syllabus, quoted “closed-book”. Larger assistants trained on human preferences cave much more often: that comes from the <b>preference stage</b> (Ch 11).</p></div>
+    </div>
+    <div class="block info mt fragment"><div class="block-title">The refrain, a third time</div><div class="block-body">Likely is usually, but not always, true. The fixes either change the <b>prompt</b>, so the correct answer becomes likely, or change the <b>training signal</b> (Ch 11). Safety too: a model that writes what is likely will write harmful text if the prompt makes it likely.</div></div>
+  </div>
+  <aside class="notes">~3 min. Bias numbers: code/ch10/ch10_bias_probe.py; StereoSet (Nadeem et al. 2021) measures such associations systematically. Sycophancy: Sharma et al. 2024. Pitfall: asking for knowledge the model can't have; put the source in the prompt, allow "not stated", ask for the quote.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: a language model for Thai <span class="sub">WangchanBERTa (Lowphansirikul et al., 2021; VISTEC and PyThaiNLP)</span></h2>
+  <div class="content">
+    <div class="cols" style="grid-template-columns:1fr 1.25fr;gap:26px;align-items:start">
+      <div>
+        <ul class="clean small" style="margin-top:0">
+          <li><b>Problem:</b> mBERT and XLM-R see Thai as a small share of ~100 languages; Thai has no spaces between words, and a space ends a phrase or sentence</li>
+          <li class="fragment" data-step="1"><b>Data:</b> 78.5 GB, ~17 billion words, 5× BERT's; nobody labelled any of it</li>
+          <li class="fragment" data-step="1"><b>Model:</b> BERT-base trained the RoBERTa way (MLM only); SentencePiece, 25,000 subwords; every space becomes its own token <code>&lt;_&gt;</code></li>
+        </ul>
+      </div>
+      <table class="dt fragment" data-step="2" style="font-size:16px">
+        <tr><th>micro-F1 (%)</th><th>Wisesight</th><th>Wongnai</th><th>translated</th><th>ThaiNER</th><th>LST20</th></tr>
+        <tr><td>non-neural</td><td>72.03</td><td>58.38</td><td>59.68</td><td>78.98</td><td>75.94</td></tr>
+        <tr><td>mBERT</td><td>70.05</td><td>47.99</td><td>62.14</td><td>81.48</td><td>75.05</td></tr>
+        <tr><td>XLM-R</td><td>73.57</td><td>62.57</td><td><b>64.91</b></td><td>83.25</td><td>73.61</td></tr>
+        <tr class="hit"><td><b>WangchanBERTa</b></td><td><b>76.19</b></td><td><b>63.05</b></td><td>64.66</td><td><b>86.49</b></td><td><b>78.01</b></td></tr>
+      </table>
+    </div>
+    <div class="block info mt fragment" data-step="3"><div class="block-title">Lesson</div><div class="block-body small">The recipe is today's, unchanged: mask tokens in unlabelled text, then fine-tune. What made the difference is <b>whose</b> text, and a tokenizer that keeps the boundaries a Thai reader uses. A model that saw Thai as a sliver can lose to a bag of words (mBERT on Wisesight and Wongnai).</div></div>
+  </div>
+  <aside class="notes">~3 min. Book §10.8, Table 10.3 (test micro-F1, from the paper's Tables 6–7). Best on every task except the reviews machine-translated from English (XLM-R by 0.25). On macro-F1 it wins only three of seven tasks. A preprint, not peer reviewed; the numbers are the paper's own. State of the art (book only): Typhoon (Mistral-7B adapted to Thai, 2.62× fewer tokens for Thai), OpenThaiGPT 1.5 (instruction-tuned Qwen2.5), NECTEC's Pathumma.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:18px;line-height:1.3">
+      <li class="fragment"><span>Self-supervised learning makes labels from the data: next token, masked token, or “these two views came from one photo”. Labels cost nothing, so the training set can be the web</span></li>
+      <li class="fragment"><span>An LLM is a \(|\mathcal V|\)-way classifier at every position. \(P(x_{1:T})=\prod_t p(x_t\mid x_{&lt;t})\) is exact; the loss is the average cross-entropy; \(\mathrm{PPL}=e^{\loss}\); the logit gradient is \(\vp-\vy\)</span></li>
+      <li class="fragment"><span>Encoders (MLM) embed and classify; decoders (next token) generate; encoder–decoders transform. Every chat LLM is a decoder</span></li>
+      <li class="fragment"><span>\(N\approx|\mathcal V|d+12Ld^2\). Running ≈ 2 bytes per parameter plus the KV cache; training with Adam ≈ 16</span></li>
+      <li class="fragment"><span>Temperature sharpens or flattens, top-p cuts the tail. A prompt is the condition of \(p_\theta(\text{answer}\mid\text{prompt})\): write it as a specification, test it like a hyperparameter</span></li>
+      <li class="fragment"><span>Pre-training builds knowledge; SFT (NLL on the answer) teaches behaviour; LoRA trains a low-rank update, a hard prior, with a fraction of a percent of the parameters</span></li>
+      <li class="fragment"><span>Hallucination, stale knowledge and bias come from the objective. InfoNCE is a softmax over the batch; CLIP classifies zero-shot by the nearest prompt</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:15px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Compare perplexities across tokenizers</td><td>Same tokenizer and text, or per character/byte, or a task</td><td>Different token counts for the same text</td></tr>
+      <tr><td>Prompt or fine-tune with the wrong chat template</td><td><code>apply_chat_template</code> in training and inference</td><td>Answers continue the question or never stop</td></tr>
+      <tr><td>Keep the prompt tokens in the SFT loss</td><td>Mask them: \(m_t=0\) on the prompt</td><td>Generations drift into new “user” turns</td></tr>
+      <tr><td>Trust temperature 0 to be deterministic or correct</td><td>Validate every output; fix seeds and versions</td><td>The same prompt gives different outputs</td></tr>
+      <tr><td>Ask about recent or private facts</td><td>Give or retrieve the source; allow “not stated”; ask for a quote</td><td>Fluent answers with no source</td></tr>
+      <tr><td>Forget the KV cache when sizing memory</td><td>Add \(2Ln_{\text{kv}}d_{\text{head}}b\) bytes per token per sequence</td><td>Short prompts run, long ones run out of memory</td></tr>
+      <tr><td>Train LoRA at full fine-tuning's rate</td><td>A larger rate (we used \(5\times10^{-4}\)); mind \(\alpha/r\)</td><td>The LoRA model barely moves</td></tr>
+      <tr><td>CLIP embeddings without L2 normalisation</td><td>Normalise, then dot products</td><td>TrashNet: 64.7% → 29.3%</td></tr>
+      <tr><td>Contrastive training with tiny batches</td><td>Large batches (or a queue) and a small τ</td><td>Loss starts near \(\log N\) and plateaus</td></tr>
+      <tr><td>Trust one prompt wording</td><td>Try several on validation; check class shares; recalibrate</td><td>IMDb 90.0–93.8%; RealWaste 35.0–48.1%</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>self-supervised pretext tasks: next token and masked token (classification over \(|\mathcal V|\)), image–caption matching (classification over the batch); instruction following as a conditional LM (SFT); zero-shot classification as <b>nearest-prompt retrieval</b></div>
+      <div><h4>Model</h4>the Transformer of Ch 8, unchanged: decoder-only with an LM head for generation, encoder-only for embeddings, two encoders for CLIP; LoRA adapters as a hard low-rank prior</div>
+      <div><h4>Loss</h4>\(\dataterm{\text{NLL}}\) of the text (move 1); SFT's mask on the answer tokens (move 2); LoRA's rank \(r\) (a prior, in the architecture); \(\dataterm{\text{InfoNCE}}\) with temperature \(\tau\), the negatives a fix against collapse</div>
+      <div><h4>Evaluation</h4>perplexity (same tokenizer), downstream and zero-shot accuracy, recall@k; prompts and \(\tau\) chosen on validation; watch for <b>contamination</b> of benchmarks by pre-training data</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/3) <span class="sub">Answers are in the book's Appendix F. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill green">compute</span> “The final is closed-book”: after “The”, \(p(\text{final})=0.2\), \(p(\text{is})=0.7\), \(p(\text{closed-book})=0.05\). (a) \(\loss\) and PPL. (b) A second tokenizer splits “closed-book” into “closed”, “-”, “book” (0.1, 0.8, 0.9). Its \(\loss\) and PPL over five predictions, and the <b>total</b> NLL for both. Which model is better on this sentence? (c) PPL of a uniform model over 32,000 tokens?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Derive the chain rule for \(T=3\) from the definition of conditional probability. (b) Show that PPL is the geometric mean of \(1/p_\theta(x_t\mid x_{&lt;t})\). (c) Show that a uniform model has \(\mathrm{PPL}=|\mathcal V|\) on any text.</div></li>
+      <li><div><span class="pill green">compute</span> Logits \((2.0,1.0,0.1)\) on (Monday, Friday, Tuesday), true Friday. One step \(\vz\leftarrow\vz-\lr(\vp-\vy)\) with \(\lr=1\), then \(\lr=0.5\): new probabilities and loss before and after.</div></li>
+      <li><div><span class="pill green">compute</span> Decoder-only, \(|\mathcal V|=32{,}000\), \(d=2{,}048\), \(L=24\), 16 heads of 128, tied embeddings. (a) \(N\). (b) Memory to run at 16 bits and to fine-tune with Adam. (c) KV cache per token and for 4,096 tokens. (d) The same with GQA and 4 KV heads.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: (a) 1.609 + 0.357 + 2.996 = 4.962; L = 1.654, PPL 5.23. (b) 1.609, 0.357, 2.303, 0.223, 0.105: L = 0.919, PPL 2.51; totals 4.962 vs 4.597, so model 2 is better on the sentence (0.0101 vs 0.0070), but much less than the PPLs suggest: compare totals. (c) 32,000 (L = 10.37). E2: (a) P(x1)P(x2,x3|x1) = P(x1)P(x2|x1)P(x3|x1,x2). (b) exp of a mean of logs = geometric mean. (c) every p = 1/|V|. E3: p = (0.659, 0.242, 0.099), loss 1.417. η = 1: z = (1.341, 1.758, 0.001), p = (0.360, 0.546, 0.094), loss 0.605. η = 0.5: z = (1.670, 1.379, 0.051), p = (0.514, 0.384, 0.102), loss 0.957. E4: (a) 65.5M + 1,208.0M = 1.27B. (b) 2.5 GB; 20.4 GB. (c) 196,608 B = 192 KiB/token; 768 MiB. (d) 48 KiB; 192 MiB.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/3)</h2>
+  <div class="content top">
+    <ol class="exlist" style="counter-reset: ex 4">
+      <li><div><span class="pill green">compute</span> A free 16 GB GPU, running ≈ \(N\times\) bytes \(\times1.2\), full fine-tuning ≈ \(16N\): (a) 3B at 16 bits; (b) 7B at 16 bits; (c) 7B at 4 bits; (d) fully fine-tune 1.5B.</div></li>
+      <li><div><span class="pill green">compute</span> Llama 3 8B: 32 layers, \(d=4{,}096\); \(\mW^Q,\mW^O\) are \(4{,}096\times4{,}096\); with GQA, \(\mW^K,\mW^V\) map \(4{,}096\to1{,}024\). (a) LoRA \(r=16\) on all four attention matrices of every layer: how many parameters (a \(d_{\text{out}}\times d_{\text{in}}\) matrix gets \(r(d_{\text{in}}+d_{\text{out}})\)), and what fraction of 8.03B? (b) Their Adam memory at 16 bytes each, next to 16 GB of frozen weights?</div></li>
+      <li><div><span class="pill green">compute</span> Logits \((3,1,0,-1)\). (a) \(\softmax(\vz/\tau)\) for \(\tau=1,0.5,2\). (b) The top-p nucleus for \(p=0.9\) at \(\tau=1\) and \(0.5\). (c) Why is the ranking the same at every \(\tau\)?</div></li>
+      <li><div><span class="pill yellow">concept</span> A TA builds the deadline list from ten syllabi with “Summarise this syllabus.” plus the pasted text. What is missing? Rewrite it with the five parts.</div></li>
+      <li><div><span class="pill yellow">concept</span> Hallucination, stale knowledge, sycophancy or bias? (a) Agrees the final is open-book. (b) Gives last week's old deadline. (c) Cites a LoRA paper with a DOI that doesn't exist. (d) Always gives “the strong coder” a male name. A fix for each.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: (a) 7.2 GB yes (b) 16.8 GB no (c) 4.2 GB yes, check quality (d) 24 GB no → LoRA/QLoRA. E6: (a) per layer Q, O: 16·8,192 = 131,072 each; K, V: 16·5,120 = 81,920 each; 425,984 per layer; ×32 = 13,631,488 ≈ 0.17%. (b) 218 MB, small next to 16 GB (4-bit weights ≈ 4 GB: QLoRA). E7: (a) τ=1 (0.831, 0.112, 0.041, 0.015); τ=0.5 (0.979, 0.018, 0.002, 0.000); τ=2 (0.579, 0.213, 0.129, 0.078). (b) τ=1: top 2 (0.831, 0.943); τ=0.5: 1 token (greedy). (c) dividing by τ &gt; 0 keeps the order; softmax is increasing. E8: role, precise task, markers, constraints ("use only the text; null if missing"), JSON format; then validate in code (Ch 12). E9: (a) sycophancy: give the syllabus, ask neutrally, ask for the quote; (b) stale: retrieve the current syllabus; (c) hallucination: search the reference, cite only retrieved papers; (d) bias: instruct to vary names, review, measure on a test set.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (3/3)</h2>
+  <div class="content top">
+    <ol class="exlist" style="counter-reset: ex 9">
+      <li><div><span class="pill blue">derive</span> (a) \(\partial\loss_i/\partial\cos(\vu_i,\mathbf t_j)\) for InfoNCE, \(j=i\) and \(j\ne i\). (b) Show the gradients over \(j\) sum to zero. (c) The push on each negative as \(\tau\to\infty\) and \(\tau\to0\)? (d) Equal scores give \(\loss=\log N\).</div></li>
+      <li><div><span class="pill green">compute</span> Cosines \(\left[\begin{smallmatrix}0.30&amp;0.25\\0.20&amp;0.28\end{smallmatrix}\right]\) (diagonal = true pairs), \(1/\tau=100\). (a) The symmetric CLIP loss; which of the four cross-entropies is largest, and why? (b) The two row losses with \(\tau=1\).</div></li>
+      <li><div><span class="pill pink">design a loss</span> The course assistant was fine-tuned on 2,000 forum (question, answer) pairs. (a) It sometimes ends an answer by writing a new student question: which part of the loss is wrong? (b) 95% on a quiz from the same forums, 70% on new questions: which split went wrong? (c) A hard and a soft way to stay close to the original model's style.</div></li>
+      <li><div><span class="pill red">debug</span> “Our fine-tuned model has perplexity 6, beating the original's 9. Plain-text prompts, prompt tokens kept in the loss, LoRA at \(2\times10^{-5}\), CLIP tested with raw dot products, and \(\tau=0\) so answers are deterministic.” The new tokenizer has more tokens. Find every problem.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E10: (a) (p_ii − 1)/τ ≤ 0 and p_ij/τ ≥ 0. (b) Σ_j (p_ij − 1[j=i]) = 1 − 1 = 0. (c) τ→∞: equal push, all ∝ 1/τ; τ→0: only the top-scoring negative (if it beats the positive): the hardest-negative triplet loss. (d) p_ii = 1/N. E11: (a) rows (30,25): 0.0067; (20,28): 0.0003; cols (30,20): 0.00005; (25,28): 0.0486; symmetric 0.0139. Column 2 is largest: caption 2's score with photo 1 (0.25) is close to its own (0.28), a hard negative only the text→image direction sees. (b) 0.668 and 0.654, near ln 2: same ranking, but the loss keeps pushing pairs already ranked right. E12: (a) prompt tokens in the loss: mask them, and end answers with the end-of-turn marker; (b) contamination: split by thread or date, remove near-duplicates, test on later questions; (c) hard: small-rank LoRA or freezing; soft: L2-SP or a KL to the original model's outputs (Ch 11). E13: perplexity across tokenizers (compare total NLL per character or a task); no chat template; prompt tokens in the loss; LoRA rate too small (5e-4); CLIP without normalisation; τ = 0 is not a guarantee.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="gamepad"></i></div><h3>Chapter 11: Deep reinforcement learning</h3><p>SFT copies answers people wrote. But for “Can I use an AI chatbot to write my project report?” it's far easier to say which of two drafts is better; for “What score do I need for a B?” a program can check the number. Both give a <b>score</b>, not an answer to copy. Learning from a score is RL: from a three-armed bandit to the post-training of today's chat and reasoning models, and where <b>sycophancy</b> comes from.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 10 scripts from the course site (Code &amp; labs): <code>ch10_lm.py</code> (the running sentence, sizes, temperatures) and <code>ch10_generate.py</code> on a laptop; <code>ch10_imdb_encoder.py lora</code> on a GPU. Try exercises E1–E13.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/demos-ch10.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>

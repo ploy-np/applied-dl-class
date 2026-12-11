@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ch 6 · Object Detection and Image Segmentation · Applied Deep Learning</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body class="deck"
+      data-author="Asst Prof Dr Ploy N. Pratanwanich"
+      data-footer="2301458 · Applied Deep Learning · Ch 6"
+      data-pdf="pdf/ch06-detection-segmentation.pdf"
+      data-home="index.html">
+<div class="stage">
+
+<!-- ===================================================== OPENING (~8 min) -->
+<section class="slide title-slide">
+  <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+  <div class="title-block">
+    <div class="kicker">2301458 Applied Deep Learning · Chapter 6</div>
+    <h1>Object Detection and Image Segmentation</h1>
+    <div class="subtitle">Two-stage, one-stage and Transformer detectors; U-Net and Mask R-CNN</div>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+  <div class="credit">Companion to Chapter 6 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
+  <aside class="notes">About 2 h 20 min including a 10-minute break after Part 2. Timing: opening 8 · Part 1 30 · Part 2 25 · break 10 · Part 3 30 · Part 4 25 · fine-tuning, case study and wrap-up 12. Six live demos (IoU, anchor offsets, NMS, focal loss, AP, Dice): present from the browser, not the PDF. Students should know transfer learning from Chapter 5 (a pretrained backbone + a new head) and precision, recall and the PR curve from Chapter 1. Book-only material (the fine-tuning experiment, the case study, the Going-further slides) can be skipped if time is short.</aside>
+</section>
+
+<section class="slide">
+  <h2>Let's start with you</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="chat"></i> THINK · 2 MIN</div>
+      <p>Chapter 5 gave us a strong classifier: one label per image. Now one camera frame from the sorting belt shows <b>a bottle, two cans and a crumpled carton</b>, and a robot arm has to pick each one up.</p>
+      <p>(1) What should the model output, so that the arm can act on it?<br>(2) A person labelled the same frame. How would you score the model's answer against theirs?</p>
+    </div>
+    <div class="block info mt-lg fragment">
+      <div class="block-title">Today's big question</div>
+      <div class="block-body">How does a network say not only <b>what</b> is in an image, but <b>where</b> each object is, down to the pixel?</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. (1) A list of (class, box) pairs, one per object, of any length, possibly zero. For gripping a flat carton without touching its neighbour: the outline, a class per pixel. (2) Harder than it looks: the answer is a SET, so we must first match predicted boxes to true ones (IoU), then count hits and misses (precision, recall, AP). Both answers are today's plan.</aside>
+</section>
+
+<section class="slide">
+  <h2>By the end of today you can…</h2>
+  <div class="content">
+    <ol class="steps" style="font-size:22px">
+      <li><span>convert between <b>box formats</b>, compute <b>IoU</b> by hand, and derive why detectors regress \(\log(w/w_a)\) instead of the width</span></li>
+      <li><span>run <b>non-maximum suppression</b>, and tell its IoU threshold from the score threshold</span></li>
+      <li><span>explain how <b>R-CNN → Fast R-CNN → Faster R-CNN</b> each removed one bottleneck, and what the RPN and its anchors do</span></li>
+      <li><span>explain <b>one-stage detectors</b> (YOLO, RetinaNet), and why the <b>focal loss</b> reshapes cross-entropy</span></li>
+      <li><span>compute <b>average precision</b> from a ranked list, and say what mAP@0.5 and COCO's mAP@[.5:.95] measure</span></li>
+      <li><span>tell <b>semantic, instance and panoptic</b> segmentation apart, explain <b>U-Net</b>'s skips, and compute <b>Dice</b> and IoU for masks</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Where this chapter shows up <span class="sub">Each one: a pretrained backbone + a detection or segmentation head, fine-tuned on its own data</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card pink"><div class="icon-lg"><i data-icon="car"></i></div><h3>Thai licence plates</h3><p>YOLOv10 finds the plate, OCR reads Thai + Roman characters: 99.2% detection, on a small board.</p></div>
+      <div class="card pink"><div class="icon-lg"><i data-icon="heart"></i></div><h3>Siriraj Hospital</h3><p>3-D U-Nets segment aortic aneurysms in CT scans of 200 patients: Dice up to 0.97.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="taxi"></i></div><h3>Self-driving</h3><p>Waymo Open Dataset: 1,150 driving scenes with 2-D and 3-D boxes.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="health"></i></div><h3>Medical imaging</h3><p>nnU-Net configures itself; matched or beat specialists on most of 23 tasks.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="sun"></i></div><h3>Orchards</h3><p>Faster R-CNN counts mangoes and apples on trees: F1 above 0.9.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="globe"></i></div><h3>Mapping</h3><p>Buildings and roads segmented from satellite images (SpaceNet).</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="cart"></i></div><h3>Retail shelves</h3><p>Densely packed products that touch: where NMS struggles.</p></div>
+      <div class="card hero"><div class="icon-lg"><i data-icon="box"></i></div><h3>Running example</h3><p>The waste belt: a class <em>and a box</em> per item, an outline to grip.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Pink cards are Thai work: Meesad et al. (2025) on Thai ALPR; Siriapisith et al. (2022) at Siriraj, which also used pixel coordinates as inputs (the idea of today's case study). Book also lists document-layout detection (PubLayNet, 360,000 pages).</aside>
+</section>
+
+<section class="slide">
+  <h2>The ML Heartbeat, today <span class="sub">Same heart again: today the output y and the loss ℓ change shape</span></h2>
+  <div class="content">
+    <div class="cols wide-left">
+      <svg viewBox="0 0 600 500" width="500" aria-label="The ML Heartbeat with the prediction and the loss highlighted: today the output is a set of boxes or a mask">
+        <defs>
+          <marker id="hb-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1A2B4C"/></marker>
+          <marker id="hb-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3B5BA9"/></marker>
+          <marker id="hb-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        </defs>
+        <path d="M300 470 C 130 360, 25 260, 55 150 C 85 50, 230 25, 300 125 C 370 25, 515 50, 545 150 C 575 260, 470 360, 300 470 Z" fill="#FCE4EC"/>
+        <text x="190" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#EA4335">x</text>
+        <line x1="215" y1="358" x2="330" y2="358" stroke="#3B5BA9" stroke-width="3" marker-end="url(#hb-b)"/>
+        <text x="360" y="372" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#3B5BA9">y</text>
+        <text x="185" y="205" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#1A2B4C">θ</text>
+        <line x1="205" y1="222" x2="255" y2="262" stroke="#1A2B4C" stroke-width="3" marker-end="url(#hb-n)"/>
+        <circle cx="282" cy="287" r="34" fill="#fff" stroke="#1A2B4C" stroke-width="3"/>
+        <text x="282" y="301" text-anchor="middle" style="font-family:'Times New Roman',serif;font-size:40px;font-weight:700;fill:#1A2B4C">M</text>
+        <line x1="215" y1="335" x2="252" y2="310" stroke="#1A2B4C" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hb-n)"/>
+        <line x1="305" y1="262" x2="345" y2="222" stroke="#fff" stroke-width="5"/>
+        <rect x="342" y="160" width="62" height="62" rx="10" fill="#fff" stroke="#E0006C" stroke-width="4"/>
+        <text x="373" y="208" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:44px;fill:#2A9D8F">y</text>
+        <path d="M363 176 L373 166 L383 176" fill="none" stroke="#2A9D8F" stroke-width="3"/>
+        <circle cx="410" cy="192" r="6" fill="#E0006C"/>
+        <path d="M410 192 C 470 220, 470 320, 385 352" fill="none" stroke="#E0006C" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="385" cy="352" r="6" fill="#E0006C"/>
+        <text x="478" y="285" text-anchor="middle" style="font-family:KaTeX_Math,'Times New Roman',serif;font-style:italic;font-size:42px;fill:#E0006C">ℓ</text>
+      </svg>
+      <ul class="clean">
+        <li><span style="color:#EA4335;font-weight:700">x</span>: a belt image; <span style="color:#3B5BA9;font-weight:700">y</span>: boxes or masks drawn by people</li>
+        <li class="fragment"><b class="pink">ŷ</b>: a <b>set</b> of (class, box, score) of any length, or a class for <b>every pixel</b> (today's change)</li>
+        <li class="fragment"><b>M</b>: a pretrained backbone from Chapter 5 with a <b>new head</b>; no new building blocks</li>
+        <li class="fragment"><b class="pink">ℓ</b>: classification + box regression, two data terms in one loss; per-pixel CE + Dice for masks</li>
+        <li class="fragment">The new work is the <b>task formulation</b>: turn "find all objects" into problems we already know how to train</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">~1 min. Call back to Chapter 1's heartbeat. Nothing in the training loop changes. What changes is what an output is (a variable-length set) and how we score it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card <span class="sub">Today the task box and the evaluation box get new shapes</span></h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>image → a <b>set</b> of (class, box) pairs, or a class for every pixel. Supervision: boxes and masks drawn by people. Reduces to classification + box regression per candidate region, and classification per pixel</div>
+      <div><h4>Model</h4>grid → a pretrained CNN backbone (Ch 5) with detection heads: a region proposal network + a per-region head, or one dense head on a grid; for masks, an encoder–decoder with skip connections (U-Net)</div>
+      <div><h4>Loss</h4>\(\dataterm{\loss_{\text{cls}}}+\reg\,\dataterm{\loss_{\text{box}}}\): two data terms whose scales must be balanced; the focal loss reshapes CE (<span class="pill red">fix</span> background swamps the objects); for masks \(\dataterm{\text{CE}}\) and \(\dataterm{\text{Dice}}\)</div>
+      <div><h4>Evaluation</h4>IoU against the ground truth; mAP@0.5 (VOC) and mAP@[.5:.95] (COCO), per class over the whole test set; Dice and IoU for masks; photos of the same scene never in both training and test</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min. We complete the card at the end.</aside>
+</section>
+
+<!-- ===================================================== PART 1 (~30 min) -->
+<section class="slide divider" data-title="Boxes, IoU and NMS">
+  <p class="tagline">What a detector outputs, how good one box is, how a network predicts a box, and how duplicates are removed.</p>
+  <aside class="notes">Part 1 · ~30 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>What a detector outputs</h2>
+  <div class="content">
+    <p style="margin-top:0">A list of detections, each a <b>bounding box</b>, a <b>class</b> and a <b>score</b> in \([0,1]\). Any length, including zero: the output is a <span class="em">set</span>.</p>
+    <div class="cols wide-right" style="align-items:center">
+      <svg viewBox="0 0 400 290" width="330" class="chart" style="flex:none" aria-label="A bottle in a 640 by 480 image with its corners and centre marked">
+        <defs><marker id="bf-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+        <rect x="50" y="40" width="320" height="240" fill="#F4F6F8" stroke="#C4C9D0"/>
+        <line x1="50" y1="40" x2="390" y2="40" stroke="#5F6368" stroke-width="2" marker-end="url(#bf-a)"/><text x="384" y="30" style="font-size:16px;font-style:italic">x</text>
+        <line x1="50" y1="40" x2="50" y2="285" stroke="#5F6368" stroke-width="2" marker-end="url(#bf-a)"/><text x="30" y="282" style="font-size:16px;font-style:italic">y</text>
+        <text x="210" y="272" text-anchor="middle" style="font-size:14px;fill:#5F6368">640 × 480 image</text>
+        <rect x="196" y="136" width="48" height="70" rx="9" fill="#AECBFA"/><rect x="211" y="116" width="18" height="24" rx="3" fill="#AECBFA"/><rect x="209" y="112" width="22" height="7" rx="2" fill="#3B5BA9"/>
+        <rect x="188" y="112" width="64" height="96" fill="none" stroke="#E0006C" stroke-width="3"/>
+        <circle cx="188" cy="112" r="5" fill="#1A2B4C"/><text x="183" y="104" text-anchor="end" style="font-size:15px">(x₁, y₁)</text>
+        <circle cx="252" cy="208" r="5" fill="#1A2B4C"/><text x="258" y="225" style="font-size:15px">(x₂, y₂)</text>
+        <circle cx="220" cy="160" r="5" fill="#E0006C"/><text x="262" y="164" style="font-size:15px;fill:#E0006C">(c<tspan dy="4" style="font-size:11px">x</tspan><tspan dy="-4">, c</tspan><tspan dy="4" style="font-size:11px">y</tspan><tspan dy="-4">)</tspan></text>
+      </svg>
+      <table class="dt compare">
+        <tr><th>format</th><th>used by</th><th>the bottle</th></tr>
+        <tr><td><b>xyxy</b>: two corners \((x_1,y_1,x_2,y_2)\)</td><td>Pascal VOC, torchvision</td><td>(256, 144, 384, 336)</td></tr>
+        <tr class="fragment"><td><b>xywh</b>: corner + size \((x_1,y_1,w,h)\)</td><td>COCO JSON</td><td>(256, 144, 128, 192)</td></tr>
+        <tr class="fragment"><td><b>cxcywh</b>: centre + size, ÷ image size</td><td>YOLO text files</td><td>(0.5, 0.5, 0.2, 0.4)</td></tr>
+      </table>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">The most common bug in detection code</div>
+      <div class="block-body small">Converting is one line (\(x_2=x_1+w\), \(x_1=c_x-w/2\)); mixing formats up <b>fails silently</b>: boxes drawn in the wrong places. Image \(y\) grows <b>down</b>.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Check the YOLO row together: cx = 320/640 = 0.5, cy = 240/480 = 0.5, w = 128/640 = 0.2, h = 192/480 = 0.4. Learning check 1(a) asks for the reverse direction.</aside>
+</section>
+
+<section class="slide">
+  <h2>How good is one box? Intersection over union</h2>
+  <div class="content">
+    <p>We need one number that says how well a predicted box \(B_p\) agrees with the true box \(B_g\), and doesn't depend on the object's size:</p>
+    <div class="eq"><div class="eq-label">IoU, the Jaccard index (Eq. 6.1)</div>\[\mathrm{IoU}(B_p,B_g)=\frac{\text{area}(B_p\cap B_g)}{\text{area}(B_p\cup B_g)}=\frac{I}{\text{area}(B_p)+\text{area}(B_g)-I}\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Inclusion–exclusion</h3><p>The union is the two areas added, minus the overlap, which was counted twice.</p></div>
+      <div class="card fragment"><h3>0 to 1</h3><p>1 only when the boxes coincide, 0 when they don't touch. Too big is punished through the union, too small through the intersection.</p></div>
+      <div class="card hero fragment"><h3>Scale-invariant</h3><p>A ratio of areas: scale both boxes and IoU doesn't change. So a 10-pixel error matters <b>more on a small object</b>.</p></div>
+    </div>
+    <p class="fragment mt">A detection is a <b>true positive</b> when its class is right and its IoU with a true box is at least a threshold, traditionally <b>0.5</b>.</p>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Computing IoU <span class="sub">We know: each box as \((x_1,y_1,x_2,y_2)\), with \(x_1&lt;x_2\), \(y_1&lt;y_2\)</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[x_1^I=\max(x_1^p,x_1^g),\quad y_1^I=\max(y_1^p,y_1^g)\]</div><div class="why">left and top edges: the inner ones</div>
+      <div class="fragment" data-step="1">\[x_2^I=\min(x_2^p,x_2^g),\quad y_2^I=\min(y_2^p,y_2^g)\]</div><div class="why fragment" data-step="1">right and bottom: the inner ones</div>
+      <div class="fragment" data-step="2">\[I=\hero{\max(0,\,x_2^I-x_1^I)}\cdot\hero{\max(0,\,y_2^I-y_1^I)}\]</div><div class="why fragment" data-step="2">no overlap ⇒ width 0</div>
+      <div class="fragment" data-step="3">\[\mathrm{IoU}=I\,\big/\,\big(\text{area}(B_p)+\text{area}(B_g)-\hero{I}\big)\]</div><div class="why fragment" data-step="3">inclusion–exclusion</div>
+    </div>
+    <div class="block example mt fragment" data-step="4">
+      <div class="block-title">On the waste belt: \(B_g=(40,20,120,100)\), 80×80, area 6,400</div>
+      <div class="block-body small">Shift 10 px right and down, \(B_p=(50,30,130,110)\): overlap \((50,30,120,100)\), \(70\times70=4{,}900\), so \(\mathrm{IoU}=\dfrac{4{,}900}{6{,}400+6{,}400-4{,}900}=\dfrac{4{,}900}{7{,}900}=\mathbf{0.620}\).
+      <span class="fragment" data-step="5">Shift 20 px: overlap \(60\times60=3{,}600\), \(\mathrm{IoU}=3{,}600/9{,}200=\mathbf{0.391}\). A shift of a quarter of the width already drops it <b>below 0.5</b>.</span></div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. A handful of max, min and multiplications: cheap enough to run between millions of box pairs, which detectors do in training (matching anchors) and in NMS.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: drag a box</h2>
+  <div class="content top">
+    <div class="demo" data-demo="iou" data-pred="50,30,130,110"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Presets "shift 10 px" (0.620) and "shift 20 px" (0.391): the worked example. (2) "1.5× too wide": the your-turn on the next slide; let them compute first. (3) "half size, inside": IoU = 0.25 although the prediction is entirely on the object; the union is the big box. (4) Drag slowly from "exact" to the right: IoU falls fast. (5) Read the three formats as the box moves; xywh keeps w, h fixed while moving.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: a box that is too wide</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="pen"></i> YOUR TURN · 2 MIN</div>
+      <p>A prediction \(B_p=(40,20,160,100)\) has the right height and left edge, but is 1.5 times too wide. Compute its IoU with \(B_g=(40,20,120,100)\).</p>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="2"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">The overlap is \(B_g\) itself, 6,400; the union is the bigger box, \(120\cdot80=9{,}600\); \(\mathrm{IoU}=6{,}400/9{,}600=\mathbf{0.667}\).</div>
+    </div>
+    <p class="small muted fragment">Exercise E1(b): for any two boxes, \(\mathrm{IoU}\le\min(A_p,A_g)/\max(A_p,A_g)\). A box of the wrong size can never reach a high IoU, wherever it is placed.</p>
+  </div>
+  <aside class="notes">~2 min. Check it in the demo with the "1.5× too wide" preset.</aside>
+</section>
+
+<section class="slide">
+  <h2>Predicting a box: offsets from an anchor</h2>
+  <div class="content">
+    <p>The naive head outputs four pixel coordinates with a squared error. No successful detector does that. It starts from a <b>reference box</b> already roughly in place (a proposal, or an <b>anchor</b>), with centre \((x_a,y_a)\) and size \(w_a\times h_a\), and predicts a <b>correction</b> \(\symbf{t}=(t_x,t_y,t_w,t_h)\):</p>
+    <div>
+      <div class="eq"><div class="eq-label">Training targets (Eq. 6.2)</div>\[t_x=\frac{x-x_a}{w_a},\quad t_y=\frac{y-y_a}{h_a},\quad t_w=\log\frac{w}{w_a},\quad t_h=\log\frac{h}{h_a}\]</div>
+      <div class="eq fragment" style="margin-top:8px"><div class="eq-label">Decoding a prediction (Eq. 6.3)</div>\[x=x_a+t_x\,w_a,\quad y=y_a+t_y\,h_a,\quad w=w_a\,e^{t_w},\quad h=h_a\,e^{t_h}\]</div>
+    </div>
+    <ul class="clean mt">
+      <li class="fragment">The centre shift is in units of the anchor's <b>own size</b>: \(t_x=0.1\) means "move right by a tenth of the anchor's width", 30 pixels wide or 300</li>
+      <li class="fragment">The size is a <b>ratio</b>, and we take its log: \(t_w=0\) keep, \(t_w=\log2\approx0.69\) twice as wide, \(t_w=-0.69\) half as wide. Doubling and halving are the same distance from zero</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. Girshick et al. (2014) and Ren et al. (2015). The centre (x, y) and size (w, h) here are cxcywh in pixels.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why \(\log w\)? What goes wrong without it <span class="sub">We know: IoU is scale-invariant. A box \(k\) times too wide has 1-D overlap ratio \(1/k\), at any size</span></h2>
+  <div class="content">
+    <div class="derive tight">
+      <div>\[\text{raw error: }\abs{\hat w-w}\]</div><div class="why">\(\hat w=30\) for \(w=20\), or \(\hat w=210\) for \(w=200\)</div>
+      <div class="fragment" data-step="1">\[=10\ \text{in both cases}\]</div><div class="why fragment" data-step="1">the same loss …</div>
+      <div class="fragment" data-step="2">\[\text{1-D IoU: }\min(\hat w,w)/\max(\hat w,w)=\hero{0.667}\ \text{vs}\ \hero{0.952}\]</div><div class="why fragment" data-step="2">… very different quality</div>
+      <div class="fragment" data-step="3">\[\text{log error: }\abs{\log\hat w-\log w}=\abs{\log(\hat w/w)}\]</div><div class="why fragment" data-step="3">log of a quotient</div>
+      <div class="fragment" data-step="4">\[=\hero{0.405}\ \text{vs}\ \hero{0.049}\]</div><div class="why fragment" data-step="4">\(\log1.5\) and \(\log1.05\)</div>
+    </div>
+    <p class="fragment" data-step="5" style="margin:12px 0 0"><span class="em">So:</span> a loss on raw widths treats a 50% error on a small object like a 5% error on a big one, and big objects dominate training. A loss on \(\log w\) depends only on the <b>ratio</b> \(\hat w/w\), exactly what IoU cares about. Dividing the shift by \(w_a\) does the same for position.</p>
+  </div>
+  <aside class="notes">~3 min. Ask for the 1-D IoU values before revealing: 20/30 and 200/210. Exercise E2(c) repeats this with 100 vs 150 and 1,000 vs 1,050.</aside>
+</section>
+
+<section class="slide">
+  <h2>Why this design: \(\log w\), not \(w\)</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card blue"><h3>Scale invariance</h3><p>A box \(k\) times too big gets the same loss at every object size, matching IoU.</p></div>
+      <div class="card green fragment"><h3>Validity</h3><p>The decoded width \(w_ae^{t_w}\) is <b>positive for any real</b> \(t_w\): the network never has to learn to avoid negative widths.</p></div>
+      <div class="card yellow fragment"><h3>Easy targets</h3><p>The anchor is already close, so the targets are small numbers around 0: a well-scaled regression for a network with batch norm (Ch 3). Without it: output 300 for one object, 20 for another.</p></div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">Encoding the bottle against a tall anchor: centre (88, 64), size 64 × 128</div>
+      <div class="block-body small">The bottle \(B_g=(40,20,120,100)\) has centre \((80,60)\), size \(80\times80\):
+        \(t_x=\frac{80-88}{64}=-0.125,\ t_y=\frac{60-64}{128}=-0.031,\ t_w=\log\frac{80}{64}=0.223,\ t_h=\log\frac{80}{128}=-0.470\).
+        <span class="fragment">Read them: a little left and up, 25% wider, and shrink the height to \(e^{-0.470}=0.625\) of the anchor's.</span></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: encode and decode against an anchor</h2>
+  <div class="content top">
+    <div class="demo" data-demo="anchor"></div>
+  </div>
+  <aside class="notes">~3 min. (1) "t = 0": the prediction IS the anchor; IoU with the bottle is low. (2) "the targets t*": decoded box = the bottle exactly, IoU 1. (3) Move t_w from 0 to +0.693 and to −0.693: ×2 and ×0.5, symmetric steps. (4) "your turn" preset: decode (0.25, 0, log 1.5, 0); ask for the box before pressing it. Answer: centre (88 + 16, 64) = (104, 64), size 96 × 128, box (56, 0, 152, 128).</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: smooth-L1, why not squared error?</h2>
+  <div class="content">
+    <div class="cols wide-left" style="align-items:center">
+      <div>
+        <div class="eq"><div class="eq-label">Fast R-CNN's box loss, per coordinate, summed</div>\[\mathrm{smooth}_{L_1}(u)=\begin{cases}0.5\,u^2 & \abs{u}&lt;1\\ \abs{u}-0.5 & \text{otherwise}\end{cases}\qquad \frac{\dd}{\dd u}=\begin{cases}u & \abs{u}&lt;1\\ \sign(u) & \text{otherwise}\end{cases}\]</div>
+        <ul class="clean small mt">
+          <li class="fragment">The <b>Huber loss</b> of Chapter 2 with threshold 1. Near zero like MSE: the gradient shrinks as the box gets close</li>
+          <li class="fragment">Far from zero like L1: the gradient is <b>capped at ±1</b>. Early on, a few far-off proposals can't blow up training (with L2 the learning rate needed careful tuning)</li>
+          <li class="fragment">Noise models (Ch 1): Gaussian for small errors, Laplace for big ones. Later detectors use \(1-\mathrm{IoU}\) and variants, which measure what the metric measures</li>
+        </ul>
+      </div>
+      <svg viewBox="0 0 420 250" class="chart" style="width:100%;height:auto" aria-label="Squared error grows fast; smooth-L1 is quadratic near zero and linear beyond one">
+        <line class="axis" x1="40" y1="200" x2="380" y2="200"/><line class="axis" x1="208" y1="18" x2="208" y2="200"/>
+        <g text-anchor="middle" style="font-size:13px;fill:#5F6368"><text x="96" y="218">−2</text><text x="152" y="218">−1</text><text x="208" y="218">0</text><text x="264" y="218">1</text><text x="320" y="218">2</text><text x="396" y="205">u</text></g>
+        <path d="M40,26 L208,200 L376,26" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-dasharray="5 4"/>
+        <path d="M70.8,26 Q208,374 345.2,26" fill="none" stroke="#1A2B4C" stroke-width="2.5"/>
+        <path d="M40,55 L152,171 Q208,229 264,171 L376,55" fill="none" stroke="#E0006C" stroke-width="3.5"/>
+        <g style="font-size:14px;font-weight:600"><text x="350" y="36" style="fill:#1A2B4C">0.5u²</text><text x="300" y="132" style="fill:#E0006C">smooth-L1</text><text x="44" y="22" style="fill:#5F6368">|u|</text></g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Optional if short of time. torchvision's detectors use smooth-L1 (with a smaller threshold β = 1/9 in the RPN) or an L1 loss on the encoded offsets.</aside>
+</section>
+
+<section class="slide">
+  <h2>Too many boxes: non-maximum suppression</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <p class="small">A good detector fires on the same object several times: slightly shifted, slightly larger, all with high scores. NMS keeps one, greedily, <b>per class</b>:</p>
+        <ol class="steps" style="font-size:17px">
+          <li><span>Drop every box below the <b>score threshold</b></span></li>
+          <li class="fragment"><span>Sort the rest by score; <b>keep</b> the best box</span></li>
+          <li class="fragment"><span><b>Remove</b> every remaining box whose IoU with it exceeds the <b>NMS threshold</b> (typically 0.5): a duplicate</span></li>
+          <li class="fragment"><span>Repeat from step 2 with the boxes that are left</span></li>
+        </ol>
+      </div>
+      <div>
+<pre class="code" style="font-size:13.5px"><span class="k">def</span> <span class="f">nms</span>(boxes, scores, iou_thr=<span class="n">0.5</span>):
+    <span class="c"># boxes: (N,4) xyxy, scores: (N,)</span>
+    order = scores.<span class="f">argsort</span>(descending=<span class="k">True</span>)
+    keep = []
+    <span class="k">while</span> order.<span class="f">numel</span>() &gt; <span class="n">0</span>:
+        i = order[<span class="n">0</span>]                  <span class="c"># best remaining box</span>
+        keep.<span class="f">append</span>(<span class="f">int</span>(i))
+        ov = <span class="f">iou</span>(boxes[i][<span class="k">None</span>], boxes[order[<span class="n">1</span>:]])[<span class="n">0</span>]
+        order = order[<span class="n">1</span>:][ov &lt;= iou_thr]  <span class="c"># drop duplicates</span>
+    <span class="k">return</span> keep</pre>
+        <div class="code-cap">Listing 6.1 · the book's ch06_common.py</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. NMS is our third threshold-on-scores rule: Ch 1 thresholded one probability, Ch 5 a distance, NMS the overlap between scored boxes. Hand-written, not learned; DETR (Part 3) removes it. In torchvision: torchvision.ops.nms, or batched_nms for per-class NMS in one call.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: NMS step by step</h2>
+  <div class="content top">
+    <div class="demo" data-demo="nms" data-set="book"></div>
+  </div>
+  <aside class="notes">~5 min. Book example first, "Next step" three times. A .9 kept; IoU(A,B) = 5,250/7,312 = 0.72 &gt; 0.5 → B removed; C (0.00) and D (0.39) stay; then C kept; then D kept. Output {A, C, D}. (2) If D is a false alarm: lowering NMS to 0.35 removes it, but watch the crowded set. (3) Better: score threshold 0.5 drops D before NMS starts. (4) Switch to "crowded": at 0.5 → {A, B, E}: two bottles found. Lower NMS to 0.25: IoU(A,B) = 0.26 &gt; 0.25 → B is merged into A, a bottle lost. Raise score threshold to 0.5: E, a real can with a low score, disappears. Thresholds trade misses against duplicates.</aside>
+</section>
+
+<section class="slide">
+  <h2>Pitfall: NMS threshold versus score threshold</h2>
+  <div class="content">
+    <div class="block alert">
+      <div class="block-title">Common mistake</div>
+      <div class="block-body">
+        <div class="xline">"There are too many boxes, so lower the NMS threshold."</div>
+        <div class="cline fragment">The two thresholds answer different questions. The <b>score threshold</b>: which boxes are confident enough to report? The <b>NMS threshold</b>: how much may two boxes overlap before they count as the same object?</div>
+        <div class="cline fragment">NMS too low: crowded objects (bottles side by side, people in a crowd) are <b>merged</b>. Too high: duplicates survive. A weak box is a job for the score threshold.</div>
+        <div class="cline fragment">For computing mAP keep the score threshold <b>low</b> (torchvision: 0.05): the metric sweeps over all scores itself. For deployment, choose it on validation data for the precision you need.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Quick check</h2>
+  <div class="content">
+    <div class="poll">
+      <div class="question">Two bottles stand touching on the belt, but the detector reports only <b>one</b> box. The other box was there before NMS, with score 0.85. What do you change?</div>
+      <ol class="options" style="max-width:820px">
+        <li><b>A</b>Lower the score threshold</li>
+        <li class="correct fragment"><b>B</b>Raise the NMS IoU threshold</li>
+        <li><b>C</b>Lower the NMS IoU threshold</li>
+        <li><b>D</b>Train longer</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes">~1 min. The second box was suppressed as a "duplicate" because its IoU with the first exceeded the NMS threshold. A higher threshold lets overlapping boxes both survive. Its score (0.85) was fine, so the score threshold isn't the problem.</aside>
+</section>
+
+<!-- ===================================================== PART 2 (~25 min) -->
+<section class="slide divider" data-title="Two-stage detectors: the R-CNN family">
+  <p class="tagline">Propose a few thousand regions, then classify and refine each one. Three papers, one bottleneck removed by each.</p>
+  <aside class="notes">Part 2 · ~25 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The R-CNN family at a glance</h2>
+  <div class="content">
+    <svg viewBox="0 0 1150 400" width="1120" class="chart" aria-label="R-CNN runs a CNN on 2000 warped crops; Fast R-CNN runs the CNN once and crops the feature map with RoI pooling, but still uses selective search; Faster R-CNN learns the proposals with an RPN on the feature map">
+      <defs><marker id="rc-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <g style="font-size:15px" text-anchor="middle">
+        <!-- row 1: R-CNN -->
+        <text x="10" y="44" text-anchor="start" style="font-weight:700;font-size:17px">R-CNN</text><text x="10" y="64" text-anchor="start" style="fill:#5F6368">2014</text>
+        <rect x="140" y="20" width="115" height="52" rx="8" fill="#AECBFA"/><text x="197" y="51">image</text>
+        <rect x="280" y="20" width="115" height="52" rx="8" fill="#E8EAED"/><text x="337" y="42">selective</text><text x="337" y="61">search</text>
+        <rect x="420" y="20" width="115" height="52" rx="8" fill="#E8EAED"/><text x="477" y="42">2,000</text><text x="477" y="61">warped crops</text>
+        <rect x="560" y="20" width="115" height="52" rx="8" fill="#FDE7E9" stroke="#D93025" stroke-width="2.5"/><text x="617" y="42">CNN</text><text x="617" y="61" style="font-weight:700">× 2,000</text>
+        <rect x="700" y="20" width="115" height="52" rx="8" fill="#C6F6D5"/><text x="757" y="42">SVMs +</text><text x="757" y="61">box regr.</text>
+        <rect x="840" y="20" width="115" height="52" rx="8" fill="#FFE8A3"/><text x="897" y="42">classes,</text><text x="897" y="61">boxes</text>
+        <text x="975" y="51" text-anchor="start" style="fill:#D93025">≈ 13 s / image (GPU)</text>
+        <!-- row 2: Fast R-CNN -->
+        <text x="10" y="164" text-anchor="start" style="font-weight:700;font-size:17px">Fast R-CNN</text><text x="10" y="184" text-anchor="start" style="fill:#5F6368">2015</text>
+        <rect x="140" y="140" width="115" height="52" rx="8" fill="#AECBFA"/><text x="197" y="171">image</text>
+        <rect x="280" y="140" width="115" height="52" rx="8" fill="#C6F6D5"/><text x="337" y="162">CNN</text><text x="337" y="181" style="font-weight:700">once</text>
+        <rect x="560" y="140" width="115" height="52" rx="8" fill="#C6F6D5"/><text x="617" y="162">RoI</text><text x="617" y="181">pooling</text>
+        <rect x="700" y="140" width="115" height="52" rx="8" fill="#C6F6D5"/><text x="757" y="162">FC head:</text><text x="757" y="181">class + box</text>
+        <rect x="840" y="140" width="115" height="52" rx="8" fill="#FFE8A3"/><text x="897" y="162">classes,</text><text x="897" y="181">boxes</text>
+        <text x="475" y="160" style="fill:#5F6368;font-size:13px">feature map</text>
+        <rect x="400" y="212" width="150" height="46" rx="8" fill="#FDE7E9" stroke="#D93025" stroke-width="2.5"/><text x="475" y="232">selective search</text><text x="475" y="250" style="font-size:13px">CPU, ≈ 2 s / image</text>
+        <text x="975" y="171" text-anchor="start" style="fill:#5F6368">9× faster to train,</text><text x="975" y="190" text-anchor="start" style="fill:#5F6368">213× faster to test</text>
+        <!-- row 3: Faster R-CNN -->
+        <text x="10" y="304" text-anchor="start" style="font-weight:700;font-size:17px">Faster R-CNN</text><text x="10" y="324" text-anchor="start" style="fill:#5F6368">2015</text>
+        <rect x="140" y="280" width="115" height="52" rx="8" fill="#AECBFA"/><text x="197" y="311">image</text>
+        <rect x="280" y="280" width="115" height="52" rx="8" fill="#C6F6D5"/><text x="337" y="302">CNN</text><text x="337" y="321" style="font-weight:700">once</text>
+        <rect x="560" y="280" width="115" height="52" rx="8" fill="#C6F6D5"/><text x="617" y="302">RoI</text><text x="617" y="321">pooling</text>
+        <rect x="700" y="280" width="115" height="52" rx="8" fill="#C6F6D5"/><text x="757" y="302">FC head:</text><text x="757" y="321">class + box</text>
+        <rect x="840" y="280" width="115" height="52" rx="8" fill="#FFE8A3"/><text x="897" y="302">classes,</text><text x="897" y="321">boxes</text>
+        <text x="475" y="300" style="fill:#5F6368;font-size:13px">feature map</text>
+        <rect x="400" y="350" width="150" height="46" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2.5"/><text x="475" y="370">RPN on the</text><text x="475" y="388">feature map</text>
+        <text x="975" y="311" text-anchor="start" style="fill:#E0006C;font-weight:600">proposals almost free:</text><text x="975" y="330" text-anchor="start" style="fill:#E0006C">they reuse the features</text>
+      </g>
+      <g stroke="#5F6368" stroke-width="2" marker-end="url(#rc-a)" fill="none">
+        <line x1="255" y1="46" x2="276" y2="46"/><line x1="395" y1="46" x2="416" y2="46"/><line x1="535" y1="46" x2="556" y2="46"/><line x1="675" y1="46" x2="696" y2="46"/><line x1="815" y1="46" x2="836" y2="46"/>
+        <line x1="255" y1="166" x2="276" y2="166"/><line x1="395" y1="166" x2="556" y2="166"/><line x1="675" y1="166" x2="696" y2="166"/><line x1="815" y1="166" x2="836" y2="166"/>
+        <path d="M197 192 L197 235 L396 235"/><path d="M550 235 L617 235 L617 196"/>
+        <line x1="255" y1="306" x2="276" y2="306"/><line x1="395" y1="306" x2="556" y2="306"/><line x1="675" y1="306" x2="696" y2="306"/><line x1="815" y1="306" x2="836" y2="306"/>
+        <path d="M430 306 L430 346"/><path d="M550 373 L617 373 L617 336"/>
+      </g>
+    </svg>
+    <p class="center small muted">Red: the bottleneck each paper removed next. Pink: the learned replacement.</p>
+  </div>
+  <aside class="notes">~2 min. The overview; the next slides take one row each.</aside>
+</section>
+
+<section class="slide">
+  <h2>R-CNN (2014): a CNN on every region <span class="sub">Girshick et al., UC Berkeley: can AlexNet's features find objects? Pascal VOC 2010 mAP 35.1% → 53.7%</span></h2>
+  <div class="content">
+    <div class="cols c4 stretch">
+      <div class="card"><h3>1 · Proposals</h3><p><b>Selective search</b>, no learning: over-segment by colour and texture, merge neighbours step by step; every region along the way is a proposal. About <b>2,000</b> per image, all scales.</p></div>
+      <div class="card fragment"><h3>2 · Features</h3><p>Crop each, <b>warp</b> to 227×227, run the CNN (AlexNet; VGG-16 raised VOC 2007 mAP 58.5% → 66.0% at ~7× the compute).</p></div>
+      <div class="card fragment"><h3>3 · Classify</h3><p>Fine-tune as a \((K{+}1)\)-way classifier (IoU ≥ 0.5 = object), then one linear <b>SVM</b> per class (positives: true boxes only; negatives: IoU &lt; 0.3).</p></div>
+      <div class="card fragment"><h3>4 · Refine</h3><p>A linear regression per class predicts the offsets of Eq. 6.2 from the features.</p></div>
+    </div>
+    <div class="cols mt">
+      <div class="card red fragment"><h3>No joint loss</h3><p>Fine-tuning, SVMs and box regressors are trained one after another. (The source lecture's "total loss with λ = 1000": that λ is the <b>ridge penalty</b> of the box regressor.)</p></div>
+      <div class="card red fragment"><h3>Slow</h3><p>2,000 CNN passes per image: about <b>13 s</b> per image on a GPU, 53 s on a CPU.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Corrections from the source lecture: it said ResNet was used here, but ResNet came two years later; and the λ = 1000. The regions overlap heavily, so R-CNN computes the same convolutions again and again: the next paper's starting point.</aside>
+</section>
+
+<section class="slide">
+  <h2>Fast R-CNN (2015): share the convolutions</h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <div>
+        <ul class="clean small">
+          <li>Run the backbone <b>once</b> per image; crop each proposal from the <b>feature map</b></li>
+          <li class="fragment"><b>RoI pooling</b>: cut a region of any size into a fixed grid (7×7 cells) and max-pool each cell. Every region → the same tensor shape, ready for the FC head</li>
+          <li class="fragment">Two outputs per RoI: softmax over \(K+1\) classes, and 4 offsets per class, trained <b>together</b></li>
+        </ul>
+      </div>
+      <svg viewBox="0 0 460 200" width="460" class="chart" aria-label="A proposal of any size on the feature map is cut into a 3 by 3 grid and each cell is max-pooled into a fixed 3 by 3 output">
+        <defs><marker id="rp-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+        <g fill="#F0FDF4" stroke="#C6D9CC"><rect x="10" y="10" width="240" height="168"/></g>
+        <g stroke="#C6D9CC" stroke-width="1">
+          <line x1="34" y1="10" x2="34" y2="178"/><line x1="58" y1="10" x2="58" y2="178"/><line x1="82" y1="10" x2="82" y2="178"/><line x1="106" y1="10" x2="106" y2="178"/><line x1="130" y1="10" x2="130" y2="178"/><line x1="154" y1="10" x2="154" y2="178"/><line x1="178" y1="10" x2="178" y2="178"/><line x1="202" y1="10" x2="202" y2="178"/><line x1="226" y1="10" x2="226" y2="178"/>
+          <line x1="10" y1="34" x2="250" y2="34"/><line x1="10" y1="58" x2="250" y2="58"/><line x1="10" y1="82" x2="250" y2="82"/><line x1="10" y1="106" x2="250" y2="106"/><line x1="10" y1="130" x2="250" y2="130"/><line x1="10" y1="154" x2="250" y2="154"/>
+        </g>
+        <rect x="50" y="40" width="150" height="108" fill="rgba(224,0,108,.12)" stroke="#E0006C" stroke-width="3"/>
+        <g stroke="#E0006C" stroke-width="1.5" stroke-dasharray="4 3"><line x1="100" y1="40" x2="100" y2="148"/><line x1="150" y1="40" x2="150" y2="148"/><line x1="50" y1="76" x2="200" y2="76"/><line x1="50" y1="112" x2="200" y2="112"/></g>
+        <text x="130" y="196" text-anchor="middle" style="font-size:14px;fill:#5F6368">feature map + one proposal</text>
+        <line x1="262" y1="94" x2="318" y2="94" stroke="#5F6368" stroke-width="2" marker-end="url(#rp-a)"/><text x="290" y="84" text-anchor="middle" style="font-size:13px">max per cell</text>
+        <g fill="#C6F6D5" stroke="#fff" stroke-width="2"><rect x="330" y="50" width="30" height="30"/><rect x="360" y="50" width="30" height="30"/><rect x="390" y="50" width="30" height="30"/><rect x="330" y="80" width="30" height="30"/><rect x="360" y="80" width="30" height="30"/><rect x="390" y="80" width="30" height="30"/><rect x="330" y="110" width="30" height="30"/><rect x="360" y="110" width="30" height="30"/><rect x="390" y="110" width="30" height="30"/></g>
+        <text x="375" y="164" text-anchor="middle" style="font-size:14px;fill:#5F6368">fixed 3×3</text><text x="375" y="182" text-anchor="middle" style="font-size:13px;fill:#5F6368">(7×7 in the paper)</text>
+      </svg>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">One multi-task loss per RoI (Eq. 6.4)</div>\[\loss(p,u,\symbf{t}^u,\vv)=\dataterm{\loss_{\text{cls}}(p,u)}+\reg\,[u\ge1]\,\dataterm{\loss_{\text{box}}(\symbf{t}^u,\vv)}\]</div>
+    <p class="small fragment" style="margin:6px 0 0">\(u\): true class (0 = background); \(\loss_{\text{cls}}=-\log p_u\); \(\symbf{t}^u\): predicted offsets for class \(u\); \(\vv\): targets (Eq. 6.2); \(\loss_{\text{box}}\): smooth-L1 over 4 coordinates. <b>\([u\ge1]\)</b> switches the box loss off for background: there's no box to regress to.</p>
+    <p class="small muted fragment" style="margin:4px 0 0">With VGG-16: 9× faster to train, 213× faster to test than R-CNN, higher mAP. But selective search still takes ~2 s per image on a CPU: the bottleneck moved to the proposals.</p>
+  </div>
+  <aside class="notes">~4 min. RoI pooling rounds the region's coordinates to the grid, which matters for masks: RoIAlign later (Going further).</aside>
+</section>
+
+<section class="slide">
+  <h2>Faster R-CNN (2015): learn the proposals <span class="sub">Ren, He, Girshick, Sun: a region proposal network (RPN) on the feature map already computed</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1100 290" width="1080" class="chart" aria-label="A 3 by 3 window slides over a 60 by 40 feature map; at each position 9 anchors of 3 sizes and 3 shapes; for each anchor an objectness score and 4 offsets">
+      <defs><marker id="an-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <rect x="20" y="40" width="260" height="182" fill="#F0FDF4" stroke="#6B8174"/>
+      <g stroke="#C6D9CC"><line x1="46" y1="40" x2="46" y2="222"/><line x1="72" y1="40" x2="72" y2="222"/><line x1="98" y1="40" x2="98" y2="222"/><line x1="124" y1="40" x2="124" y2="222"/><line x1="150" y1="40" x2="150" y2="222"/><line x1="176" y1="40" x2="176" y2="222"/><line x1="202" y1="40" x2="202" y2="222"/><line x1="228" y1="40" x2="228" y2="222"/><line x1="254" y1="40" x2="254" y2="222"/>
+        <line x1="20" y1="66" x2="280" y2="66"/><line x1="20" y1="92" x2="280" y2="92"/><line x1="20" y1="118" x2="280" y2="118"/><line x1="20" y1="144" x2="280" y2="144"/><line x1="20" y1="170" x2="280" y2="170"/><line x1="20" y1="196" x2="280" y2="196"/></g>
+      <rect x="124" y="92" width="78" height="78" fill="rgba(224,0,108,.15)" stroke="#E0006C" stroke-width="3"/><rect x="150" y="118" width="26" height="26" fill="#E0006C" opacity=".55"/>
+      <text x="150" y="28" text-anchor="middle" style="font-size:15px;font-weight:600">feature map ≈ 60 × 40, stride 16</text>
+      <text x="150" y="246" text-anchor="middle" style="font-size:14px;fill:#E0006C">3 × 3 window slides over every position</text>
+      <path d="M202 131 L378 131" stroke="#5F6368" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#an-a)" fill="none"/>
+      <rect x="385" y="40" width="190" height="182" fill="#F4F6F8" stroke="#C4C9D0"/>
+      <g fill="none" stroke-width="2">
+        <g stroke="#3B5BA9"><rect x="460" y="111" width="40" height="40"/><rect x="451.7" y="116.9" width="56.6" height="28.3"/><rect x="465.9" y="102.7" width="28.3" height="56.6"/></g>
+        <g stroke="#6B8174"><rect x="445" y="96" width="70" height="70"/><rect x="430.5" y="106.25" width="99" height="49.5"/><rect x="455.25" y="81.5" width="49.5" height="99"/></g>
+        <g stroke="#E0006C"><rect x="430" y="81" width="100" height="100"/><rect x="409.5" y="95.5" width="141" height="71"/><rect x="444.5" y="60.5" width="71" height="141"/></g>
+      </g>
+      <circle cx="480" cy="131" r="4" fill="#1A2B4C"/>
+      <text x="480" y="28" text-anchor="middle" style="font-size:15px;font-weight:600">9 anchors at one position</text>
+      <text x="480" y="246" text-anchor="middle" style="font-size:14px;fill:#5F6368">3 sizes (128², 256², 512² px) × ratios 1:2, 1:1, 2:1</text>
+      <line x1="590" y1="131" x2="650" y2="131" stroke="#5F6368" stroke-width="2" marker-end="url(#an-a)"/>
+      <rect x="660" y="64" width="240" height="56" rx="8" fill="#FFE8A3"/><text x="780" y="90" text-anchor="middle" style="font-size:16px">9 <tspan style="font-weight:700">objectness</tspan> scores p<tspan dy="4" style="font-size:12px">i</tspan></text><text x="780" y="110" text-anchor="middle" style="font-size:13px;fill:#5F6368">object vs background, any class</text>
+      <rect x="660" y="134" width="240" height="56" rx="8" fill="#FFE8A3"/><text x="780" y="160" text-anchor="middle" style="font-size:16px">9 × 4 <tspan style="font-weight:700">offsets</tspan> t<tspan dy="4" style="font-size:12px">i</tspan></text><text x="780" y="180" text-anchor="middle" style="font-size:13px;fill:#5F6368">Eq. 6.2, relative to each anchor</text>
+      <text x="1000" y="120" text-anchor="middle" style="font-size:16px;font-weight:700;fill:#E0006C">≈ 21,600</text><text x="1000" y="142" text-anchor="middle" style="font-size:14px">anchors per</text><text x="1000" y="160" text-anchor="middle" style="font-size:14px">image</text>
+    </svg>
+    <ul class="clean small mt">
+      <li class="fragment">Objectness is <b>binary</b>: "is there something here worth a closer look?". The classes come in the second stage</li>
+      <li class="fragment">Then it's Fast R-CNN: the best proposals (NMS at 0.7, about <b>300</b> at test time) are RoI-pooled from the <b>same</b> feature map and classified</li>
+    </ul>
+  </div>
+  <aside class="notes">~4 min. A 1000×600 image at stride 16 gives about 60×40 positions: 60·40·9 = 21,600 anchors. Learning check 1(d) asks why the RPN is class-agnostic.</aside>
+</section>
+
+<section class="slide">
+  <h2>Training the RPN</h2>
+  <div class="content">
+    <div class="cols c3">
+      <div class="card green"><h3>Positive</h3><p>IoU &gt; 0.7 with some true box, or the best anchor for that box.</p></div>
+      <div class="card red"><h3>Negative</h3><p>IoU &lt; 0.3 with every true box: background.</p></div>
+      <div class="card"><h3>Ignored</h3><p>Everything in between: no loss.</p></div>
+    </div>
+    <div class="eq mt fragment"><div class="eq-label">The same template as Eq. 6.4 (Eq. 6.5)</div>\[\loss_{\text{RPN}}=\frac{1}{N_{\text{cls}}}\sum_i\dataterm{\loss_{\text{cls}}(p_i,p_i^*)}+\reg\,\frac{1}{N_{\text{reg}}}\sum_i p_i^*\,\dataterm{\mathrm{smooth}_{L_1}(\symbf{t}_i-\symbf{t}_i^*)}\]</div>
+    <ul class="clean small mt">
+      <li class="fragment">\(p_i^*\in\{0,1\}\): the anchor's label; binary CE; the factor \(p_i^*\) again restricts the box loss to positives</li>
+      <li class="fragment">\(N_{\text{cls}}=256\) anchors <b>sampled</b> per image (up to half positive); \(N_{\text{reg}}\approx2{,}400\) anchor positions; with \(\reg=10\) the two terms get roughly equal weight (and results are insensitive to \(\reg\) over a wide range)</li>
+      <li class="fragment">Trained <b>end to end</b> with the backbone and head. VGG-16: <b>5 fps</b> on a GPU, <b>73.2%</b> mAP on VOC 2007 (trained on VOC 07+12). torchvision's <code>fasterrcnn_resnet50_fpn</code> is this design with ResNet-50 + FPN</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min. The sampling of 256 anchors with up to half positives matters later: it is how two-stage detectors avoid the imbalance problem that one-stage detectors solve with the focal loss (Part 3). 69.9% when trained on VOC 2007 alone.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: two tasks, one loss</h2>
+  <div class="content">
+    <div class="eq">\[\loss=\dataterm{\loss_{\text{cls}}}+\reg\;[\text{positive}]\;\dataterm{\loss_{\text{box}}}\]</div>
+    <p class="small muted" style="margin:6px 0 0">Move 1 of the template: <b>choose</b> the data terms. A categorical (or Bernoulli) likelihood for the class, a robust regression loss for the offsets.</p>
+    <div class="cols c3 mt">
+      <div class="card hero fragment"><h3>\(\reg\) is an exchange rate</h3><p>Not a prior strength: both terms are data terms. \(\reg\) converts "nats of classification error" into "anchor-widths of box error". That's why \(N_{\text{cls}}\), \(N_{\text{reg}}\) put both sums on one scale <b>first</b>.</p></div>
+      <div class="card fragment"><h3>\(\reg\to0\)</h3><p>A classifier whose boxes never move from the anchors.</p></div>
+      <div class="card fragment"><h3>\(\reg\to\infty\)</h3><p>Boxes regressed with no idea which ones are objects.</p></div>
+    </div>
+    <p class="mt fragment">The indicator is the second design decision: background has no box, so it adds nothing to the box term. Choose \(\reg\) by <b>validation mAP</b>, the metric this loss serves.</p>
+  </div>
+  <aside class="notes">~2 min. Compare Chapter 1, where λ weighed a data term against a prior. Here both terms come from data, for two tasks sharing one network.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Shaoqing Ren, Kaiming He, Ross Girshick, Jian Sun, Microsoft Research. NeurIPS 2015.</p></div>
+      <div class="card"><h3>Problem</h3><p>Fast R-CNN's network took a fraction of a second per image; the hand-designed proposal step took about 2 s on a CPU.</p></div>
+      <div class="card"><h3>Key idea</h3><p>A small network shares the detector's feature map and predicts, at every position, objectness and offsets for \(k\) anchors. Proposals become almost free and are trained with the rest.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>5 fps with VGG-16 on a GPU; <b>73.2%</b> mAP on VOC 2007 (70.4% on VOC 2012) with 300 proposals instead of 2,000. The basis of winning ILSVRC and COCO 2015 detection entries.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>Detection became a single trainable network, and <b>anchors</b> became the default way to predict boxes for the next five years, in two-stage and one-stage detectors alike.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: RoIAlign and feature pyramids</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card blue"><h3>RoIAlign (Mask R-CNN, 2017)</h3><p>RoI pooling rounds coordinates to the grid twice (the region, then its cells). At stride 16, half a cell is <b>8 pixels</b> in the image: harmless for a label, bad for boxes and masks. RoIAlign samples at exact points with <b>bilinear interpolation</b>.</p></div>
+      <div class="card green fragment"><h3>Feature pyramid networks (FPN, 2017)</h3><p>Small objects nearly vanish on a stride-32 map; early high-resolution maps are semantically weak. A <b>top-down</b> path upsamples deep features and adds early ones through 1×1 <b>lateral</b> convs: every level has resolution <em>and</em> meaning. Each RoI is pooled from the level that matches its size.</p></div>
+    </div>
+    <p class="lead center mt fragment">The same top-down-plus-skip idea returns in Part 4 as the <span class="em">U-Net</span>.</p>
+  </div>
+  <aside class="notes">~2 min. Optional. He et al. (2017); Lin et al. (2017, FPN).</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 1</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><h3>(a) A YOLO label line reads <code>0 0.25 0.5 0.2 0.4</code> for a 640×480 image. Write the box in pixel xyxy.</h3>
+        <p class="answer fragment" data-step="2">\(c_x=160,\ c_y=240,\ w=128,\ h=192\), so \((96,144,224,336)\). Class 0 is the first YOLO class (label 1 in torchvision).</p></div>
+      <div class="card"><h3>(b) Compute the IoU of \((0,0,4,4)\) and \((2,2,6,6)\).</h3>
+        <p class="answer fragment" data-step="2">Overlap \(2\times2=4\); union \(16+16-4=28\); IoU \(=1/7\approx0.143\).</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(c) In the NMS example, which boxes survive with an NMS threshold of 0.75? With score threshold 0.5 and NMS 0.5?</h3>
+        <p class="answer fragment" data-step="2">0.75: all four (IoU(A,B) = 0.718 ≤ 0.75), a duplicate included. Score 0.5: D is dropped first, then NMS keeps {A, C}.</p></div>
+      <div class="card"><h3>(d) Why does the RPN predict a binary objectness score rather than the \(K\) classes?</h3>
+        <p class="answer fragment" data-step="2">It only finds things worth a closer look: coarse, plentiful anchors; class-agnostic is easier and shared by all classes. The second stage, with RoI-pooled features, decides the class.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="5"></span> <span class="small muted">&nbsp;Work alone, then compare with your neighbour.</span></div>
+  </div>
+  <aside class="notes">~5 min. (c) can be checked live in the NMS demo.</aside>
+</section>
+
+<section class="slide plain" style="background:var(--surface)">
+  <div class="content" style="align-items:center;text-align:center">
+    <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
+    <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
+    <p class="lead muted">Back in 10 minutes: look only once, and how to score a detector.</p>
+    <div class="mt"><span class="timer" data-minutes="10"></span></div>
+  </div>
+  <aside class="notes">10 min.</aside>
+</section>
+
+<!-- ===================================================== PART 3 (~30 min) -->
+<section class="slide divider" data-title="One-stage detectors and scoring a detector">
+  <p class="tagline">Predict every box in one pass, fix the imbalance in the loss, and turn a ranked list into one number: AP.</p>
+  <aside class="notes">Part 3 · ~30 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>YOLO (2016): detection as one regression <span class="sub">Redmon et al.: "You Only Look Once"</span></h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <svg viewBox="0 0 350 350" width="340" class="chart" aria-label="A 7 by 7 grid over the image; the cell containing the bottle's centre, in pink, is responsible for its box">
+        <rect x="20" y="20" width="308" height="308" fill="#F4F6F8"/>
+        <rect x="140" y="90" width="66" height="160" rx="12" fill="#AECBFA"/><rect x="161" y="62" width="24" height="32" rx="4" fill="#AECBFA"/>
+        <rect x="152" y="152" width="44" height="44" fill="rgba(224,0,108,.35)" stroke="#E0006C" stroke-width="3"/>
+        <rect x="132" y="58" width="82" height="196" fill="none" stroke="#E0006C" stroke-width="3"/>
+        <circle cx="173" cy="156" r="5" fill="#E0006C"/>
+        <g stroke="#9AA0A6" stroke-width="1.2"><line x1="64" y1="20" x2="64" y2="328"/><line x1="108" y1="20" x2="108" y2="328"/><line x1="152" y1="20" x2="152" y2="328"/><line x1="196" y1="20" x2="196" y2="328"/><line x1="240" y1="20" x2="240" y2="328"/><line x1="284" y1="20" x2="284" y2="328"/>
+          <line x1="20" y1="64" x2="328" y2="64"/><line x1="20" y1="108" x2="328" y2="108"/><line x1="20" y1="152" x2="328" y2="152"/><line x1="20" y1="196" x2="328" y2="196"/><line x1="20" y1="240" x2="328" y2="240"/><line x1="20" y1="284" x2="328" y2="284"/></g>
+        <rect x="20" y="20" width="308" height="308" fill="none" stroke="#5F6368" stroke-width="1.5"/>
+        <text x="174" y="346" text-anchor="middle" style="font-size:14px;fill:#5F6368">S × S = 7 × 7 grid</text>
+      </svg>
+      <div>
+        <ul class="clean small">
+          <li>The cell containing an object's <b>centre</b> is responsible for it</li>
+          <li class="fragment">Each cell predicts \(B\) boxes, each \((x,y,w,h,\text{conf})\), and <b>one</b> set of \(C\) class probabilities \(\Pr(\text{class}_c\mid\text{object})\)</li>
+          <li class="fragment">Output tensor \(S\times S\times(5B+C)\). Paper: \(S=7,B=2,C=20\): \(7\times7\times30=\mathbf{1{,}470}\) numbers, <b>one CNN pass</b></li>
+          <li class="fragment">conf is <em>defined</em> as \(\Pr(\text{object})\cdot\mathrm{IoU}^{\text{truth}}_{\text{pred}}\); test score \(=\Pr(\text{class}_c\mid\text{object})\cdot\text{conf}\), then NMS</li>
+        </ul>
+        <svg viewBox="0 0 560 70" width="560" class="chart mt fragment" aria-label="One cell's output: two boxes of five numbers and twenty class probabilities, thirty numbers">
+          <g style="font-size:13px" text-anchor="middle">
+            <g fill="#AECBFA"><rect x="0" y="8" width="26" height="26"/><rect x="28" y="8" width="26" height="26"/><rect x="56" y="8" width="26" height="26"/><rect x="84" y="8" width="26" height="26"/></g><rect x="112" y="8" width="26" height="26" fill="#FFE8A3"/>
+            <text x="13" y="26">x</text><text x="41" y="26">y</text><text x="69" y="26">w</text><text x="97" y="26">h</text><text x="125" y="26">c</text>
+            <g fill="#AECBFA"><rect x="146" y="8" width="26" height="26"/><rect x="174" y="8" width="26" height="26"/><rect x="202" y="8" width="26" height="26"/><rect x="230" y="8" width="26" height="26"/></g><rect x="258" y="8" width="26" height="26" fill="#FFE8A3"/>
+            <text x="159" y="26">x</text><text x="187" y="26">y</text><text x="215" y="26">w</text><text x="243" y="26">h</text><text x="271" y="26">c</text>
+            <rect x="292" y="8" width="260" height="26" fill="#C6F6D5"/><text x="422" y="26">Pr(class | obj) × 20</text>
+            <text x="142" y="56" style="fill:#5F6368">B = 2 boxes × 5</text><text x="422" y="56" style="fill:#5F6368">C = 20 · one cell: 5B + C = 30 numbers</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. Exercise E7(a) and learning check 2(a) practise the shape.</aside>
+</section>
+
+<section class="slide">
+  <h2>YOLO's loss, speed and weaknesses</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>One sum of squares</h3><p>Over all outputs, weighted: \(\reg_{\text{coord}}=5\) on box terms, \(\reg_{\text{noobj}}=0.5\) on the confidence of boxes in <b>empty</b> cells. Most cells are empty and would swamp the rest.</p></div>
+      <div class="card fragment"><h3>\(\sqrt w\), not \(w\)</h3><p>The same scale argument as our \(\log\): a 10-px error should cost more on a small box. Only weaker.</p></div>
+      <div class="card fragment"><h3>Fast</h3><p><b>45 fps</b>, a fast version 155, against 7 for Faster R-CNN (VGG-16) in the same comparison.</p></div>
+    </div>
+    <div class="cols mt">
+      <div class="card red fragment"><h3>The coarse grid</h3><p>One cell holds one class, so flocks of small objects are missed; localisation less precise: <b>63.4%</b> mAP on VOC 2007.</p></div>
+      <div class="block alert fragment">
+        <div class="block-title">Correction to the source lecture</div>
+        <div class="block-body small"><div class="xline">"One-stage detectors skip feature extraction."</div><div class="cline">They still run a CNN backbone, the same kind as Faster R-CNN. What they skip is the separate <b>region proposal</b> stage.</div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>The imbalance problem and the focal loss</h2>
+  <div class="content">
+    <p>One-stage detectors stayed less accurate than two-stage ones for two years. Lin et al. (FAIR) found the reason in the <b>loss</b>: a dense detector scores about <b>100,000</b> anchors per image, and only a handful cover an object. The RPN's sampling keeps a two-stage detector balanced; a one-stage detector applies CE to <b>all</b> of them.</p>
+    <p class="fragment">Write \(p_t\) for the probability given to the <b>true</b> class (\(p_t=p\) for an object, \(1-p\) for background). CE is \(-\log p_t\). Multiply it by a factor that vanishes for easy examples:</p>
+    <div class="eq fragment"><div class="eq-label">Focal loss (Eq. 6.6)</div>\[\mathrm{FL}(p_t)=-\alpha_t\,(1-p_t)^{\gamma}\log p_t\qquad\text{paper: }\gamma=2,\ \alpha_t=0.25\text{ for objects},\ 0.75\text{ for background}\]</div>
+    <ul class="clean small mt">
+      <li class="fragment">\((1-p_t)^\gamma\approx1\) for an example the model gets <b>wrong</b>, \(\approx0\) for one it already gets <b>right</b>: the training signal comes from the hard ones</li>
+      <li class="fragment">\(\gamma=0\): plain (weighted) CE. \(\alpha_t\) is the class weight of Chapter 1, a second, smaller correction</li>
+    </ul>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: who owns the loss?</h2>
+  <div class="content top">
+    <div class="demo" data-demo="focal" data-gamma="2"></div>
+  </div>
+  <aside class="notes">~4 min. (1) γ = 0: CE; 100,000 easy background anchors at p_t = 0.99 contribute 10⁵ · 0.01005 = 1,005; 100 hard objects at p_t = 0.5 contribute 69.3: background owns 94% of the loss. (2) γ = 2: background 0.10, objects 17.3: objects own 99.4%. That's the book's worked example. (3) Factor at p_t = 0.9: 100× smaller; at 0.5: only 4×. (4) Slide the easy p_t down to 0.9: even then γ = 2 hands the loss back to the objects. (5) γ = 5: almost only the hardest examples count, which are often mislabelled.</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: focal loss, reshape, don't add</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><h3>Move 2: reshape the data term</h3><p>No new term; the likelihood is the same Bernoulli per anchor. Each example's contribution is re-weighted by how well it is already fitted: a <span class="pill red">fix</span> for easy background swamping the gradient.</p></div>
+      <div class="card fragment"><h3>Two knobs</h3><p>\(\gamma\to0\): cross-entropy again. Large \(\gamma\): only the hardest examples count, often mislabelled ones. The paper found \(\gamma=2\) best, and robust for \(\gamma\in[0.5,5]\).</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Same imbalance, two fixes</div>
+      <div class="block-body small">Two-stage detectors fix it by <b>sampling</b> (256 anchors, up to half positive): move 2 on the <em>data</em>. RetinaNet fixes it in the <em>loss</em>. Both serve COCO mAP, and \(\gamma\), \(\alpha\) are chosen on it.</div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Exercise E5 derives FL/CE = p^γ for a background anchor.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">Focal Loss for Dense Object Detection</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Tsung-Yi Lin, Priya Goyal, Ross Girshick, Kaiming He, Piotr Dollár, Facebook AI Research. ICCV 2017, Best Student Paper.</p></div>
+      <div class="card"><h3>Problem</h3><p>One-stage detectors were fast but less accurate than two-stage ones.</p></div>
+      <div class="card"><h3>Key idea</h3><p>The cause is the imbalance between ~10⁵ easy background anchors and a few objects. Down-weight easy examples with \((1-p_t)^\gamma\).</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p><b>RetinaNet</b>, a plain one-stage detector with ResNet + FPN: <b>39.1 AP</b> on COCO test-dev in its best setting, ahead of every two-stage detector of the time.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>A "fast versus accurate" gap can be a loss-design problem. Used wherever positives are rare: dense detection, medical segmentation, anchor-free detectors.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Going further: SSD, anchor-free detectors and DETR</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>SSD (2016)</h3><p>Boxes from several feature maps: small objects from early, fine maps; large from deep, coarse ones. <b>Default boxes</b> are hand-designed per level (not learned from data, as the source lecture says; YOLOv2 clustered training boxes). SSD300: 59 fps, 74.3% mAP on VOC 2007.</p></div>
+      <div class="card fragment"><h3>FCOS: anchor-free (2019)</h3><p>Every feature-map position inside an object is a positive; predict the <b>four distances</b> to the box's sides, plus a "centerness" score that down-weights positions near the edges. No anchor sizes, no anchor–IoU matching.</p></div>
+      <div class="card hero fragment"><h3>DETR (2020)</h3><p>A Transformer (Ch 8) with 100 learned <b>object queries</b> outputs 100 (class, box) pairs at once, most "no object". A <b>Hungarian</b> one-to-one matching in the loss penalises duplicates, so <b>no NMS</b>, no anchors. 42.0 AP (R-50), but 500 training epochs and weak on small objects.</p></div>
+    </div>
+    <p class="small muted mt fragment">Their successors fixed both gaps: real-time Transformer detectors (RT-DETR) and NMS-free YOLOs (state of the art, at the end).</p>
+  </div>
+  <aside class="notes">~3 min. Optional.</aside>
+</section>
+
+<section class="slide">
+  <h2>Scoring a detector: precision and recall down a ranked list</h2>
+  <div class="content">
+    <p class="small">For <b>one class</b>, over the <b>whole test set</b>:</p>
+    <ol class="steps" style="font-size:19px">
+      <li><span>Collect that class's detections from every test image; sort by score, highest first</span></li>
+      <li class="fragment"><span>Go down the list. <b>TP</b> if IoU ≥ threshold (0.5 in VOC) with a true box of that class in the same image, <b>not already matched</b> by a higher-scoring detection. Otherwise <b>FP</b>: background, badly placed, or a second box on an object already found. Never-matched true boxes: <b>FN</b></span></li>
+      <li class="fragment"><span>After each detection, precision and recall <b>so far</b>:</span></li>
+    </ol>
+    <div class="eq fragment" data-step="3"><div class="eq-label">Precision and recall at rank k (Eq. 6.7)</div>\[P_k=\frac{\mathrm{TP}_k}{k},\qquad R_k=\frac{\mathrm{TP}_k}{G}\qquad\text{TP}_k\text{: true positives among the first }k;\ G\text{: true boxes of the class}\]</div>
+    <p class="fragment small">Going down the list = lowering the score threshold one detection at a time: the pairs \((R_k,P_k)\) trace the <b>PR curve</b> of Chapter 1. Recall only goes up; precision <b>zigzags</b>, dropping at every FP.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Average precision, and the dog example</h2>
+  <div class="content">
+    <div class="eq"><div class="eq-label">Interpolate, then take the area (Eq. 6.8)</div>\[p_{\text{interp}}(r)=\max_{k:\,R_k\ge r}P_k,\qquad \mathrm{AP}=\int_0^1p_{\text{interp}}(r)\,\dd r=\sum_{j}\big(r_{j}-r_{j-1}\big)\,p_{\text{interp}}(r_j)\]</div>
+    <p class="small" style="margin:4px 0 6px">(\(r_1&lt;r_2&lt;\dots\): the recall levels reached, \(r_0=0\).) Three images, \(G=4\) dogs (two in image 1, one each in 2 and 3), seven "dog" detections:</p>
+    <table class="dt compare" style="margin:0 auto;font-size:16px">
+      <tr><th>score</th><td>0.9</td><td>0.8</td><td>0.7</td><td>0.6</td><td>0.5</td><td>0.3</td><td>0.2</td></tr>
+      <tr><th>image</th><td>3</td><td>3</td><td>1</td><td>1</td><td>2</td><td>1</td><td>3</td></tr>
+      <tr><th>TP/FP</th><td class="good">TP</td><td class="bad">FP</td><td class="good">TP</td><td class="bad">FP</td><td class="good">TP</td><td class="bad">FP</td><td class="bad">FP</td></tr>
+      <tr class="fragment" data-step="1"><th>\(P_k\)</th><td>1/1</td><td>1/2</td><td>2/3</td><td>2/4</td><td>3/5</td><td>3/6</td><td>3/7</td></tr>
+      <tr class="fragment" data-step="1"><th>\(R_k\)</th><td>1/4</td><td>1/4</td><td>2/4</td><td>2/4</td><td>3/4</td><td>3/4</td><td>3/4</td></tr>
+    </table>
+    <div class="block example mt fragment" data-step="2">
+      <div class="block-title">Interpolate at the recall levels 0.25, 0.5, 0.75 (one dog is never found)</div>
+      <div class="block-body small">\(p_{\text{interp}}(0.25)=1,\ p_{\text{interp}}(0.5)=\max(\tfrac23,\tfrac24,\tfrac35,\dots)=\tfrac23,\ p_{\text{interp}}(0.75)=\max(\tfrac35,\tfrac36,\tfrac37)=0.6\).
+        <span class="fragment" data-step="3">\(\mathrm{AP}_{\text{dog}}=0.25\cdot1+0.25\cdot\tfrac23+0.25\cdot0.6=\mathbf{0.567}\). (The 11-point VOC 2007 rule: \(6.2/11=0.564\).)</span></div>
+    </div>
+  </div>
+  <aside class="notes">~4 min. The source lecture read 0.533 off its plot; the interpolated area is 0.567. The interpolation removes the zigzags: it's the curve you'd get by keeping, at each recall level, the best threshold. All-point AP is the VOC rule since 2010; VOC 2007 averaged p_interp at 11 recall levels 0, 0.1, …, 1.</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: AP from a ranked list</h2>
+  <div class="content top">
+    <div class="demo" data-demo="ap" data-preset="dog"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Dog example: the navy zigzag, the pink staircase, area 0.567. Toggle "11-point" to see the VOC 2007 points: 0.564. (2) Flip the 0.2 detection to TP: recall reaches 1, AP grows. (3) Raise G to 5 with nothing else changed: a missed object lowers every recall: AP drops. (4) Preset "your turn" (next slide): don't show it before they compute. (5) Preset "learning check": TP, FP, TP, TP → 0.625.</aside>
+</section>
+
+<section class="slide">
+  <h2>Your turn: rank a true detection higher</h2>
+  <div class="content">
+    <div class="think">
+      <div class="label"><i data-icon="pen"></i> YOUR TURN · 3 MIN</div>
+      <p>In the dog example, the 0.5 detection in image 2 is moved to a score of <b>0.95</b>, and nothing else changes. Recompute AP.</p>
+    </div>
+    <div class="mt"><span class="timer" data-minutes="3"></span></div>
+    <div class="block example mt fragment">
+      <div class="block-title">Answer</div>
+      <div class="block-body">Order TP, TP, FP, TP, FP, FP, FP; precisions at the three recall steps \(1,\ 1,\ 3/4\); \(\mathrm{AP}=0.25\,(1+1+0.75)=\mathbf{0.6875}\)</div>
+    </div>
+    <p class="lead center mt fragment">No box moved. Ranking the true detections higher raised AP: <span class="em">AP measures the ranking, not just the boxes</span>.</p>
+  </div>
+  <aside class="notes">~3 min. Check it with the demo preset.</aside>
+</section>
+
+<section class="slide">
+  <h2>From AP to mAP: which IoU threshold?</h2>
+  <div class="content">
+    <ul class="clean">
+      <li><b>mAP</b>: the mean of AP over the <b>classes</b>. AP is per class over the whole test set, not per image (the source lecture averaged over images; one image rarely has enough detections for a curve)</li>
+      <li class="fragment"><b>mAP@0.5</b> (Pascal VOC): one IoU threshold, 0.5</li>
+      <li class="fragment"><b>mAP@[.5:.95]</b> (COCO, often written just "AP"): repeat at <b>ten</b> thresholds 0.50, 0.55, …, 0.95 and average. Roughly right boxes score well at 0.5 and poorly at 0.9: it rewards <b>precise localisation</b></li>
+    </ul>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: comparing mAP@0.5 with COCO mAP</div>
+      <div class="block-body">
+        <div class="xline">"Our detector gets 62 mAP, so it beats the paper's 41."</div>
+        <div class="cline">Check which mAP. The two differ by <b>20 points or more</b> for the same model (our own run, later today: 98.5 vs 74.8). Also check dataset, split, image size, validation vs test-dev. Report both, plus COCO's AP for small, medium, large objects if size matters.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. A detector with 60 mAP@0.5 might have 35 mAP@[.5:.95].</aside>
+</section>
+
+<!-- ===================================================== PART 4 (~25 min) -->
+<section class="slide divider" data-title="Image segmentation">
+  <p class="tagline">A class for every pixel: from a classifier to a dense predictor, U-Net's skips, Mask R-CNN, and how to score a mask.</p>
+  <aside class="notes">Part 4 · ~25 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Three kinds of segmentation</h2>
+  <div class="content">
+    <svg viewBox="0 0 1100 250" width="1100" class="chart" aria-label="One belt image, four outputs: detection boxes; semantic, where touching bottles merge; instance, one mask per object; panoptic, every pixel with instances for things">
+      <defs>
+        <g id="sg-b1"><rect x="45" y="62" width="52" height="100" rx="12"/><rect x="62" y="36" width="18" height="30" rx="4"/></g>
+        <g id="sg-b2"><rect x="95" y="62" width="52" height="100" rx="12"/><rect x="112" y="36" width="18" height="30" rx="4"/></g>
+        <g id="sg-c"><circle cx="198" cy="120" r="32"/></g>
+      </defs>
+      <g text-anchor="middle" style="font-size:14px">
+        <!-- detection -->
+        <g transform="translate(10,20)">
+          <rect width="250" height="180" fill="#ECEFF1"/>
+          <use href="#sg-b1" fill="#AECBFA"/><use href="#sg-b2" fill="#AECBFA"/><use href="#sg-c" fill="#B0BEC5"/>
+          <g fill="none" stroke-width="3"><rect x="42" y="33" width="58" height="132" stroke="#E0006C"/><rect x="92" y="33" width="58" height="132" stroke="#E0006C"/><rect x="163" y="85" width="70" height="70" stroke="#3B5BA9"/></g>
+          <text x="66" y="28" style="fill:#E0006C;font-weight:700">bottle</text><text x="126" y="179" style="fill:#E0006C;font-weight:700">bottle</text><text x="198" y="80" style="fill:#3B5BA9;font-weight:700">can</text>
+          <text x="125" y="208" style="font-size:16px;font-weight:700">detection</text>
+        </g>
+        <!-- semantic -->
+        <g transform="translate(290,20)">
+          <rect width="250" height="180" fill="#CFD8DC"/>
+          <use href="#sg-b1" fill="#F48FB1"/><use href="#sg-b2" fill="#F48FB1"/><use href="#sg-c" fill="#90CAF9"/>
+          <text x="96" y="118" style="font-weight:700">bottle</text><text x="198" y="125" style="font-weight:700">can</text><text x="225" y="22">belt</text>
+          <text x="125" y="208" style="font-size:16px;font-weight:700">semantic</text>
+        </g>
+        <!-- instance -->
+        <g transform="translate(570,20)">
+          <rect width="250" height="180" fill="#FFFFFF" stroke="#E3E6EA"/>
+          <use href="#sg-b1" fill="#F48FB1"/><use href="#sg-b2" fill="#CE93D8"/><use href="#sg-c" fill="#90CAF9"/>
+          <text x="71" y="110" style="font-weight:700">bottle</text><text x="71" y="128" style="font-weight:700">1</text><text x="121" y="110" style="font-weight:700">bottle</text><text x="121" y="128" style="font-weight:700">2</text><text x="198" y="125" style="font-weight:700">can 1</text>
+          <text x="125" y="208" style="font-size:16px;font-weight:700">instance</text>
+        </g>
+        <!-- panoptic -->
+        <g transform="translate(850,20)">
+          <rect width="250" height="180" fill="#CFD8DC"/>
+          <use href="#sg-b1" fill="#F48FB1"/><use href="#sg-b2" fill="#CE93D8"/><use href="#sg-c" fill="#90CAF9"/>
+          <text x="71" y="110" style="font-weight:700">bottle</text><text x="71" y="128" style="font-weight:700">1</text><text x="121" y="110" style="font-weight:700">bottle</text><text x="121" y="128" style="font-weight:700">2</text><text x="198" y="125" style="font-weight:700">can 1</text><text x="200" y="22">belt (stuff)</text>
+          <text x="125" y="208" style="font-size:16px;font-weight:700">panoptic</text>
+        </g>
+      </g>
+    </svg>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Semantic</h3><p>A class for every pixel. Two touching bottles become <b>one</b> "bottle" blob: objects aren't separated.</p></div>
+      <div class="card fragment"><h3>Instance</h3><p>A separate mask per <b>object</b>, as in detection but with outlines. Background isn't labelled.</p></div>
+      <div class="card fragment"><h3>Panoptic</h3><p>Both: every pixel gets a class; countable <b>things</b> also get an instance id; amorphous <b>stuff</b> (sky, road, belt) only a class.</p></div>
+    </div>
+    <p class="small center fragment" style="margin:8px 0 0">Task formulation: semantic = <b>classification per pixel</b> (CE summed over \(H\times W\)); instance = <b>detection + a binary mask per box</b>.</p>
+  </div>
+  <aside class="notes">~3 min. Panoptic segmentation: Kirillov et al. (2019). Learning check 2(e): to count bottles, semantic segmentation isn't enough.</aside>
+</section>
+
+<section class="slide">
+  <h2>From a classifier to a dense predictor</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start">
+      <div>
+        <ul class="clean small">
+          <li>A classification CNN shrinks 224×224 to a 7×7 map, then to one vector. We need an output <b>as large as the input</b></li>
+          <li class="fragment"><b>Fully convolutional networks</b> (FCN, 2015): replace the dense layers by 1×1 convs (Ch 5: a dense layer at every position) → a coarse map of class scores</li>
+          <li class="fragment">Upsample it with a learned <b>transposed convolution</b>: every input value <b>stamps</b> a scaled copy of the kernel onto a larger output. FCN: mean IoU <b>62.2%</b> on VOC 2012, 20% relative better than the previous best</li>
+        </ul>
+      </div>
+      <div class="fragment">
+        <div style="display:flex;align-items:center;gap:16px;justify-content:center">
+          <div class="center"><table class="mgrid sm"><tr><td class="g">1</td><td class="g">2</td></tr><tr><td class="g">3</td><td class="g">4</td></tr></table><p class="small muted">input 2×2</p></div>
+          <div class="center"><table class="mgrid sm"><tr><td class="pk">1</td><td class="pk">2</td></tr><tr><td class="pk">0</td><td class="pk">1</td></tr></table><p class="small muted">kernel, stride 2</p></div>
+          <div class="center"><table class="mgrid sm"><tr><td class="g">1</td><td class="g">2</td><td>2</td><td>4</td></tr><tr><td class="g">0</td><td class="g">1</td><td>0</td><td>2</td></tr><tr><td>3</td><td>6</td><td class="g">4</td><td class="g">8</td></tr><tr><td>0</td><td>3</td><td class="g">0</td><td class="g">4</td></tr></table><p class="small muted">output 4×4: each block = value × kernel</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="block alert mt fragment">
+      <div class="block-title">The problem is detail</div>
+      <div class="block-body small">The coarse map knows <b>what</b> is there (large receptive fields, Ch 4) but has lost <b>where</b> the edges are: a stride-32 map has one value per 32×32 block. Upsampling can't bring back information that's gone. The early, high-resolution layers still have it.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Output size of a transposed conv without padding: (n − 1)s + f = (2 − 1)·2 + 2 = 4. A kernel of all ones would be nearest-neighbour upsampling; the network learns a better kernel.</aside>
+</section>
+
+<section class="slide">
+  <h2>U-Net (2015) <span class="sub">Ronneberger, Fischer, Brox: cell images in biology, with tens of training images, not thousands</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1000 370" width="900" class="chart" style="flex:none;margin:0 auto" aria-label="The U-Net of the book's experiment at 128 by 128 input: the encoder halves resolution and doubles channels 16, 32, 64, a 128-channel bottleneck at 16 by 16, the decoder mirrors it, and skip connections copy encoder features across to be concatenated">
+      <defs>
+        <marker id="un-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker>
+        <marker id="un-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker>
+        <marker id="un-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9AA0A6"/></marker>
+      </defs>
+      <g style="font-size:15px" text-anchor="middle">
+        <rect x="20" y="30" width="10" height="80" fill="#AECBFA"/><text x="25" y="22">RGB</text>
+        <rect x="70" y="30" width="16" height="80" fill="#C6F6D5" stroke="#6B8174"/><text x="78" y="22">16</text>
+        <rect x="140" y="135" width="24" height="60" fill="#C6F6D5" stroke="#6B8174"/><text x="152" y="127">32</text>
+        <rect x="215" y="225" width="36" height="44" fill="#C6F6D5" stroke="#6B8174"/><text x="233" y="217">64</text>
+        <rect x="420" y="305" width="56" height="32" fill="#C6F6D5" stroke="#6B8174"/><text x="448" y="358">128 channels, 16 × 16: the bottleneck</text>
+        <rect x="640" y="225" width="18" height="44" fill="#E3E6EA" stroke="#9AA0A6"/><rect x="658" y="225" width="18" height="44" fill="#C6F6D5" stroke="#6B8174"/><text x="684" y="264" text-anchor="start">64+64 → 64</text>
+        <rect x="720" y="135" width="12" height="60" fill="#E3E6EA" stroke="#9AA0A6"/><rect x="732" y="135" width="12" height="60" fill="#C6F6D5" stroke="#6B8174"/><text x="752" y="190" text-anchor="start">32+32 → 32</text>
+        <rect x="800" y="30" width="8" height="80" fill="#E3E6EA" stroke="#9AA0A6"/><rect x="808" y="30" width="8" height="80" fill="#C6F6D5" stroke="#6B8174"/><text x="808" y="22">16+16 → 16</text>
+        <rect x="890" y="40" width="12" height="60" fill="#FFE8A3" stroke="#C9A227"/><text x="935" y="66" text-anchor="start">2</text><text x="905" y="125">logits</text><text x="905" y="143">per pixel</text>
+      </g>
+      <g stroke-width="2.2" fill="none">
+        <line x1="30" y1="70" x2="66" y2="70" stroke="#5F6368" marker-end="url(#un-a)"/>
+        <path d="M78 110 L148 132" stroke="#E0006C" marker-end="url(#un-p)"/><path d="M152 195 L228 222" stroke="#E0006C" marker-end="url(#un-p)"/><path d="M233 269 L416 318" stroke="#E0006C" marker-end="url(#un-p)"/>
+        <path d="M476 318 L652 272" stroke="#3B5BA9" marker-end="url(#un-a)"/><path d="M667 225 L730 198" stroke="#3B5BA9" marker-end="url(#un-a)"/><path d="M738 135 L806 113" stroke="#3B5BA9" marker-end="url(#un-a)"/>
+        <line x1="816" y1="70" x2="886" y2="70" stroke="#5F6368" marker-end="url(#un-a)"/>
+        <line x1="88" y1="70" x2="796" y2="70" stroke="#9AA0A6" stroke-dasharray="7 5" marker-end="url(#un-g)"/>
+        <line x1="166" y1="165" x2="716" y2="165" stroke="#9AA0A6" stroke-dasharray="7 5" marker-end="url(#un-g)"/>
+        <line x1="253" y1="247" x2="636" y2="247" stroke="#9AA0A6" stroke-dasharray="7 5" marker-end="url(#un-g)"/>
+      </g>
+      <g style="font-size:14px;fill:#5F6368" text-anchor="middle">
+        <text x="440" y="62">128 × 128: copy and concatenate</text><text x="440" y="157">64 × 64</text><text x="440" y="239">32 × 32</text>
+        <text x="100" y="134" style="fill:#E0006C">pool</text><text x="178" y="222" style="fill:#E0006C">pool</text><text x="320" y="306" style="fill:#E0006C">pool</text>
+        <text x="580" y="306" style="fill:#3B5BA9">up</text><text x="850" y="62">1×1</text>
+      </g>
+    </svg>
+    <ul class="clean small" style="columns:2;column-gap:40px;margin-top:6px">
+      <li class="fragment"><b>Encoder</b>: two 3×3 convs + ReLU, a 2×2 max pool: \(H,W\) halve, channels double. Learns <b>what</b></li>
+      <li class="fragment"><b>Decoder</b>: a 2×2 transposed conv doubles \(H,W\), halves channels; two 3×3 convs</li>
+      <li class="fragment"><b class="pink">Skips</b>: copy each encoder output across and <b>concatenate</b>: coarse "what" from below + fine <b>"where"</b> from across</li>
+      <li class="fragment"><b>Head</b>: a 1×1 conv, class scores at every pixel</li>
+    </ul>
+  </div>
+  <aside class="notes">~4 min. The network of the book's experiment (128×128 input). Grey half = copied encoder features, green half = upsampled features. Exercise E7(c) asks for the shapes after each concatenation: (128,32,32), (64,64,64), (32,128,128).</aside>
+</section>
+
+<section class="slide">
+  <h2>U-Net in code; concatenate versus add</h2>
+  <div class="content">
+    <div class="cols" style="align-items:start;grid-template-columns:1.25fr 1fr">
+<pre class="code" style="font-size:14.5px"><span class="k">def</span> <span class="f">forward</span>(self, x):              <span class="c"># x: (N,3,128,128)</span>
+    feats = []
+    <span class="k">for</span> d <span class="k">in</span> self.down:              <span class="c"># 3 encoder blocks</span>
+        x = <span class="f">d</span>(x)
+        feats.<span class="f">append</span>(x)              <span class="c"># keep for the skips</span>
+        x = F.<span class="f">max_pool2d</span>(x, <span class="n">2</span>)       <span class="c"># halve H and W</span>
+    x = self.<span class="f">mid</span>(x)                 <span class="c"># (N,128,16,16)</span>
+    <span class="k">for</span> up, dec, skip <span class="k">in</span> <span class="f">zip</span>(self.up, self.dec,
+                             <span class="f">reversed</span>(feats)):
+        x = <span class="f">up</span>(x)                    <span class="c"># 2x H, W</span>
+        x = torch.<span class="f">cat</span>([skip, x], <span class="n">1</span>)  <span class="c"># skip connection</span>
+        x = <span class="f">dec</span>(x)
+    <span class="k">return</span> self.<span class="f">head</span>(x)            <span class="c"># (N,2,128,128) logits</span></pre>
+      <div>
+        <div class="card blue fragment"><h3>ResNet (Ch 5) <b>adds</b></h3><p>\(\vx+F(\vx)\): a short path for the <b>gradient</b>.</p></div>
+        <div class="card green mt fragment"><h3>U-Net <b>concatenates</b></h3><p>Early features into late layers: <b>information</b> the bottleneck threw away. Both are shortcuts across depth, for different reasons.</p></div>
+        <p class="small muted mt fragment">The original used unpadded convs (572×572 in → 388×388 out, tiled); modern code pads, so the output has the input's size.</p>
+      </div>
+    </div>
+    <div class="code-cap">Listing 6.2 · the book's ch06_unet_pets.py (trimmed)</div>
+  </div>
+  <aside class="notes">~2 min. torch.cat along dim 1 = channels: (N,64,32,32) + (N,64,32,32) → (N,128,32,32).</aside>
+</section>
+
+<section class="slide">
+  <h2>Do the skips matter? Pets versus background <span class="sub">Oxford-IIIT Pet masks: 1,500 training images at 128 px, 10 epochs, CPU; 1,000 test photos</span></h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <table class="dt compare" style="font-size:16px">
+        <tr><th></th><th>Dice</th><th>IoU</th><th>pixel acc.</th><th>outline</th></tr>
+        <tr><td class="rowhead">U-Net, CE</td><td>87.6</td><td>78.0</td><td>89.6</td><td class="good fragment" data-step="2">72.3</td></tr>
+        <tr><td class="rowhead">U-Net, 0.5 Dice + 0.5 CE</td><td>87.7</td><td>78.2</td><td>89.7</td><td class="fragment" data-step="2">72.8</td></tr>
+        <tr><td class="rowhead">no skip connections, CE</td><td class="fragment" data-step="1">87.5</td><td class="fragment" data-step="1">77.8</td><td class="fragment" data-step="1">89.5</td><td class="bad fragment" data-step="2">70.6</td></tr>
+      </table>
+      <figure class="fig"><img src="assets/fig/ch06/ch06-unet-results.png" style="width:360px" alt="Three pet photos, their true masks, U-Net predictions and no-skip predictions"><figcaption>Photos: Oxford-IIIT Pet, CC BY-SA 4.0.</figcaption></figure>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Dice and IoU pooled over all test pixels; "outline" = pixel accuracy within 3 px of the true boundary (15% of the pixels). One run each.</p>
+    <ul class="clean small mt">
+      <li class="fragment" data-step="1">Overall Dice hardly moves without the skips: most pixels are deep inside the animal or the background, where coarse features suffice</li>
+      <li class="fragment" data-step="2">At the <b>boundary</b> it shows: 72.3 vs 70.6, blobbier outlines. A deeper encoder on high-resolution scans widens the gap</li>
+      <li class="fragment">Dice loss: no gain, the pet covers 42% of pixels (no imbalance). Per-image mean Dice <b>86.1</b>, not 87.6: pooling hides the small animals</li>
+    </ul>
+  </div>
+  <aside class="notes">~4 min. Ask before revealing the third row: "what will removing the skips cost?" Most will expect a lot. The honest result is more modest, and instructive. Note the per-image vs pooled Dice: exercise E6(b) and the pitfall list.</aside>
+</section>
+
+<section class="slide">
+  <h2>Instance segmentation: Mask R-CNN (2017) <span class="sub">He, Gkioxari, Dollár, Girshick: one branch added to Faster R-CNN</span></h2>
+  <div class="content">
+    <svg viewBox="0 0 1100 200" width="1080" class="chart" aria-label="Mask R-CNN: image, backbone with FPN, RPN proposals, RoIAlign, then a box head for class and offsets and a mask head for 28 by 28 masks per class">
+      <defs><marker id="mr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs>
+      <g text-anchor="middle" style="font-size:15px">
+        <rect x="10" y="74" width="110" height="52" rx="8" fill="#AECBFA"/><text x="65" y="105">image</text>
+        <rect x="160" y="74" width="140" height="52" rx="8" fill="#C6F6D5"/><text x="230" y="96">backbone</text><text x="230" y="115">+ FPN</text>
+        <rect x="340" y="74" width="130" height="52" rx="8" fill="#C6F6D5"/><text x="405" y="96">RPN</text><text x="405" y="115">proposals</text>
+        <rect x="510" y="74" width="130" height="52" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2.5"/><text x="575" y="96">RoIAlign</text><text x="575" y="115" style="font-size:13px">per RoI</text>
+        <rect x="700" y="14" width="170" height="52" rx="8" fill="#C6F6D5"/><text x="785" y="36">box head</text><text x="785" y="55" style="font-size:13px">FC layers</text>
+        <rect x="700" y="134" width="170" height="52" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2.5"/><text x="785" y="156">mask head</text><text x="785" y="175" style="font-size:13px">small fully conv. net</text>
+        <rect x="910" y="14" width="180" height="52" rx="8" fill="#FFE8A3"/><text x="1000" y="36">class (softmax)</text><text x="1000" y="55">+ box offsets</text>
+        <rect x="910" y="134" width="180" height="52" rx="8" fill="#FFE8A3"/><text x="1000" y="156">28 × 28 mask</text><text x="1000" y="175">per class (sigmoid)</text>
+      </g>
+      <g stroke="#5F6368" stroke-width="2" fill="none" marker-end="url(#mr-a)">
+        <line x1="120" y1="100" x2="156" y2="100"/><line x1="300" y1="100" x2="336" y2="100"/><line x1="470" y1="100" x2="506" y2="100"/>
+        <path d="M640 100 L670 100 L670 40 L696 40"/><path d="M670 100 L670 160 L696 160"/>
+        <line x1="870" y1="40" x2="906" y2="40"/><line x1="870" y1="160" x2="906" y2="160"/>
+      </g>
+    </svg>
+    <div class="cols mt">
+      <div class="card fragment"><h3>RoIAlign, not RoI pooling</h3><p>A mask needs pixel-accurate alignment between the RoI and the feature map: no rounding.</p></div>
+      <div class="card fragment"><h3>One binary mask per class</h3><p>Per-pixel <b>sigmoid</b>; the loss uses only the mask of the RoI's <b>true</b> class. Classes don't compete for pixels: the class branch already decided.</p></div>
+    </div>
+    <div class="eq mt fragment">\[\loss=\dataterm{\loss_{\text{cls}}}+\dataterm{\loss_{\text{box}}}+\dataterm{\loss_{\text{mask}}},\qquad \loss_{\text{mask}}=\text{binary CE averaged over the }28\times28\text{ pixels}\]</div>
+    <p class="small muted fragment" style="margin:6px 0 0">About 5 fps; 35.7 mask AP on COCO test-dev, beating every single-model COCO 2016 entry, winners included. With a keypoint head, the same network estimates human poses.</p>
+  </div>
+  <aside class="notes">~3 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Measuring masks: IoU and Dice</h2>
+  <div class="content">
+    <p class="small" style="margin-top:0">Predicted mask \(\hat M\), true mask \(M\), both sets of pixels; TP, FP, FN count pixels:</p>
+    <div class="eq"><div class="eq-label">Eq. 6.9</div>\[\mathrm{IoU}=\frac{\abs{\hat M\cap M}}{\abs{\hat M\cup M}}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}+\mathrm{FN}},\qquad \mathrm{Dice}=\frac{2\abs{\hat M\cap M}}{\abs{\hat M}+\abs{M}}=\frac{2\,\mathrm{TP}}{2\,\mathrm{TP}+\mathrm{FP}+\mathrm{FN}}\]</div>
+    <div class="cols c3 mt">
+      <div class="card fragment"><h3>Dice is F1</h3><p>The F1 of Chapter 1 over pixels; \(\mathrm{Dice}=2\,\mathrm{IoU}/(1+\mathrm{IoU})\): same ranking, a more forgiving number.</p></div>
+      <div class="card red fragment"><h3>No true negatives</h3><p>On an image that is 95% background, predicting "background" everywhere has pixel accuracy <b>95%</b>, and Dice <b>0</b>.</p></div>
+      <div class="card fragment"><h3>Mean IoU</h3><p>The semantic-segmentation summary: IoU per class, pooled over all test pixels, averaged over classes.</p></div>
+    </div>
+    <div class="block example mt fragment">
+      <div class="block-title">From pixel counts</div>
+      <div class="block-body small">TP = 30, FP = 10, FN = 20: \(\mathrm{IoU}=30/60=0.5\), \(\mathrm{Dice}=60/90=0.667\). Check: \(2\cdot0.5/1.5=0.667\) ✓</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Proof that Dice = F1 (Going further box in the book): F1 = 2/(1/P + 1/R) with P = |M̂∩M|/|M̂|, R = |M̂∩M|/|M|; multiply through by |M̂∩M|. Then |M̂| + |M| = |M̂∪M| + |M̂∩M| gives Dice = 2 IoU/(1 + IoU). Exercise E6(a).</aside>
+</section>
+
+<section class="slide">
+  <h2>Live demo: score a mask</h2>
+  <div class="content top">
+    <div class="demo" data-demo="dice" data-object="big"></div>
+  </div>
+  <aside class="notes">~4 min. (1) Big object: shift and grow the prediction; IoU and Dice move together, Dice always above IoU (check row). (2) "predict all background" on the big object: accuracy ~60%, Dice 0. (3) Switch to the small lesion, then "predict all background": accuracy ~98%, Dice 0: why pixel accuracy is the wrong metric. (4) Small lesion, shift by 2 pixels: Dice collapses; the same shift barely dents the big object (the scale argument from IoU, again).</aside>
+</section>
+
+<section class="slide">
+  <h2>Loss design: cross-entropy plus Dice for masks</h2>
+  <div class="content">
+    <p class="small">Per-pixel CE treats every pixel as an independent example: a few hundred pixels of tumour in a 512×512 scan barely move it. The <b>Dice loss</b> optimises the overlap directly, with probabilities \(p_i\) and labels \(y_i\):</p>
+    <div class="eq">\[\loss_{\text{Dice}}=1-\frac{2\sum_ip_iy_i+\epsilon}{\sum_ip_i+\sum_iy_i+\epsilon},\qquad \loss=(1-\alpha)\,\dataterm{\loss_{\text{Dice}}}+\alpha\,\dataterm{\loss_{\text{CE}}}\]</div>
+    <div class="cols c3 mt">
+      <div class="card hero fragment"><h3>Size cancels</h3><p>A ratio over the whole image (or batch): a 300-pixel tumour counts as much as a 30,000-pixel liver. Move 2, <b>reshape</b>: a <span class="pill red">fix</span> for foreground–background imbalance, like the focal loss. \(\epsilon\) (here 1) avoids 0/0.</p></div>
+      <div class="card fragment"><h3>Why keep CE?</h3><p>Dice alone has noisy gradients when the predicted mask is tiny; CE gives a smooth per-pixel signal from the start.</p></div>
+      <div class="card fragment"><h3>The knob</h3><p>\(\alpha\to1\): plain CE; \(\alpha\to0\): pure Dice. Choose \(\alpha\) on validation Dice, the metric this loss serves.</p></div>
+    </div>
+    <p class="small muted mt fragment">The case study adds a third kind of term: a <span class="pill pink">prior</span> on the organ's size or shape.</p>
+  </div>
+  <aside class="notes">~2 min. Milletari et al. (2016), V-Net.</aside>
+</section>
+
+<section class="slide">
+  <h2>Paper spotlight <span class="sub">U-Net: Convolutional Networks for Biomedical Image Segmentation</span></h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Who, where</h3><p>Olaf Ronneberger, Philipp Fischer, Thomas Brox, University of Freiburg. MICCAI 2015.</p></div>
+      <div class="card"><h3>Problem</h3><p>Segment cells and membranes in microscope images with only a few dozen annotated images.</p></div>
+      <div class="card"><h3>Key idea</h3><p>A symmetric encoder–decoder with concatenating skips, heavy elastic-deformation augmentation, and a weighted CE emphasising thin borders between touching cells.</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card hero fragment"><h3>Result</h3><p>Won the ISBI 2012 neuronal-structure challenge, trained on <b>30 images</b>. ISBI 2015 cell tracking: IoU 92% (next best 83%) and 77.5% (next best 46%). Under a second per 512×512 image on a GPU.</p></div>
+      <div class="card fragment"><h3>Why it mattered</h3><p>The default for medical segmentation; nnU-Net configures one automatically. And it found a second career: the <b>denoiser in diffusion image generators</b>, an image-to-image task needing global context and pixel detail.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Diffusion models: Ho et al. (2020). Generative models are a separate course; Chapter 10 gives a one-page map.</aside>
+</section>
+
+<section class="slide">
+  <h2>Learning check 2</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>(a) A YOLO-style head: 13×13 grid, 3 boxes per cell, 5 waste classes. Output shape?</h3>
+        <p class="answer fragment" data-step="2">\(13\times13\times(5\cdot3+5)=13\times13\times20\): 3,380 numbers.</p></div>
+      <div class="card"><h3>(b) By what factor does the focal loss (\(\gamma=2\)) down-weight an anchor with \(p_t=0.8\)?</h3>
+        <p class="answer fragment" data-step="2">\((1-0.8)^2=0.04\): 25 times smaller.</p></div>
+      <div class="card"><h3>(c) Ranked detections: TP, FP, TP, TP, with \(G=4\). AP?</h3>
+        <p class="answer fragment" data-step="2">Precisions at the TPs 1, 2/3, 3/4 → interpolated 1, 3/4, 3/4: \(0.25(1+0.75+0.75)=0.625\).</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><h3>(d) A mask has IoU 0.6 with the ground truth. Its Dice?</h3>
+        <p class="answer fragment" data-step="2">\(2\cdot0.6/1.6=0.75\).</p></div>
+      <div class="card"><h3>(e) The robot must count the bottles on the belt. Semantic or instance segmentation?</h3>
+        <p class="answer fragment" data-step="2">Instance (or detection): semantic segmentation merges touching bottles into one region, so it can't count them.</p></div>
+    </div>
+    <div class="mt fragment" data-step="1"><span class="timer" data-minutes="5"></span></div>
+  </div>
+  <aside class="notes">~5 min. (c) is the "learning check" preset of the AP demo.</aside>
+</section>
+
+<!-- ===================================================== CLOSE (~12 min) -->
+<section class="slide">
+  <h2>Fine-tuning a detector on your own data <span class="sub">Book only. Nobody trains a detector from scratch: start from COCO (80 classes, ~118,000 images), replace the head</span></h2>
+  <div class="content">
+    <div class="cols" style="align-items:start;grid-template-columns:0.85fr 1.3fr">
+      <div>
+        <table class="dt compare" style="font-size:15.5px">
+          <tr><th>format</th><th>files</th><th>boxes</th></tr>
+          <tr><td><b>Pascal VOC</b></td><td>one XML per image</td><td>xmin, ymin, xmax, ymax (xyxy, px)</td></tr>
+          <tr><td><b>COCO</b></td><td>one JSON per split</td><td>[x, y, w, h] (xywh, px); masks as polygons or RLE</td></tr>
+          <tr><td><b>YOLO</b></td><td>one .txt per image</td><td><code>class cx cy w h</code>, normalised</td></tr>
+        </table>
+        <p class="small mt">Conversion scripts are short and where most bugs live. After converting, <b>draw the boxes on a few images</b> before training anything.</p>
+      </div>
+<pre class="code" style="font-size:13px">w = detection.FasterRCNN_MobileNet_V3_Large_320_FPN_Weights.DEFAULT
+m = detection.<span class="f">fasterrcnn_mobilenet_v3_large_320_fpn</span>(weights=w)
+in_f = m.roi_heads.box_predictor.cls_score.in_features
+m.roi_heads.box_predictor = <span class="f">FastRCNNPredictor</span>(in_f, <span class="n">3</span>) <span class="c"># bg + 2</span>
+
+m.<span class="f">train</span>()                    <span class="c"># train mode: returns the losses</span>
+losses = <span class="f">m</span>(images, targets)  <span class="c"># boxes (G,4) xyxy, labels (G,)</span>
+loss = <span class="f">sum</span>(losses.<span class="f">values</span>())  <span class="c"># 4 terms: Eqs. 6.5 + 6.4</span>
+
+m.<span class="f">eval</span>()                     <span class="c"># eval mode: returns detections</span>
+<span class="k">with</span> torch.<span class="f">no_grad</span>():
+    out = <span class="f">m</span>([img])[<span class="n">0</span>]        <span class="c"># boxes, labels, scores</span>
+keep = out[<span class="s">"scores"</span>] &gt; <span class="n">0.5</span>   <span class="c"># deployment threshold</span></pre>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Label 0 is reserved for the background: real classes start at 1. The model resizes images internally, but if <b>you</b> resize or flip an image in your pipeline, you must transform its boxes the same way.</p>
+    <div class="code-cap">Listing 6.3 · the book's ch06_detect_finetune.py (trimmed)</div>
+  </div>
+  <aside class="notes">~3 min. Book-only section; show the results on the next slide, skip if short of time.</aside>
+</section>
+
+<section class="slide">
+  <h2>The experiment: cat and dog <em>heads</em> <span class="sub">Oxford-IIIT Pet head boxes; COCO knows cats and dogs, but its boxes cover the whole animal. 600 training photos, 6 epochs, CPU</span></h2>
+  <div class="content">
+    <div class="cols wide-right" style="align-items:center">
+      <div>
+        <table class="dt compare" style="font-size:16px">
+          <tr><th>400 test photos</th><th>mAP@0.5</th><th>mAP@[.5:.95]</th></tr>
+          <tr><td class="rowhead">(A) COCO detector, unchanged</td><td class="bad">2.9</td><td class="bad">0.6</td></tr>
+          <tr class="fragment"><td class="rowhead">(B) new box predictor, fine-tuned</td><td class="good">98.5</td><td class="good">74.8</td></tr>
+          <tr class="fragment"><td class="rowhead">(C) as (B), flips forget the boxes</td><td>94.6</td><td>64.2</td></tr>
+        </table>
+        <ul class="clean small mt">
+          <li class="fragment">(A) finds every cat and dog with confidence ≈ 1, and scores 2.9%: a whole-body box has IoU ≪ 0.5 with a head box. <b>The labels define the task</b>, not the class names</li>
+          <li class="fragment">(B) after ~20 min: almost every head found at 0.5, but fewer boxes tight enough at stricter thresholds (88.2% at 0.75)</li>
+        </ul>
+      </div>
+      <figure class="fig"><img src="assets/fig/ch06/ch06-detect.png" style="width:560px" alt="Top: COCO detector draws whole-body boxes; bottom: fine-tuned detector draws one head box per photo"><figcaption>Dashed navy: the true head box. Top: COCO model. Bottom: fine-tuned. Photos: Oxford-IIIT Pet, CC BY-SA 4.0.</figcaption></figure>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Note the 24-point gap between the two columns of (B): the mAP pitfall from Part 3, from our own run.</aside>
+</section>
+
+<section class="slide">
+  <h2>Sweeping NMS, and the flip bug</h2>
+  <div class="content">
+    <table class="dt compare" style="margin:0 auto">
+      <tr><th>NMS IoU threshold (score threshold 0.05)</th><td>0.3</td><td>0.5</td><td>0.7</td><td>0.9</td><td>none</td></tr>
+      <tr><th>mAP@0.5 (%)</th><td>98.3</td><td>98.5</td><td>98.5</td><td>84.6</td><td class="bad">20.5</td></tr>
+      <tr><th>detections per image</th><td>1.2</td><td>1.3</td><td>1.4</td><td>3.8</td><td class="bad">24.4</td></tr>
+    </table>
+    <p class="small mt">Anywhere in 0.3–0.7 works: one head per photo, duplicates overlap it heavily. Without NMS, ~24 near-copies per photo; every copy after the first is a FP, and mAP collapses. In a crowded scene the low end would start merging neighbours.</p>
+    <div class="block alert mt fragment">
+      <div class="block-title">Pitfall: boxes that don't follow the image</div>
+      <div class="block-body">
+        <div class="xline">Using a random flip or crop from a classification pipeline on detection data.</div>
+        <div class="cline">Every geometric transform must move the boxes and masks too: a horizontal flip maps \(x\mapsto W-x\) <b>and swaps</b> \(x_1,x_2\); a resize scales all four; a crop shifts them and may cut boxes off. <code>transforms.v2</code> does it if boxes are <code>tv_tensors.BoundingBoxes</code>.</div>
+        <div class="cline">Run (C): mirroring half the images without their boxes cost <b>3.9</b> points of mAP@0.5 and <b>10.6</b> of mAP@[.5:.95]. It still learned (heads sit near the middle), just sloppier boxes.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Ultralytics wraps all of this (format, augmentation, training, mAP) behind a few commands, the quickest way to a working detector. Today's concepts are what you need to read its output and debug it.</aside>
+</section>
+
+<section class="slide">
+  <h2>Case study: where is the organ? CoordConv-UNet</h2>
+  <div class="content">
+    <div class="cols c3 stretch">
+      <div class="card"><h3>Problem</h3><p>Convolution is translation-equivariant (Ch 4): no idea <b>where</b> a pixel is. Right for pets; wasteful for scans, where the spleen is always upper left. <b>CoordConv</b> (Liu et al., 2018) appends two input channels holding each pixel's \(x\) and \(y\).</p></div>
+      <div class="card fragment"><h3>Model, data, loss</h3><p>El Jurdi et al. (2021): a 3-stage U-Net with CoordConv in every encoder stage. Left atrium (MRI), spleen (CT). Dice + Hausdorff distance. Loss \((1-\alpha)\dataterm{\loss_{\text{Dice}}}+\alpha\,\regterm{\loss_{\text{prior}}}\): a <b>size</b> prior or <b>clDice</b> (skeletons), \(\alpha\) from 0.01, +0.01 per epoch.</p></div>
+      <div class="card hero fragment"><h3>Result</h3><p>With plain Dice, CoordConv did <b>not</b> help, sometimes hurt. With the prior-based losses it improved results and stabilised training. Coordinates help when the loss gives a reason to use position.</p></div>
+    </div>
+    <div class="block info mt fragment">
+      <div class="block-title">Lesson</div>
+      <div class="block-body small">Two priors: a <b>hard</b> one in the architecture (coordinates available) and a <b>soft</b> one in the loss (size and shape). Neither is a free win on its own; they interact, and only one-change-at-a-time experiments show it (Ch 3). And measure the error you care about: Dice can rise while the boundary gets worse. The Siriraj aneurysm study found coordinate inputs useful too.</div>
+    </div>
+  </div>
+  <aside class="notes">~3 min. Book-only section. Liu et al. (2018) showed plain CNNs struggle even to paint one pixel at a given (x, y), trivial for an MLP.</aside>
+</section>
+
+<section class="slide">
+  <h2>State of the art <span class="sub">2024–2026, in four lines</span></h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card"><div class="icon-lg"><i data-icon="bolt"></i></div><h3>Real-time Transformers</h3><p>RT-DETR: 53.1 AP on COCO at 108 fps (T4, ResNet-50), ahead of same-speed YOLOs. YOLO26 (2026) is trained end to end <b>without NMS</b>.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="chat"></i></div><h3>Open vocabulary</h3><p>Grounding DINO takes a text prompt ("plastic bottle", "battery"): 52.5 AP on COCO <b>without</b> training on any COCO image. The CLIP idea (Ch 10).</p></div>
+    </div>
+    <div class="cols stretch mt">
+      <div class="card"><div class="icon-lg"><i data-icon="target"></i></div><h3>Promptable segmentation</h3><p>SAM segments any object from a click or a box; trained on 11 M images and 1.1 B masks, 99% generated by the model itself. SAM 2 tracks masks through video. Common workflow: label a few images with SAM, fine-tune a small model.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="health"></i></div><h3>Medical segmentation</h3><p>U-Nets remain the default; nnU-Net is the standard baseline to beat.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~2 min. Optional. Zhao et al. (2024); Jocher (2026); Liu et al. (2024); Kirillov et al. (2023); Ravi et al. (2025); Isensee et al. (2021). Responsible AI (book): detection data is full of people; PDPA 2019 applies to images of identifiable people in Thailand; evaluate per subgroup and per site, since overall mAP averages over everyone.</aside>
+</section>
+
+<section class="slide">
+  <h2>Key takeaways</h2>
+  <div class="content">
+    <ol class="steps done" style="font-size:18px">
+      <li class="fragment"><span>Detection outputs a <b>set</b> of (class, box, score). Three box formats; IoU scores one box against the truth, independent of scale</span></li>
+      <li class="fragment"><span>Detectors predict <b>offsets from a reference box</b>, with \(\log(w/w_a)\) for size: ratio-based like IoU, always-positive widths</span></li>
+      <li class="fragment"><span><b>NMS</b> removes duplicates greedily; its IoU threshold is not the score threshold</span></li>
+      <li class="fragment"><span>Two-stage: R-CNN → Fast R-CNN (share the convs) → Faster R-CNN (learn proposals: RPN + anchors). Loss \(\loss_{\text{cls}}+\reg\loss_{\text{box}}\), two data terms on balanced scales</span></li>
+      <li class="fragment"><span>One-stage: everything in one pass; background–object imbalance fixed by the <b>focal loss</b>, a reshaped CE</span></li>
+      <li class="fragment"><span><b>AP</b> = area under the interpolated PR curve, per class over the test set; mAP@0.5 and COCO's mAP@[.5:.95] are different numbers</span></li>
+      <li class="fragment"><span>Segmentation = classification per pixel. U-Net's skips bring back the detail; Mask R-CNN adds a mask branch. Measure with Dice or IoU pooled over the dataset; train with CE + Dice</span></li>
+    </ol>
+  </div>
+  <aside class="notes">~2 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Common pitfalls</h2>
+  <div class="content">
+    <table class="dt full" style="font-size:15px">
+      <tr><th>✗ What people do</th><th>✓ Do this instead</th><th>How to detect it</th></tr>
+      <tr><td>Mix box formats (xyxy, xywh, cxcywh; pixels vs normalised)</td><td>Convert every source to one format in one tested function</td><td>Draw ground-truth boxes after loading; check \(x_2&gt;x_1\)</td></tr>
+      <tr><td>Resize or flip images and forget the boxes</td><td>Transform boxes and masks too (<code>transforms.v2</code> + <code>BoundingBoxes</code>)</td><td>Draw boxes on augmented images; our flip bug cost 10.6 COCO points</td></tr>
+      <tr><td>Lower the NMS threshold to remove weak boxes</td><td>Score threshold for weak boxes; NMS for how close objects may be</td><td>Count missed objects in crowded scenes</td></tr>
+      <tr><td>Compare mAP@0.5 with COCO mAP@[.5:.95]</td><td>State IoU threshold, dataset, split; report both</td><td>Ask "which mAP?" before comparing</td></tr>
+      <tr><td>Plain CE on all anchors of a dense detector</td><td>Balanced anchor sampling, or the focal loss</td><td>"Background" everywhere: recall ≈ 0, loss looks low</td></tr>
+      <tr><td>Report pixel accuracy for segmentation</td><td>Dice or IoU per class, and mean IoU</td><td>Accuracy of an all-background prediction as a baseline</td></tr>
+      <tr><td>Average Dice or IoU over batches</td><td>Pool pixel counts over the test set (or report per-image mean, and say so)</td><td>Change the batch size: the number must not change</td></tr>
+      <tr><td>Same scene in training and test</td><td>Split by scene, camera, bin or patient</td><td>Near-identical images across splits (embedding distance, Ch 5)</td></tr>
+    </table>
+  </div>
+  <aside class="notes">~1 min. Reference slide; students read it after class.</aside>
+</section>
+
+<section class="slide">
+  <h2>Design Card, completed</h2>
+  <div class="content">
+    <div class="design-card">
+      <div><h4>Task</h4>image → set of (class, box, score): per-region classification + box regression against anchors, NMS as the decision rule; image → class per pixel; instances: detection + a binary mask per box</div>
+      <div><h4>Model</h4>pretrained CNN backbone (Ch 5), often with a feature pyramid; two-stage (RPN + RoI head) or one-stage (dense head on a grid); encoder–decoder with <b>concatenating</b> skips (U-Net); Mask R-CNN's per-class mask head</div>
+      <div><h4>Loss</h4>\(\dataterm{\loss_{\text{cls}}}+\reg\,[\text{pos}]\,\dataterm{\loss_{\text{box}}}\) (move 1: two data terms, normalised before \(\reg\)); focal loss and Dice loss (move 2, <span class="pill red">fix</span> foreground–background imbalance)</div>
+      <div><h4>Evaluation</h4>IoU-matched precision and recall; AP per class over the test set; mAP@0.5 and mAP@[.5:.95]; Dice and mean IoU pooled over pixels; split by scene, never by frame</div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
+  <div class="content top">
+    <ol class="exlist">
+      <li><div><span class="pill blue">derive</span> (a) Two boxes of the same area; one is shifted horizontally by a fraction \(s\) of its width. Show \(\mathrm{IoU}=(1-s)/(1+s)\), and find the shift that gives IoU 0.5. (b) Show \(\mathrm{IoU}\le\min(A_p,A_g)/\max(A_p,A_g)\) for any two boxes. When is it an equality?</div></li>
+      <li><div><span class="pill green">compute</span> An anchor has centre \((100,100)\), size \(100\times50\). (a) Encode \((60,80,160,140)\) with Eq. 6.2. (b) Decode \(\symbf{t}=(-0.2,0.4,\log0.8,\log2)\) to xyxy. (c) Squared error on \(w\): predicting 150 instead of 100 vs 1,050 instead of 1,000. The same on \(\log w\).</div></li>
+      <li><div><span class="pill green">compute</span> Five "can" detections: \(A=(10,10,50,50)\) 0.95; \(B=(12,12,52,52)\) 0.9; \(C=(30,30,70,70)\) 0.8; \(D=(100,10,140,50)\) 0.6; \(E=(105,12,145,52)\) 0.4. NMS at 0.5, no score threshold; then at 0.1. Which output would you trust if two cans can stand touching?</div></li>
+      <li><div><span class="pill green">compute</span> Ten ranked detections, \(G=5\): TP, TP, FP, TP, FP, FP, TP, FP, FP, FP. (a) Tabulate \(P_k,R_k\). (b) All-point AP. (c) 11-point AP. (d) AP if the detector stops after the first five.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E1: (a) overlap (1 − s)A, union (1 + s)A; s = 1/3. (b) I ≤ min area, union ≥ max area; equality when the smaller box lies inside the larger. E2: (a) centre (110,110), size 100×60: t = (0.1, 0.2, 0, log 1.2 = 0.182). (b) x = 80, y = 120, w = 80, h = 100 → (40, 70, 120, 170). (c) 2,500 both; log: 0.164 vs 0.0024, ~70× smaller. E3: IoU(A,B) = 0.822, IoU(A,C) = 0.143, IoU(D,E) = 0.711. At 0.5: {A, C, D}. At 0.1: {A, D}. Trust 0.5: C may be a second can touching A's corner. E4: P = 1, 1, 2/3, 3/4, 3/5, 1/2, 4/7, 1/2, 4/9, 2/5; R = .2 .4 .4 .6 .6 .6 .8 .8 .8 .8; AP = 0.2(1 + 1 + 0.75 + 0.571) = 0.664; 11-point (5 + 1.5 + 1.143)/11 = 0.695; first five: 0.2·2.75 = 0.55 (the ex preset of the AP demo).</aside>
+</section>
+
+<section class="slide">
+  <h2>Exercises (2/2)</h2>
+  <div class="content top">
+    <ol class="exlist start5">
+      <li><div><span class="pill blue">derive</span> (a) FL with \(\gamma=0,\alpha_t=1\) is CE. (b) Background anchor, object probability \(p\): FL/CE at \(p=0.1\) and \(0.6\), \(\gamma=2\). (c) Which is "easy"?</div></li>
+      <li><div><span class="pill blue">derive</span> (a) Prove \(\mathrm{Dice}=2\,\mathrm{IoU}/(1+\mathrm{IoU})\) and Dice ≥ IoU. (b) TP/FP/FN = 900/50/50 and 5/10/5: Dice of each, mean, pooled. Which to report for small lesions?</div></li>
+      <li><div><span class="pill green">compute</span> (a) YOLOv1 outputs (\(S=7,B=2,C=20\)); 5 classes, \(S=13,B=3\)? (b) Anchors for 800×608, stride 16, \(k=9\). (c) Today's U-Net: shapes after each concatenation.</div></li>
+      <li><div><span class="pill pink">design a loss</span> The belt detector misses small bottle caps and rare batteries (a fire hazard). Change the loss (which move, prior or fix?), the architecture or data, and the evaluation (metric, per class, IoU threshold, split).</div></li>
+      <li><div><span class="pill red">debug</span> YOLO labels into torchvision: <code>boxes = [cx, cy, w, h]</code> × 640, labels 0 (bottle) and 1 (can), <code>RandomHorizontalFlip</code> on images, mAP@0.5 reported at score threshold 0.9. Find every problem.</div></li>
+    </ol>
+  </div>
+  <aside class="notes">Short answers. E5: (b) FL = −p^γ log(1 − p), FL/CE = p^γ: 0.01 and 0.36; (c) p = 0.1 is easy. E6: (a) |M̂| + |M| = U + I. (b) 0.947, 0.4, mean 0.674; pooled 1,810/1,925 = 0.940; the pooled number hides the small-lesion failure: report per-image (per-lesion) mean, or both. E7: (a) 1,470; 3,380. (b) 50×38×9 = 17,100. (c) (128,32,32), (64,64,64), (32,128,128). E8: focal loss + class weights / higher α for batteries (fix); IoU-based box loss; FPN, smaller anchors or anchor-free, higher resolution or tiling; oversample / copy-paste batteries (with boxes); per-class AP, battery recall at fixed precision, COCO AP-small for caps, report @0.5 and @[.5:.95]; split by day or belt session. E9: (1) convert normalised cxcywh to pixel xyxy, x by width, y by height; (2) labels start at 1 (0 = background), predictor with 3 outputs; (3) flip the boxes too (transforms.v2); (4) mAP needs all detections down to ~0.05.</aside>
+</section>
+
+<section class="slide">
+  <h2>What's next</h2>
+  <div class="content">
+    <div class="cols stretch">
+      <div class="card hero"><div class="icon-lg"><i data-icon="translate"></i></div><h3>Chapter 7: Text representation and RNNs</h3><p>Every network in Part II takes a fixed-size grid of pixels. Text isn't like that: a review can be three words or three hundred, and word order carries the meaning. From word counts to learned embeddings, and networks that read one step at a time.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Try exercises E1–E9; replay the demos from the course site. The book's scripts <code>ch06_common.py</code> (IoU, NMS, AP, Dice, checked against torchvision), <code>ch06_detect_finetune.py</code> and <code>ch06_unet_pets.py</code> reproduce every number in today's tables.</p></div>
+    </div>
+  </div>
+  <aside class="notes">~1 min.</aside>
+</section>
+
+</div>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/demos.js"></script>
+<script src="assets/js/slides.js"></script>
+</body>
+</html>
