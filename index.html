@@ -48,25 +48,37 @@
         </div>
       </article>
 
-      <article class="ch soon">
+      <article class="ch">
         <div class="num">CHAPTER 02</div>
         <h3>Neural Networks and Backpropagation</h3>
-        <p>Neurons, gradient descent and automatic differentiation.</p>
-        <div class="meta"><span class="pill">coming soon</span></div>
+        <p>Layers, activations and shapes; gradient descent, learning rates and mini-batches; backpropagation by hand on a computational graph; the softmax–cross-entropy gradient p − y; a FashionMNIST classifier in PyTorch.</p>
+        <div class="meta"><span class="pill blue">5 live demos</span><span class="pill yellow">9 exercises</span></div>
+        <div class="actions">
+          <a class="btn" href="ch02-neural-networks.html"><i data-icon="right"></i>Open slides</a>
+          <a class="btn ghost" href="pdf/ch02-neural-networks.pdf" download><i data-icon="pdf"></i>PDF</a>
+        </div>
       </article>
 
-      <article class="ch soon">
+      <article class="ch">
         <div class="num">CHAPTER 03</div>
         <h3>Training Deep Networks in Practice</h3>
-        <p>Optimization, normalization, regularization and debugging.</p>
-        <div class="meta"><span class="pill">coming soon</span></div>
+        <p>He initialisation from variance preservation, BatchNorm and LayerNorm, momentum, Adam, AdamW and warmup + cosine, dropout and label smoothing, a debugging recipe, and random search on a log scale.</p>
+        <div class="meta"><span class="pill blue">6 live demos</span><span class="pill yellow">8 exercises</span></div>
+        <div class="actions">
+          <a class="btn" href="ch03-training-practice.html"><i data-icon="right"></i>Open slides</a>
+          <a class="btn ghost" href="pdf/ch03-training-practice.pdf" download><i data-icon="pdf"></i>PDF</a>
+        </div>
       </article>
 
-      <article class="ch soon">
+      <article class="ch">
         <div class="num">CHAPTER 04</div>
         <h3>Convolutional Neural Networks</h3>
-        <p>Convolution, pooling and classic architectures.</p>
-        <div class="meta"><span class="pill">coming soon</span></div>
+        <p>Convolution as a shared, local template match; output sizes and parameter counts; pooling, receptive fields and equivariance; LeNet, AlexNet, VGG and global average pooling; a CNN in PyTorch; CAM and Grad-CAM.</p>
+        <div class="meta"><span class="pill blue">5 live demos</span><span class="pill yellow">8 exercises</span></div>
+        <div class="actions">
+          <a class="btn" href="ch04-cnns.html"><i data-icon="right"></i>Open slides</a>
+          <a class="btn ghost" href="pdf/ch04-cnns.pdf" download><i data-icon="pdf"></i>PDF</a>
+        </div>
       </article>
 
       <article class="ch soon">
@@ -130,7 +142,7 @@
 
   <section class="section" id="code">
     <h2>Code &amp; labs</h2>
-    <p class="lede">Short, commented scripts that reproduce every number and figure in the slides. Each one runs in seconds on a laptop CPU or in Google Colab. You need Python 3 with <code>numpy</code> and <code>scikit-learn</code> (<code>pip install numpy scikit-learn</code>); PyTorch arrives in Chapter 2.</p>
+    <p class="lede">Short, commented scripts that reproduce every number and figure in the slides. Each one runs in at most a minute or two on a laptop CPU, or in Google Colab. Chapter 1 needs Python 3 with <code>numpy</code> and <code>scikit-learn</code> (<code>pip install numpy scikit-learn</code>); from Chapter 2 on you also need PyTorch (<code>pip install torch torchvision</code>).</p>
     <div class="code-list">
 
       <div class="code-row">
@@ -144,8 +156,39 @@
         <p class="run">Download the files into one folder and run, e.g. <code>python ch01_gradient_descent.py</code>. In Colab, upload <code>ch01_data.py</code> as well, then <code>!python ch01_gradient_descent.py</code>.</p>
       </div>
 
+      <div class="code-row">
+        <h3><span class="num">CHAPTER 02</span>Neural Networks and Backpropagation</h3>
+        <ul>
+          <li><a href="code/ch02/ch02_autograd.py" download>ch02_autograd.py</a><span>PyTorch autograd on the chapter's computational graph: the same gradients as the hand derivation, gradients that accumulate if you don't reset them, ∂L/∂z = p − y for softmax + cross-entropy, and a finite-difference check. Under a second.</span></li>
+          <li><a href="code/ch02/ch02_train_mlp.py" download>ch02_train_mlp.py</a><span>The full training loop: a 54,000 / 6,000 train–validation split, a 784-512-512-10 MLP (669,706 parameters), mini-batch SGD, a validation pass every epoch, one test pass (87.9%) and a single prediction. About 30 s on a laptop CPU.</span></li>
+        </ul>
+        <p class="run">Needs PyTorch and torchvision (<code>pip install torch torchvision</code>). Run <code>python ch02_autograd.py</code>, then <code>python ch02_train_mlp.py</code>; FashionMNIST (~30 MB) is downloaded into <code>./data</code> on the first run. In Colab, prefix each command with <code>!</code>.</p>
+      </div>
+
+      <div class="code-row">
+        <h3><span class="num">CHAPTER 03</span>Training Deep Networks in Practice</h3>
+        <ul>
+          <li><a href="code/ch03/ch03_common.py" download>ch03_common.py</a><span>Shared helpers: loads FashionMNIST (50,000 train / 10,000 validation, standardised with training statistics only) and builds the 784-256-256-10 MLP. Imported by the other scripts.</span></li>
+          <li><a href="code/ch03/ch03_init_variance.py" download>ch03_init_variance.py</a><span>Checks Var(z) = n·Var(w)·E[x²] by Monte Carlo, then sends real images through a 20-layer ReLU MLP under five initialisations and trains each for one epoch.</span></li>
+          <li><a href="code/ch03/ch03_optimizers.py" download>ch03_optimizers.py</a><span>SGD, momentum, Adam and AdamW with warmup + cosine on the same MLP, a hand-written Adam step checked against PyTorch, and why L2 inside Adam ignores λ.</span></li>
+          <li><a href="code/ch03/ch03_debug_recipe.py" download>ch03_debug_recipe.py</a><span>The debugging checks: initial loss ≈ ln 10, overfit one batch (and a broken pipeline that can't), a silent broadcasting bug, and where nan and inf come from.</span></li>
+          <li><a href="code/ch03/ch03_reproducibility.py" download>ch03_reproducibility.py</a><span>Book §3.6: gradient accumulation, bfloat16 mixed precision, seeding every random-number generator, and the spread of accuracy over five seeds.</span></li>
+        </ul>
+        <p class="run">Needs PyTorch and torchvision (<code>pip install torch torchvision</code>). Download all five files into one folder and run, e.g. <code>python ch03_debug_recipe.py</code>; FashionMNIST (~30 MB) is downloaded into <code>./data</code> on the first run. Each script takes under a minute on a laptop CPU.</p>
+      </div>
+
+      <div class="code-row">
+        <h3><span class="num">CHAPTER 04</span>Convolutional Neural Networks</h3>
+        <ul>
+          <li><a href="code/ch04/ch04_param_counts.py" download>ch04_param_counts.py</a><span>Builds LeNet-5 (original and LeNet-style), AlexNet and VGG-16 layer by layer and checks every output shape, parameter count and multiply–add against the chapter's formulas and torchvision. No training, a few seconds.</span></li>
+          <li><a href="code/ch04/ch04_cnn_fashionmnist.py" download>ch04_cnn_fashionmnist.py</a><span>Trains the small GAP-head CNN and an MLP on FashionMNIST, then tests both on images shifted by 0–4 pixels (91.8% vs 88.9%; 87.8% vs 32.6% at 3 pixels). About 5 minutes on a CPU.</span></li>
+          <li><a href="code/ch04/ch04_gradcam.py" download>ch04_gradcam.py</a><span>Grad-CAM written by hand with a forward hook and a gradient hook, a check that it equals ReLU(CAM)/Z for a GAP head, and the heatmap figure. Needs the model trained by the previous script.</span></li>
+        </ul>
+        <p class="run">Needs PyTorch, torchvision and matplotlib. Put the three files in one folder and run <code>python ch04_param_counts.py</code>, then <code>python ch04_cnn_fashionmnist.py</code> (downloads FashionMNIST into <code>./data</code> and saves the model in <code>./_cache</code>), then <code>python ch04_gradcam.py</code>.</p>
+      </div>
+
       <div class="code-row soon">
-        <h3><span class="num">CHAPTER 02 →</span>More labs as the chapters are released</h3>
+        <h3><span class="num">CHAPTER 05 →</span>More labs as the chapters are released</h3>
         <p style="margin:0">The lab ladder builds towards a course assistant: a FashionMNIST training pipeline (Ch 2–3), image models (Ch 4–6), text and Transformers (Ch 7–9), and LLMs, RAG and agents (Ch 10–12).</p>
       </div>
 

@@ -13,6 +13,12 @@
     "\\vz": "\\mathbf{z}", "\\vp": "\\mathbf{p}", "\\vh": "\\mathbf{h}", "\\vzero": "\\mathbf{0}",
     "\\vyhat": "\\hat{\\mathbf{y}}", "\\vtheta": "\\boldsymbol{\\theta}",
     "\\mX": "\\mathbf{X}", "\\mW": "\\mathbf{W}", "\\mI": "\\mathbf{I}",
+    "\\mH": "\\mathbf{H}", "\\mZ": "\\mathbf{Z}", "\\vdelta": "\\boldsymbol{\\delta}", "\\vu": "\\mathbf{u}",
+    // calculus (Ch 2): \pd{L}{w} = ∂L/∂w
+    "\\pd": "\\frac{\\partial #1}{\\partial #2}", "\\argmin": "\\operatorname*{arg\\,min}",
+    // Ch 3 optimiser state: gradient g, momentum v, Adam moments m and s, dropout mask r
+    "\\vg": "\\mathbf{g}", "\\vv": "\\mathbf{v}", "\\vm": "\\mathbf{m}", "\\vs": "\\mathbf{s}", "\\vr": "\\mathbf{r}",
+    "\\symbf": "\\mathbf{#1}",
     // sets, operators
     "\\R": "\\mathbb{R}", "\\E": "\\mathbb{E}", "\\Var": "\\operatorname{Var}",
     "\\T": "^{\\top}", "\\data": "\\mathcal{D}", "\\Normal": "\\mathcal{N}",
