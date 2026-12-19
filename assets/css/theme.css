@@ -609,6 +609,7 @@ kbd { font-family: var(--font); font-weight: 700; font-size: 13px; background: v
   border-radius: 10px; padding: 10px 22px; box-shadow: var(--shadow); }
 .eq .katex-display { margin: 4px 0; }
 .eq-label { font-size: 15px; font-weight: 700; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+.eq-label .katex { text-transform: none; letter-spacing: 0; }
 /* step-by-step derivation: each row = expression | reason */
 .derive { display: grid; grid-template-columns: auto 1fr; column-gap: 28px; row-gap: 2px; align-items: center; }
 .derive > .row { display: contents; }
@@ -728,3 +729,104 @@ table.mgrid.sm td { width: 38px; height: 34px; font-size: 16px; }
 .demo .gc canvas { box-shadow: none; }
 @media print { .demo .gc .pan.off { opacity: 1; } }
 .demo .gc table.mgrid td { width: 62px; }
+
+/* =========================================================================
+   WEEKLY SCHEDULE (schedule.html, built by assets/js/schedule.js)
+   ========================================================================= */
+.site-hero .hero-actions { margin-top: 22px; display: flex; gap: 10px; flex-wrap: wrap; }
+.sched-hero .site-wrap { padding-bottom: 40px; }
+.sched-hero .kicker a { color: inherit; }
+.sched-hero .subtitle:empty { display: none; }
+.sched-announce { margin-top: 28px; background: var(--pastel-yellow-soft); border: 1px solid var(--pastel-yellow); border-left: 6px solid #E5B300;
+  border-radius: var(--radius); padding: 14px 18px; font-size: 18px; }
+.sched-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sched-bar h2 { margin: 0; }
+.sched-tools { display: flex; gap: 10px; flex-wrap: wrap; }
+.sched-tools .btn[hidden] { display: none; }
+.section .sched-wrap { margin-top: 18px; }
+table.sched { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); font-size: 16px; line-height: 1.45; }
+table.sched th { background: var(--navy); color: #fff; text-align: left; padding: 10px 14px; font-weight: 700; font-size: 15px; }
+table.sched td { padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+table.sched td.c-week { width: 70px; text-align: center; font-weight: 800; font-size: 18px; color: var(--chula-pink); }
+table.sched td.c-date { width: 86px; white-space: nowrap; font-weight: 600; }
+table.sched td.c-lesson { width: 32%; }
+table.sched ul { margin: 0; padding-left: 18px; }
+table.sched li + li { margin-top: 2px; }
+table.sched td > div + div { margin-top: 4px; }
+table.sched .lesson-ch { color: var(--text); }
+table.sched .lesson-ch b { color: var(--chula-pink); }
+table.sched .auto + div:not(.auto), table.sched .auto + ul { margin-top: 6px; }
+table.sched .auto .meta { color: var(--muted); font-size: 13px; }
+table.sched .note { color: var(--muted); font-size: 14px; }
+table.sched .todo { color: var(--muted); border-bottom: 1px dashed var(--muted); cursor: help; }
+table.sched .pill { font-size: 13px; }
+table.sched tr.past td { color: var(--muted); }
+table.sched tr.past td.c-week { color: #C98AA8; }
+table.sched tr.k-exam td { background: var(--chula-red-soft); }
+table.sched tr.k-exam .c-lesson { color: var(--chula-red); font-weight: 700; }
+table.sched tr.k-exam .c-mat { color: #A8231A; font-weight: 600; }
+table.sched .scope-label { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+table.sched tr.k-break td { background: var(--gray-fill); color: var(--muted); }
+table.sched td.c-break { text-align: center; font-weight: 700; color: #2E7D46; }
+table.sched tr.now td { background: var(--chula-pink-soft); border-top: 2px solid var(--chula-pink); border-bottom: 2px solid var(--chula-pink); }
+table.sched tr.now td.c-week { box-shadow: inset 6px 0 0 var(--chula-pink); }
+table.sched .now-tag { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff;
+  background: var(--chula-pink); border-radius: 999px; padding: 1px 6px; margin-top: 4px; }
+tr#now { scroll-margin-top: 24px; }
+.sched-warn { margin-top: 14px; background: var(--chula-red-soft); color: #8A1C14; border-radius: 8px; padding: 10px 16px; font-size: 14px; }
+.sched-warn ul { margin: 4px 0 0; padding-left: 20px; font-family: var(--mono); font-size: 13px; }
+.sched-fine { color: var(--muted); font-size: 14px; font-style: italic; margin-top: 12px; }
+.sched-editlink { font-style: normal; font-size: 12px; color: var(--muted); opacity: .6; margin-left: 8px; }
+.sched-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; align-items: start; }
+.sched-grid .card h3 { font-size: 21px; }
+table.sched-score { width: 100%; border-collapse: collapse; font-size: 16px; }
+table.sched-score td { padding: 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+table.sched-score tr:first-child td { border-top: 0; }
+table.sched-score td:last-child { text-align: right; font-weight: 700; white-space: nowrap; padding-left: 16px; }
+table.sched-score small { display: block; color: var(--muted); font-size: 14px; line-height: 1.4; margin-top: 2px; }
+table.sched-score tr.total td { border-top: 2px solid var(--text); font-weight: 800; }
+table.sched-score.grades td:first-child { font-weight: 800; color: var(--chula-pink); }
+.sched-res { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; font-size: 16px; }
+.sched-res h3 { font-size: 18px; margin: 18px 0 6px; }
+.sched-res div > h3:first-child { margin-top: 0; }
+.sched-res ul { margin: 0; padding-left: 20px; line-height: 1.6; }
+
+@media screen and (max-width: 760px) {
+  .sched-grid, .sched-res { grid-template-columns: 1fr; }
+  table.sched, table.sched tbody, table.sched tr, table.sched td { display: block; width: auto !important; }
+  table.sched thead { display: none; }
+  table.sched tr { border-top: 1px solid var(--line); padding: 10px 14px; }
+  table.sched tr:first-child { border-top: 0; }
+  table.sched td { border: 0 !important; padding: 2px 0; text-align: left !important; box-shadow: none !important; }
+  table.sched td.c-week, table.sched td.c-date { display: inline-block; font-size: 17px; }
+  table.sched td.c-week::before { content: "Week "; }
+  table.sched td.c-date:not(:empty)::before { content: "·"; margin: 0 8px 0 4px; color: var(--muted); }
+  table.sched td.c-week .now-tag { display: inline-block; margin: 0 6px; vertical-align: 2px; }
+  table.sched td.c-mat:not(:empty)::before, table.sched td.c-act:not(:empty)::before { content: attr(data-label); display: block;
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+  table.sched tr.k-exam, table.sched tr.k-break, table.sched tr.now { background: inherit; }
+  table.sched tr.k-exam { background: var(--chula-red-soft); }
+  table.sched tr.k-break { background: var(--gray-fill); }
+  table.sched tr.now { background: var(--chula-pink-soft); box-shadow: inset 6px 0 0 var(--chula-pink); }
+}
+
+/* print the schedule on A4 (the slides keep their 1280×720 pages) */
+@page sched { size: A4; margin: 12mm; }
+@media print {
+  html:has(body.sched-page) { width: auto; }
+  body.sched-page { page: sched; width: auto; background: #fff; font-size: 12px; }
+  body.sched-page .site-hero .site-wrap { padding: 0 0 12px; }
+  body.sched-page .site-hero .kicker { margin-top: 12px; }
+  body.sched-page .site-hero .logos img { height: 40px; }
+  body.sched-page .site-hero .rule, body.sched-page .sched-tools, body.sched-page .sched-editlink, body.sched-page .sched-warn { display: none !important; }
+  body.sched-page .site-wrap { max-width: none; padding: 0; }
+  body.sched-page .section { padding-top: 20px; }
+  body.sched-page table.sched { font-size: 12px; box-shadow: none; }
+  body.sched-page table.sched td, body.sched-page table.sched th { padding: 5px 8px; }
+  body.sched-page table.sched tr { break-inside: avoid; }
+  body.sched-page table.sched tr.now td { background: inherit; border-top: 1px solid var(--line); border-bottom: 0; box-shadow: none; }
+  body.sched-page table.sched tr.past td { color: inherit; }
+  body.sched-page table.sched .now-tag { display: none; }
+  body.sched-page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

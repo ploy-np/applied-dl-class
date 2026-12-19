@@ -1,0 +1,150 @@
+# =====================================================================
+#  WEEKLY SCHEDULE: 2301458 Applied Deep Learning, semester 2026-2nd
+#  This is the only file to edit during the semester. On github.com,
+#  click the pencil icon, edit, then "Commit changes". The page updates
+#  in about a minute; refresh it.
+#
+#  HOW TO WRITE IT
+#  - A line of three dashes  ---  starts a new week.
+#  - Each field is   key: value
+#  - Lines starting with "- " are list items under the key above them.
+#  - Links:  [text](https://...)    Bold:  **text**
+#  - A line starting with # is a comment and is not shown.
+#  - lesson: ch05  becomes "Ch5: <chapter title>", and Class materials
+#    automatically gets that chapter's slides, demo/exercise counts and
+#    code from the homepage (index.html). Under materials: add only your
+#    extras (papers, exercises, notebooks). Any other lesson text is
+#    shown as it is.
+#  - kind: exam   red row          kind: break  grey "no class" row
+#    kind: guest  "Invited speaker" tag
+#  - due:      yellow tag (something to submit)
+#    present:  pink tag (presentations in class)
+#  - note:     small grey text under the lesson
+#  - A link to TODO shows as "link coming soon".
+#
+#  KEYS:  week, date, kind, title, lesson, note, materials, activities,
+#         due, present
+#  HEADER (this first block): semester, year, time, room, announcement
+# =====================================================================
+
+semester: 2026-2nd
+year: 2027
+time: WED 9.00–12.00
+room: MHMK 205
+# announcement: Shown as a yellow banner at the top of the page.
+
+---
+week: 0
+lesson: Supervised Learning (self-study review)
+materials:
+- [Supervised learning course (MOOC)](TODO)
+- [Supervised learning course code](TODO)
+- [Slides](TODO)
+
+---
+week: 1
+date: 6 Jan
+lesson: ch01
+
+---
+week: 2
+date: 13 Jan
+lesson: ch02
+materials:
+- Ex1 [House price prediction paper](TODO)
+- Ex2 [Lukthung classification](TODO)
+- Ex3 [CT-Stroke](TODO)
+activities:
+- **Kaggle project** [kaggle.pptx](TODO) (tabular + images)
+- [PetFinder Adoption Prediction](https://www.kaggle.com/competitions/petfinder-adoption-prediction)
+- [PetFinder Pawpularity](https://www.kaggle.com/competitions/petfinder-pawpularity-score)
+
+---
+week: 3
+date: 20 Jan
+lesson: ch03
+
+---
+week: 4
+date: 27 Jan
+lesson: ch04
+
+---
+week: 5
+date: 3 Feb
+lesson: ch05
+materials:
+- [Backbones review paper](TODO)
+
+---
+week: 6
+date: 10 Feb
+lesson: ch06
+activities:
+- Kaggle discussion
+
+---
+week: 7
+date: 17 Feb
+lesson: ch07
+materials:
+- [sentiment-analysis.ipynb](TODO)
+- [cbow.ipynb](TODO)
+present: Kaggle presentation
+
+---
+kind: break
+date: 24 Feb
+title: Midterm Exam Week - No Class
+
+---
+week: 8
+date: 3 Mar
+kind: exam
+lesson: Midterm Exam
+materials: Chapters 1–6
+
+---
+week: 9
+date: 10 Mar
+lesson: ch08
+activities:
+- [DL app templates](TODO)
+
+---
+week: 10
+date: 17 Mar
+lesson: ch09
+
+---
+week: 11
+date: 24 Mar
+lesson: ch10
+materials:
+- [CU_RAG](TODO)
+due: Paper selection submission
+
+---
+week: 12
+date: 31 Mar
+lesson: DL app project work (in class)
+present: Paper presentation
+due: DL app design & planning submission
+
+---
+week: 13
+date: 7 Apr
+kind: exam
+lesson: Final Exam
+materials: Chapters 7–10
+
+---
+week: 14
+date: 14 Apr
+kind: break
+title: Holidays - No Class
+
+---
+week: 15
+date: 21 Apr
+present: DL app presentation

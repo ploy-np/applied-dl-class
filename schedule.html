@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly schedule · 2301458 Applied Deep Learning</title>
+<meta name="description" content="Weekly schedule, assessment and resources for 2301458 Applied Deep Learning, Chulalongkorn University.">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<!-- CURRENT SEMESTER: change data-semester to the new file name in schedule/ (without .txt) each semester. -->
+<body class="site sched-page" data-semester="2026-2nd" data-repo="ploy-np/applied-dl-class">
+
+<header class="site-hero sched-hero">
+  <div class="site-wrap">
+    <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
+    <div class="kicker"><a href="index.html">2301458 Applied Deep Learning</a> · <span id="sched-semester">Weekly schedule</span></div>
+    <h1>Weekly schedule</h1>
+    <p class="subtitle" id="sched-when"></p>
+    <div class="rule"></div>
+    <div class="author">Asst Prof Dr Ploy N. Pratanwanich</div>
+    <div class="institute">Department of Mathematics and Computer Science, Faculty of Science, Chulalongkorn University</div>
+  </div>
+</header>
+
+<main class="site-wrap">
+
+  <div class="sched-announce" id="sched-announce" hidden></div>
+
+  <section class="section">
+    <div class="sched-bar">
+      <h2>Weeks</h2>
+      <div class="sched-tools">
+        <a class="btn" id="sched-jump" href="#now" hidden><i data-icon="calendar"></i>Jump to this week</a>
+      </div>
+    </div>
+    <div class="sched-wrap">
+      <table class="sched">
+        <thead><tr><th>Week</th><th>Date</th><th>Lesson</th><th>Class materials</th><th>Activities</th></tr></thead>
+        <tbody id="sched-body"><tr><td colspan="5">Loading the schedule…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sched-warn" id="sched-warn" hidden></div>
+    <p class="sched-fine">The weekly plan is subject to change with prior notice. <a id="sched-edit" class="sched-editlink" href="#">Edit</a></p>
+  </section>
+
+  <section class="section">
+    <h2>About the course</h2>
+    <p class="lede">In this course, you explore a range of deep learning techniques and learn how to apply them in end-to-end applications. We start with the core ideas behind deep neural networks and move on to real-world applications such as image and text processing. Along the way you work with different network architectures, from convolutional neural networks (CNNs) to transformers. Through hands-on, project-based assignments you gain practical experience with Python's core deep learning library, <a href="https://pytorch.org" target="_blank" rel="noopener">PyTorch</a>. The course ends with selected advanced topics such as graph neural networks, large language models and generative AI.</p>
+    <p class="lede"><b>Prerequisites:</b> linear algebra, basic calculus and basic supervised learning, and experience in Python with <a href="https://numpy.org" target="_blank" rel="noopener">numpy</a>, <a href="https://pandas.pydata.org" target="_blank" rel="noopener">pandas</a>, <a href="https://matplotlib.org" target="_blank" rel="noopener">matplotlib</a> and <a href="https://scikit-learn.org" target="_blank" rel="noopener">scikit-learn</a>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Assessment</h2>
+    <div class="sched-grid">
+      <div class="card">
+        <h3>Scoring</h3>
+        <table class="sched-score">
+          <tr><td>Class attendance</td><td>5</td></tr>
+          <tr><td>Kaggle project (group)<small>Code + slides + 10-min presentation + 10-min Q&amp;A. Marked on data preparation and framework, number of models and experiments, technical creativity and leaderboard position.</small></td><td>15</td></tr>
+          <tr><td>Paper presentation (group)<small>12-min presentation + 10-min Q&amp;A: your DL app project in one minute, then the paper's objectives and contributions, experiment setting, method and results.</small></td><td>5</td></tr>
+          <tr><td>DL app (group)<small>A one-page design and plan (what the app is for, how the data were collected, the data, metrics, baselines, and how you will build the ML part, with references), then code + slides + 10-min presentation + 10-min Q&amp;A, marked on demo, usability and creativity, ML methods and evaluation results.</small></td><td>15</td></tr>
+          <tr><td>Midterm and final exams (individual)</td><td>30 + 30</td></tr>
+          <tr class="total"><td>Total</td><td>100</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Grading</h3>
+        <table class="sched-score grades">
+          <tr><td>A</td><td>≥ 80%</td></tr><tr><td>B+</td><td>≥ 75%</td></tr><tr><td>B</td><td>≥ 70%</td></tr>
+          <tr><td>C+</td><td>≥ 65%</td></tr><tr><td>C</td><td>≥ 60%</td></tr><tr><td>D+</td><td>≥ 55%</td></tr>
+          <tr><td>D</td><td>≥ 50%</td></tr><tr><td>F</td><td>&lt; 50%</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Useful resources</h2>
+    <div class="sched-res">
+      <div>
+        <h3>PyTorch</h3>
+        <ul>
+          <li><a href="https://pytorch.org/tutorials/beginner/basics/intro.html" target="_blank" rel="noopener">Learn the basics</a> · <a href="https://pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html" target="_blank" rel="noopener">Quickstart</a></li>
+          <li><a href="https://pytorch.org/tutorials/beginner/deep_learning_60min_blitz.html" target="_blank" rel="noopener">Deep learning with PyTorch: a 60-minute blitz</a></li>
+          <li><a href="https://pytorch.org/tutorials/beginner/transfer_learning_tutorial.html" target="_blank" rel="noopener">Transfer learning tutorial</a></li>
+          <li><a href="https://pytorch.org/tutorials/intermediate/seq2seq_translation_tutorial.html" target="_blank" rel="noopener">Seq2seq translation</a> · <a href="https://pytorch.org/tutorials/intermediate/char_rnn_classification_tutorial.html" target="_blank" rel="noopener">char-RNN classification</a> · <a href="https://pytorch.org/tutorials/intermediate/char_rnn_generation_tutorial.html" target="_blank" rel="noopener">char-RNN generation</a></li>
+          <li><a href="https://huggingface.co/docs/transformers/training" target="_blank" rel="noopener">Hugging Face: fine-tuning a pretrained model</a></li>
+        </ul>
+        <h3>Python and ML refreshers</h3>
+        <ul>
+          <li><a href="https://www.kaggle.com/learn/python" target="_blank" rel="noopener">Kaggle Learn: Python</a> · <a href="https://www.kaggle.com/learn/pandas" target="_blank" rel="noopener">pandas</a></li>
+          <li><a href="https://www.kaggle.com/learn/intro-to-machine-learning" target="_blank" rel="noopener">Intro to ML</a> · <a href="https://www.kaggle.com/learn/intermediate-machine-learning" target="_blank" rel="noopener">Intermediate ML</a></li>
+          <li><a href="https://www.kaggle.com/learn/data-cleaning" target="_blank" rel="noopener">Data cleaning</a> · <a href="https://www.kaggle.com/learn/feature-engineering" target="_blank" rel="noopener">Feature engineering</a> · <a href="https://www.kaggle.com/learn/machine-learning-explainability" target="_blank" rel="noopener">ML explainability</a></li>
+          <li><a href="https://realpython.com/python-data-cleaning-numpy-pandas/" target="_blank" rel="noopener">Data cleaning with numpy and pandas</a></li>
+          <li><a href="https://mooc.chula.ac.th/course-detail/120" target="_blank" rel="noopener">Chula MOOC: Unsupervised Learning</a></li>
+        </ul>
+        <h3>Object detection</h3>
+        <ul>
+          <li><a href="https://www.cv-foundation.org/openaccess/content_cvpr_2016/papers/Redmon_You_Only_Look_CVPR_2016_paper.pdf" target="_blank" rel="noopener">YOLO paper (CVPR 2016)</a></li>
+          <li><a href="https://iaee.substack.com/p/yolo-intuitively-and-exhaustively" target="_blank" rel="noopener">YOLO, intuitively and exhaustively</a> · <a href="https://blog.roboflow.com/guide-to-yolo-models/" target="_blank" rel="noopener">Roboflow guide to YOLO</a></li>
+          <li><a href="https://docs.ultralytics.com/" target="_blank" rel="noopener">Ultralytics docs</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Books and courses</h3>
+        <ul>
+          <li>Géron, <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em>, O'Reilly</li>
+          <li>Chollet, <em>Deep Learning with Python</em></li>
+          <li>Howard &amp; Gugger, <em>Deep Learning for Coders with fastai and PyTorch</em>: <a href="https://github.com/fastai/fastbook" target="_blank" rel="noopener">fastbook</a> · <a href="https://course.fast.ai/" target="_blank" rel="noopener">course.fast.ai</a></li>
+          <li><a href="http://neuralnetworksanddeeplearning.com/" target="_blank" rel="noopener">Neural Networks and Deep Learning</a> (Nielsen)</li>
+          <li>Deep Learning Specialization, Andrew Ng (deeplearning.ai, Coursera)</li>
+          <li><a href="https://www.3blue1brown.com/topics/neural-networks" target="_blank" rel="noopener">3Blue1Brown: neural networks</a></li>
+          <li><a href="https://deeplearning.neuromatch.io/tutorials/intro.html" target="_blank" rel="noopener">Neuromatch Academy: Deep Learning</a></li>
+        </ul>
+        <h3>Building apps</h3>
+        <ul>
+          <li><a href="https://docs.streamlit.io/get-started" target="_blank" rel="noopener">Streamlit: get started</a> · <a href="https://30days.streamlit.app" target="_blank" rel="noopener">30 days of Streamlit</a></li>
+          <li><a href="https://pythainlp.github.io/tutorials/notebooks/word2vec_examples.html" target="_blank" rel="noopener">PyThaiNLP: word2vec examples</a></li>
+        </ul>
+        <h3>Kaggle practice</h3>
+        <ul>
+          <li><a href="https://www.kaggle.com/competitions/spaceship-titanic" target="_blank" rel="noopener">Spaceship Titanic</a> · <a href="https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques" target="_blank" rel="noopener">House prices</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="site-wrap">
+    <span>2301458 Applied Deep Learning · Chulalongkorn University</span>
+    <span>Asst Prof Dr Ploy N. Pratanwanich</span>
+  </div>
+</footer>
+
+<script src="assets/js/icons.js"></script>
+<script>
+  document.querySelectorAll("[data-icon]").forEach(function (el) {
+    var p = window.ICONS[el.getAttribute("data-icon")];
+    if (p) { el.classList.add("icon"); el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + "</svg>"; }
+  });
+</script>
+<script src="assets/js/schedule.js"></script>
+</body>
+</html>
