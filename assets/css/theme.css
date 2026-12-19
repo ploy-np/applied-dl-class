@@ -750,14 +750,13 @@ table.sched th { background: var(--navy); color: #fff; text-align: left; padding
 table.sched td { padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; }
 table.sched td.c-week { width: 70px; text-align: center; font-weight: 800; font-size: 18px; color: var(--chula-pink); }
 table.sched td.c-date { width: 86px; white-space: nowrap; font-weight: 600; }
-table.sched td.c-lesson { width: 32%; }
+table.sched td.c-lesson { width: 45%; }
 table.sched ul { margin: 0; padding-left: 18px; }
 table.sched li + li { margin-top: 2px; }
 table.sched td > div + div { margin-top: 4px; }
 table.sched .lesson-ch { color: var(--text); }
 table.sched .lesson-ch b { color: var(--chula-pink); }
-table.sched .auto + div:not(.auto), table.sched .auto + ul { margin-top: 6px; }
-table.sched .auto .meta { color: var(--muted); font-size: 13px; }
+table.sched .scope + div, table.sched .scope + ul { margin-top: 6px; }
 table.sched .note { color: var(--muted); font-size: 14px; }
 table.sched .todo { color: var(--muted); border-bottom: 1px dashed var(--muted); cursor: help; }
 table.sched .pill { font-size: 13px; }
@@ -765,7 +764,7 @@ table.sched tr.past td { color: var(--muted); }
 table.sched tr.past td.c-week { color: #C98AA8; }
 table.sched tr.k-exam td { background: var(--chula-red-soft); }
 table.sched tr.k-exam .c-lesson { color: var(--chula-red); font-weight: 700; }
-table.sched tr.k-exam .c-mat { color: #A8231A; font-weight: 600; }
+table.sched tr.k-exam .scope { color: #A8231A; font-weight: 600; }
 table.sched .scope-label { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 table.sched tr.k-break td { background: var(--gray-fill); color: var(--muted); }
 table.sched td.c-break { text-align: center; font-weight: 700; color: #2E7D46; }
@@ -803,7 +802,7 @@ table.sched-score.grades td:first-child { font-weight: 800; color: var(--chula-p
   table.sched td.c-week::before { content: "Week "; }
   table.sched td.c-date:not(:empty)::before { content: "·"; margin: 0 8px 0 4px; color: var(--muted); }
   table.sched td.c-week .now-tag { display: inline-block; margin: 0 6px; vertical-align: 2px; }
-  table.sched td.c-mat:not(:empty)::before, table.sched td.c-act:not(:empty)::before { content: attr(data-label); display: block;
+  table.sched td.c-act:not(:empty)::before { content: attr(data-label); display: block;
     font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
   table.sched tr.k-exam, table.sched tr.k-break, table.sched tr.now { background: inherit; }
   table.sched tr.k-exam { background: var(--chula-red-soft); }

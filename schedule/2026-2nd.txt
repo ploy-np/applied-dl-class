@@ -10,11 +10,10 @@
 #  - Lines starting with "- " are list items under the key above them.
 #  - Links:  [text](https://...)    Bold:  **text**
 #  - A line starting with # is a comment and is not shown.
-#  - lesson: ch05  becomes "Ch5: <chapter title>", and Class materials
-#    automatically gets that chapter's slides, demo/exercise counts and
-#    code from the homepage (index.html). Under materials: add only your
-#    extras (papers, exercises, notebooks). Any other lesson text is
-#    shown as it is.
+#  - lesson: ch05  becomes "Ch5: <chapter title>", linked to its slides.
+#    Any other lesson text is shown as it is.
+#  - materials: extras (papers, exercises, notebooks), shown at the top
+#    of the Activities column. For an exam, materials: is its scope.
 #  - kind: exam   red row          kind: break  grey "no class" row
 #    kind: guest  "Invited speaker" tag
 #  - due:      yellow tag (something to submit)

@@ -61,7 +61,7 @@ To link straight to a slide, add `#12` to the end of the URL. Arrow keys inside 
 
 ## Weekly schedule
 
-`schedule.html` loads `schedule/<semester>.txt` and builds the table. The format is explained at the top of the `.txt` file: a line `---` starts each week, and each field is `key: value` (`week`, `date`, `kind`, `title`, `lesson`, `note`, `materials`, `activities`, `due`, `present`), with `- ` list items, `[text](url)` links and `**bold**`. `lesson: ch05` shows that chapter's title and, under Class materials, its slides, demo/exercise counts and code. All of these are read from the chapter cards and the Code & labs rows in `index.html`, so adding code to the homepage updates the schedule too. Under `materials:` list only extras such as papers and notebooks. Links marked `(TODO)` show as "link coming soon".
+`schedule.html` loads `schedule/<semester>.txt` and builds the table. The format is explained at the top of the `.txt` file: a line `---` starts each week, and each field is `key: value` (`week`, `date`, `kind`, `title`, `lesson`, `note`, `materials`, `activities`, `due`, `present`), with `- ` list items, `[text](url)` links and `**bold**`. `lesson: ch05` shows that chapter's title, linked to its slides (read from the chapter cards in `index.html`). `materials:` lists extras such as papers and notebooks; they show at the top of the Activities column (for an exam, `materials:` is its scope). Links marked `(TODO)` show as "link coming soon".
 
 **Edit during the semester.** On github.com, open `schedule/<semester>.txt`, click the pencil, edit, and click *Commit changes*. The page updates after about a minute; refresh it. If a line can't be read, a red box under the table names the line, and the other weeks still show.
 

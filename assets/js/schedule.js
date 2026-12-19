@@ -1,6 +1,6 @@
 /* Weekly schedule: reads schedule/<semester>.txt and builds the table in schedule.html.
-   Chapter titles, slide links, demo/exercise counts and code files come from index.html
-   (the chapter cards and the "Code & labs" rows), so the homepage stays the one source.
+   Chapter titles and slide links come from the chapter cards in index.html,
+   so the homepage stays the one source.
    The text format is described at the top of each .txt file. No dependencies.
    Page set-up (in schedule.html):  <body data-semester="2026-2nd" data-repo="owner/repo">
    URL options:  ?s=2025-2nd  opens an archived semester;  ?today=2027-01-13  fakes today's date. */
@@ -109,28 +109,7 @@
       var title = card.querySelector("h3");
       if (!n || !link || !title) return;
       CHAPTERS[n] = [title.textContent.trim(), link.getAttribute("href").replace(/\.html$/, "")];
-      CHAPTERS[n].meta = Array.prototype.map.call(card.querySelectorAll(".meta .pill"), function (p) { return p.textContent.trim(); });
     });
-    doc.querySelectorAll(".code-row:not(.soon)").forEach(function (row) {
-      var n = parseInt(((row.querySelector(".num") || {}).textContent || "").replace(/\D/g, ""), 10);
-      if (!n || !CHAPTERS[n]) return;
-      var files = Array.prototype.map.call(row.querySelectorAll("li a[href]"), function (a) { return [a.textContent.trim(), a.getAttribute("href")]; });
-      var zip = files.filter(function (f) { return /\.zip$/i.test(f[1]); });
-      CHAPTERS[n].code = zip.length ? zip : files;
-    });
-  }
-  function chapterMaterials(entries) {
-    var out = [];
-    (entries || []).forEach(function (e) {
-      var m = e.text.match(/^ch(?:apter)?\s*0*(\d{1,2})$/i), c = m && CHAPTERS[+m[1]];
-      if (!c) return;
-      var tag = entries.filter(function (x) { return /^ch/i.test(x.text); }).length > 1 ? "Ch" + (+m[1]) + " " : "";
-      out.push('<div class="auto"><a href="' + c[1] + '.html">' + tag + "Slides</a>" +
-        (c.meta && c.meta.length ? ' <span class="meta">(' + esc(c.meta.join(", ")) + ")</span>" : "") + "</div>");
-      if (c.code && c.code.length) out.push('<div class="auto">' + tag + "Code: " + c.code.map(function (f) {
-        return '<a href="' + esc(f[1]) + '" download>' + esc(f[0]) + "</a>"; }).join(" · ") + "</div>");
-    });
-    return out.join("");
   }
 
   /* ---------- rendering ---------- */
@@ -162,20 +141,19 @@
     if (kind === "break") {
       var title = first(b, "title") || "No class";
       return '<tr class="' + cls.join(" ") + '"' + (b.isNow ? ' id="now"' : "") + ">" + head +
-        '<td class="c-break" colspan="3">' + inline(title, (b.fields.title || [{ line: b.line }])[0].line) + "</td></tr>";
+        '<td class="c-break" colspan="2">' + inline(title, (b.fields.title || [{ line: b.line }])[0].line) + "</td></tr>";
     }
     var lesson = list(b.fields.lesson, lessonHTML);
     if (kind === "guest") lesson += '<div><span class="pill blue">Invited speaker</span></div>';
     if (b.fields.note) lesson += '<div class="note">' + b.fields.note.map(inl).join("<br>") + "</div>";
+    // extra materials (papers, notebooks) go first in the Activities column; for an exam they are its scope
     var materials = list(b.fields.materials, inl);
-    if (kind === "exam" && materials) materials = '<div class="scope-label">Scope</div>' + materials;
-    else materials = chapterMaterials(b.fields.lesson) + materials;
-    var acts = list(b.fields.activities, inl);
+    if (kind === "exam" && materials) materials = '<div class="scope">' + '<div class="scope-label">Scope</div>' + materials + "</div>";
+    var acts = materials + list(b.fields.activities, inl);
     (b.fields.present || []).forEach(function (e) { acts += '<div><span class="pill pink">' + inl(e) + "</span></div>"; });
     (b.fields.due || []).forEach(function (e) { acts += '<div><span class="pill yellow">Due: ' + inl(e) + "</span></div>"; });
     return '<tr class="' + cls.join(" ") + '"' + (b.isNow ? ' id="now"' : "") + ">" + head +
       '<td class="c-lesson" data-label="Lesson">' + lesson + "</td>" +
-      '<td class="c-mat" data-label="Class materials">' + materials + "</td>" +
       '<td class="c-act" data-label="Activities">' + acts + "</td></tr>";
   }
 
@@ -212,7 +190,7 @@
   var repo = body.getAttribute("data-repo");
   if (repo && $("sched-edit")) $("sched-edit").href = "https://github.com/" + repo + "/edit/main/" + file;
 
-  if (!semester) { $("sched-body").innerHTML = '<tr><td colspan="5">No semester set.</td></tr>'; return; }
+  if (!semester) { $("sched-body").innerHTML = '<tr><td colspan="4">No semester set.</td></tr>'; return; }
   var indexReady = fetch("index.html", { cache: "no-cache" })
     .then(function (r) { return r.ok ? r.text() : ""; })
     .then(function (h) { if (h) readIndex(h); })
@@ -222,6 +200,6 @@
     .then(function (text) { return indexReady.then(function () { render(text); }); })
     .catch(function (e) {
       var hint = location.protocol === "file:" ? " Opened from a file: run  python3 -m http.server  in this folder and open http://localhost:8000/schedule.html" : "";
-      $("sched-body").innerHTML = '<tr><td colspan="5">Could not load ' + esc(file) + " (" + esc(String(e.message || e)) + ")." + esc(hint) + "</td></tr>";
+      $("sched-body").innerHTML = '<tr><td colspan="4">Could not load ' + esc(file) + " (" + esc(String(e.message || e)) + ")." + esc(hint) + "</td></tr>";
     });
 })();
