@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~10 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 10</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 10 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="cols wide-right" style="align-items:center">
@@ -49,7 +49,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>Where Chapter 8 left us <span class="sub">A powerful architecture, but trained from scratch, on labels only</span></h2>
   <div class="content">
     <div class="cols stretch">
@@ -65,7 +65,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>The refrain of today</h2>
   <div class="content">
     <div class="quote">An LLM writes text that is <b>likely</b>. Likely is usually, but not always, <b>true</b>.</div>
@@ -73,7 +73,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:21px">
@@ -89,7 +89,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Where this chapter shows up <span class="sub">Pretrain on unlabelled text or image–caption pairs, then prompt or fine-tune on little labelled data</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -105,7 +105,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n007">
   <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today the label y comes out of x itself</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -145,7 +145,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>Design Card <span class="sub">Today the architecture stays; the task formulation changes</span></h2>
   <div class="content">
     <div class="design-card">
@@ -158,11 +158,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~32 min) -->
-<section class="slide divider" data-title="Self-supervision and the next-token classifier">
+<section class="slide divider" data-title="Self-supervision and the next-token classifier" data-note="n009">
   <p class="tagline">Labels from the data itself. An LLM is a classifier with 10⁵ classes, and its loss is the chain rule of probability.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>Labels from the data itself <span class="sub">One sentence, as many training examples as it has words</span></h2>
   <div class="content">
     <p style="margin-top:0">Hide “Friday” in “The midterm is on Friday”, and the sentence tells you what goes in the gap. That's <b>self-supervised learning</b>: invent a <b>pretext task</b> whose labels come out of the data, train on it at a scale no labelling team could match, and keep what the network learned.</p>
@@ -188,7 +188,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>An LLM is a next-token classifier</h2>
   <div class="content">
     <div class="flow" style="gap:10px">
@@ -208,7 +208,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>What a real model predicts <span class="sub">Qwen2.5-1.5B, after “Reminder for students in the deep learning course: The midterm is on”</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -230,7 +230,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Tokens are not words</h2>
   <div class="content">
     <div class="cols stretch">
@@ -252,7 +252,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>The language-model loss, derived <span class="sub">We know: the product rule \(P(A,B)=P(A)\,P(B\mid A)\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -265,7 +265,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>From the chain rule to the loss <span class="sub">Maximum likelihood (Ch 1): maximise the probability of the training text</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -283,7 +283,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>Worked example: the loss on one sentence <span class="sub">Probabilities given to the true next words (made-up numbers, as on a slide)</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -303,7 +303,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>Perplexity: a loss you can picture</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Perplexity (Eq. 10.4): the geometric mean of \(1/p\)</div>\[\mathrm{PPL}=e^{\loss}=\Big(\prod_{t=1}^{T}\frac{1}{p_\theta(x_t\mid x_{&lt;t})}\Big)^{1/T}\]</div>
@@ -320,21 +320,21 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>Live demo: the sentence, through real models</h2>
   <div class="content top">
     <div class="demo" data-c10="nll" data-src="example"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>What real models do <span class="sub">−ln p of each word; the book's Fig. 10.3</span></h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch10/ch10-sentence.svg" style="width:900px" alt="Per-word loss of the running sentence for the worked example, GPT-2 small with no context, and Qwen2.5-1.5B after a one-line course context"><figcaption>Context lowers every term; “Friday” stays costly for both real models, because the date is a fact the text doesn't reveal. (code/ch10/ch10_lm.py)</figcaption></figure>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>One gradient step <span class="sub">Context “The midterm is on”, three candidates, true next token Friday</span></h2>
   <div class="content">
     <div class="cols wide-right" style="align-items:center">
@@ -353,7 +353,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>Pitfall: perplexities from different tokenizers</h2>
   <div class="content">
     <div class="block alert">
@@ -368,7 +368,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>Three families, three objectives <span class="sub">Green: a query (row) may attend to a key (column); blue: blocked</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -385,7 +385,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Using an encoder: frozen features or fine-tuning <span class="sub">The sentiment thread resumes: DistilBERT (66M parameters) on our IMDb split</span></h2>
   <div class="content">
     <table class="dt" style="margin:0 auto;font-size:18px">
@@ -404,7 +404,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Why pre-training wins</h2>
   <div class="content">
     <div class="block info">
@@ -418,7 +418,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>Learning check 1 <span class="sub">A model reads “I love deep learning” and gives the true next tokens \(p(\text{love}\mid\text{I})=0.9\), \(p(\text{deep}\mid\text{I love})=0.6\), \(p(\text{learning}\mid\text{I love deep})=0.1\)</span></h2>
   <div class="content">
     <div class="cols stretch">
@@ -438,11 +438,11 @@
 </section>
 
 <!-- ===================================================== PART 2 (~13 min) -->
-<section class="slide divider" data-title="How big is “large”?">
+<section class="slide divider" data-title="How big is “large”?" data-note="n026">
   <p class="tagline">Count the parameters from the shape, size the memory, and meet the cache that makes generation fast.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Counting parameters</h2>
   <div class="content">
     <div class="cols" style="align-items:center">
@@ -461,7 +461,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>Memory: a quick rule</h2>
   <div class="content">
     <div class="cols stretch">
@@ -472,7 +472,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>The context window and the KV cache</h2>
   <div class="content">
     <div class="cols" style="align-items:center">
@@ -503,7 +503,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>The cache trades compute for memory</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">KV bytes per token (Eq. 10.6): a key and a value, per layer, per key–value head</div>\[2\cdot L\cdot n_{\text{kv}}\cdot d_{\text{head}}\cdot b\]</div>
@@ -515,14 +515,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>Live demo: size an LLM</h2>
   <div class="content top">
     <div class="demo" data-c10="size" data-preset="llama8b"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n032">
   <h2>Pitfall: forgetting the cache</h2>
   <div class="content">
     <div class="block alert">
@@ -537,7 +537,7 @@
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n033">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -547,11 +547,11 @@
 </section>
 
 <!-- ===================================================== PART 3 (~20 min) -->
-<section class="slide divider" data-title="Using the model: decoding and prompting">
+<section class="slide divider" data-title="Using the model: decoding and prompting" data-note="n034">
   <p class="tagline">A decoding rule turns probabilities into text; a prompt chooses what the model conditions on.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>From probabilities to text <span class="sub">The model gives a distribution; a decoding rule picks a token, appends it, repeats</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -563,7 +563,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n036">
   <h2>Two knobs: temperature and top-p</h2>
   <div class="content">
     <div class="cols stretch">
@@ -578,21 +578,21 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>Live demo: temperature and top-p, on a real distribution</h2>
   <div class="content top">
     <div class="demo" data-c10="temp" data-mode="toy" data-tau="1" data-p="0.9"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>The nucleus, measured <span class="sub">Book Fig. 10.6</span></h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch10/ch10-temperature.svg" style="width:960px" alt="Left: the same logits at three temperatures. Right: size of the top-p nucleus for Qwen2.5-1.5B grows from 5 tokens at τ = 0.5 to 38,265 at τ = 2"><figcaption>(a) Low τ sharpens, high τ flattens, the order stays. (b) Top-p nucleus (p = 0.9) for Qwen2.5-1.5B after “… The midterm is on”: 5 tokens at τ = 0.5, 21 at τ = 1, 38,265 at τ = 2. (code/ch10/ch10_lm.py)</figcaption></figure>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>Sampling an answer in code</h2>
   <div class="content">
 <pre class="code">name = <span class="s">"Qwen/Qwen2.5-1.5B-Instruct"</span>
@@ -610,7 +610,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>Pitfall: temperature 0 is not a guarantee</h2>
   <div class="content">
     <div class="block alert">
@@ -625,7 +625,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>Prompting: choosing what to condition on <span class="sub">A prompt changes no weight. The model computes \(p_\theta(\text{answer}\mid\text{prompt})\)</span></h2>
   <div class="content">
     <p style="margin-top:0">One line of context made “midterm” 11,000 times more likely. So write the prompt as a <b>specification</b> with five parts:</p>
@@ -641,7 +641,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Prompting as a classifier <span class="sub">Qwen2.5-1.5B-Instruct, no training: “Is the sentiment of this movie review positive or negative? Answer with one word.”</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -660,7 +660,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>Few-shot: learning from the context</h2>
   <div class="content">
     <div class="cols" style="align-items:center">
@@ -677,7 +677,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>Paper spotlight <span class="sub">Language Models are Few-Shot Learners</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -692,7 +692,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Chain of thought</h2>
   <div class="content">
     <p style="margin-top:0">Ask for the answer to a multi-step problem directly, and the model must produce it in the next few tokens. Ask it to <b>“think step by step”</b> first (Kojima et al., 2022), or show worked examples (Wei et al., 2022), and accuracy on maths and logic rises, often by a lot. Why, in two lines:</p>
@@ -704,7 +704,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -719,11 +719,11 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
 </section>
 
 <!-- ===================================================== PART 4 (~20 min) -->
-<section class="slide divider" data-title="From base model to assistant: SFT and LoRA">
+<section class="slide divider" data-title="From base model to assistant: SFT and LoRA" data-note="n047">
   <p class="tagline">Same network, same loss, different data, and a fraction of a percent of the parameters.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>Three stages <span class="sub">The network stays the same; the data and the tokens the loss looks at change</span></h2>
   <div class="content">
     <div class="flow stretch" style="gap:12px">
@@ -737,7 +737,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>What does a base model do with a question? <span class="sub">“What is self-attention?”</span></h2>
   <div class="content">
     <div class="cols stretch">
@@ -754,7 +754,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>Supervised fine-tuning (SFT)</h2>
   <div class="content">
     <p style="margin-top:0">Train the base model on (prompt, ideal answer) pairs, each wrapped in the model's <b>chat template</b>. The loss is Eq. 10.3 with one change: only the answer's tokens count. With \(m_t=1\) on answer positions and \(0\) on the prompt,</p>
@@ -766,14 +766,14 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>Live demo: the SFT loss mask</h2>
   <div class="content top">
     <div class="demo" data-c10="sft" data-syl="0"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>Loss design: SFT is the same likelihood, on the answer only</h2>
   <div class="content">
     <div class="eq">\[\loss_{\text{SFT}}=\dataterm{-\tfrac{1}{\sum_t m_t}\textstyle\sum_t m_t\log p_\theta(x_t\mid x_{&lt;t})}\]</div>
@@ -787,7 +787,7 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>LoRA: fine-tune a few directions <span class="sub">Full fine-tuning with Adam: 16 bytes per parameter, 112 GB for 7B. Does the <em>change</em> need that many degrees of freedom?</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -824,14 +824,14 @@ out = lm.<span class="f">generate</span>(ids, max_new_tokens=<span class="n">80<
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Live demo: count LoRA's parameters</h2>
   <div class="content top">
     <div class="demo" data-c10="lora" data-target="one" data-r="8"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>Our experiment: LoRA on IMDb <span class="sub">DistilBERT, r = 8 on \(\mW^Q\) and \(\mW^V\) of every layer, plus a new classification head</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -856,7 +856,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>Paper spotlight <span class="sub">LoRA: Low-Rank Adaptation of Large Language Models</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -871,7 +871,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Loss design: LoRA is a hard prior on the update</h2>
   <div class="content">
     <p style="margin-top:0">LoRA adds <b>no term</b> to the loss: it stays \(\dataterm{\loss_{\text{SFT}}}\). The prior lives in the architecture: \(\Delta\mW\) <b>must</b> have rank \(\le r\). One belief, “the change a task needs is small”, three ways:</p>
@@ -888,7 +888,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>Pitfall: a mismatched chat template</h2>
   <div class="content">
     <div class="block alert">
@@ -904,11 +904,11 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
 </section>
 
 <!-- ===================================================== PART 5 (~25 min) -->
-<section class="slide divider" data-title="Contrastive learning and CLIP">
+<section class="slide divider" data-title="Contrastive learning and CLIP" data-note="n059">
   <p class="tagline">InfoNCE is a softmax over the batch. Train it on 400 million photo–caption pairs, and a classifier becomes a list of sentences.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Self-supervision for images <span class="sub">Text has an obvious pretext task. Images don't</span></h2>
   <div class="content">
     <div class="cols stretch">
@@ -923,7 +923,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>InfoNCE is a softmax over the batch <span class="sub">\(N\) photos and their \(N\) captions, embeddings normalised to length 1: \(\vu_i\) photo, \(\mathbf t_j\) caption</span></h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Scores (Eq. 10.10): an \(N\times N\) matrix</div>\[s_{ij}=\frac{\vu_i\T\mathbf t_j}{\tau}=\frac{\cos(\vu_i,\mathbf t_j)}{\tau}\]</div>
@@ -937,7 +937,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>What the gradient says</h2>
   <div class="content">
     <div class="block info"><div class="block-title">So</div><div class="block-body">InfoNCE is <b>ordinary classification</b> where the classes are the other items in the batch: “which of these \(N\) captions is mine?”</div></div>
@@ -949,7 +949,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Worked example: what the temperature does <span class="sub">Rows: photos; columns: captions; diagonal: the true pairs</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:auto 1fr;gap:34px;align-items:center">
@@ -964,14 +964,14 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Live demo: InfoNCE on a batch of three</h2>
   <div class="content top">
     <div class="demo" data-c10="infonce" data-tau="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Sanity checks on τ and the batch</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -983,7 +983,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>CLIP: images and captions in one space <span class="sub">Radford et al. (2021): 400 million (image, caption) pairs from the web</span></h2>
   <div class="content">
     <div class="cols wide-right" style="align-items:center">
@@ -1016,7 +1016,7 @@ opt = torch.optim.<span class="f">AdamW</span>([p <span class="k">for</span> p <
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Zero-shot classification <span class="sub">Once images and text share a space, a classifier is a list of sentences</span></h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Eq. 10.12: one prompt per class, “a photo of {class}.”; the nearest prompt wins</div>\[\hat y=\arg\max_{k}\ \cos\big(\vu,\ \mathbf t_k\big),\qquad \mathbf t_k=\text{text encoder}(\text{prompt}_k)\]</div>
@@ -1034,7 +1034,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Our experiment: the waste photos of Part II <span class="sub">CLIP ViT-B/32, zero-shot, no training</span></h2>
   <div class="content">
     <table class="dt" style="margin:0 auto;font-size:18px">
@@ -1052,7 +1052,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>How good is “no training”? <span class="sub">Zero-shot vs a linear probe on \(k\) labelled photos per class (frozen image encoder)</span></h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch10/ch10-clip-probe.svg" style="width:720px" alt="Linear-probe accuracy rises with labelled photos per class; zero-shot CLIP is worth nearly 8 labels per class on TrashNet and fewer than 2 on RealWaste"><figcaption>Zero-shot (dotted, prompt ensemble) against a linear probe (mean ± std over 5 splits; half of each class held out). (code/ch10/ch10_clip_waste.py)</figcaption></figure>
@@ -1063,7 +1063,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n070">
   <h2>Learning check 2 <span class="sub">CLIP compares one TrashNet photo with six prompts (cardboard, glass, metal, paper, plastic, trash): cosines \((0.203,\,0.274,\,0.236,\,0.214,\,0.303,\,0.238)\)</span></h2>
   <div class="content">
     <div class="cols stretch">
@@ -1082,14 +1082,14 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n071">
   <h2>Live demo: zero-shot CLIP on one photo</h2>
   <div class="content top">
     <div class="demo" data-c10="clip" data-scale="100"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n072">
   <h2>One family of losses, five chapters <span class="sub">Every loss that learns a distance needs negatives, or the embedding collapses</span></h2>
   <div class="content">
     <table class="dt full" style="font-size:18px">
@@ -1104,7 +1104,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n073">
   <h2>Pitfall: unnormalised CLIP embeddings</h2>
   <div class="content">
     <div class="block alert">
@@ -1119,7 +1119,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n074">
   <h2>From CLIP to multimodal LLMs</h2>
   <div class="content">
     <div class="flow" style="gap:10px">
@@ -1138,7 +1138,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
 </section>
 
 <!-- ===================================================== CLOSE (~15 min) -->
-<section class="slide">
+<section class="slide" data-note="n075">
   <h2>Failure modes, traced back to the objective <span class="sub">NLL rewards likely text. Nothing in it rewards true, current, fair or safe text</span></h2>
   <div class="content">
     <div class="cols wide-right stretch">
@@ -1156,7 +1156,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n076">
   <h2>Three more failures, same root</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1168,7 +1168,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n077">
   <h2>Case study: a language model for Thai <span class="sub">WangchanBERTa (Lowphansirikul et al., 2021; VISTEC and PyThaiNLP)</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1.25fr;gap:26px;align-items:start">
@@ -1191,7 +1191,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n078">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:18px;line-height:1.3">
@@ -1206,7 +1206,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n079">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:15px">
@@ -1225,7 +1225,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n080">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1237,7 +1237,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n081">
   <h2>Exercises (1/3) <span class="sub">Answers are in the book's Appendix F. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist">
@@ -1249,7 +1249,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n082">
   <h2>Exercises (2/3)</h2>
   <div class="content top">
     <ol class="exlist" style="counter-reset: ex 4">
@@ -1262,7 +1262,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n083">
   <h2>Exercises (3/3)</h2>
   <div class="content top">
     <ol class="exlist" style="counter-reset: ex 9">
@@ -1274,7 +1274,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n084">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

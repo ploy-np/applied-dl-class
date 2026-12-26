@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 12</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 12 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -44,7 +44,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -57,7 +57,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up <span class="sub">A model plus a search index, a set of tools, or both</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -73,7 +73,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>The ML Heartbeat, today <span class="sub">For eleven chapters we designed M and ℓ. Today M is fixed: we design everything around it</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -114,7 +114,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">No new network: the design is everything around it</span></h2>
   <div class="content">
     <div class="design-card">
@@ -127,11 +127,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~28 min) -->
-<section class="slide divider" data-title="Why retrieval, and how to index">
+<section class="slide divider" data-title="Why retrieval, and how to index" data-note="n007">
   <p class="tagline">Look up the relevant passages first, then let the model read them: chunk, embed, score.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>Three limits of knowledge stored in weights</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -146,7 +146,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>The RAG pipeline: two halves</h2>
   <div class="content">
     <div class="small muted" style="font-weight:700;letter-spacing:.1em">INDEXING · ONCE</div>
@@ -168,7 +168,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>Two corrections, before we build it</h2>
   <div class="content">
     <div class="block alert">
@@ -183,7 +183,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Retrieval, fine-tuning or a long context?</h2>
   <div class="content">
     <table class="dt full compare">
@@ -200,7 +200,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>Chunking</h2>
   <div class="content">
     <p>A section can be long, and a question needs only part of it. Split it into windows of \(w\) words that <b>overlap</b> by \(o\) words.</p>
@@ -223,7 +223,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Similarity: cosine, not the raw dot product</h2>
   <div class="content">
     <p>A <b>bi-encoder</b> embeds the question and each chunk <em>separately</em> with the same model, so chunk vectors are computed once, in advance. The score (Ch 5):</p>
@@ -239,14 +239,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Live demo: dot product or cosine?</h2>
   <div class="content top">
     <div class="demo" data-c12="cosdot"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Why we normalise: length is not topic</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -266,7 +266,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>Keywords: BM25</h2>
   <div class="content">
     <p>Dense embeddings catch meaning (“hand in late” ≈ “late submission”) but are weak at <b>rare exact strings</b>: “Form LS-1”, “LAB-B214” are unknown word pieces to the encoder, and the most informative words for a keyword search.</p>
@@ -279,7 +279,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>BM25 by hand <span class="sub">\(N=65\) chunks of average length (the length factor is 1)</span></h2>
   <div class="content">
     <div class="derive" style="font-size:22px">
@@ -291,7 +291,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>Live demo: one BM25 term</h2>
   <div class="content top">
     <div class="demo" data-c12="bm25"></div>
@@ -299,11 +299,11 @@
 </section>
 
 <!-- ===================================================== PART 2 (~22 min) -->
-<section class="slide divider" data-title="Better retrieval, measured">
+<section class="slide divider" data-title="Better retrieval, measured" data-note="n019">
   <p class="tagline">Fuse rankings, rerank the top, and measure recall@k on labelled questions before changing anything.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>Hybrid search: reciprocal rank fusion</h2>
   <div class="content">
     <p>Dense and keyword retrieval fail on <b>different</b> questions. Their scores live on different scales (cosine ≤ 1, BM25 can be 15), so add <b>ranks</b>, not scores:</p>
@@ -318,7 +318,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>Bi-encoder versus cross-encoder</h2>
   <div class="content">
     <div class="cols stretch">
@@ -344,7 +344,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>Measuring retrieval: recall@k and MRR</h2>
   <div class="content">
     <p>With \(Q\) test questions and \(\mathrm{rank}_i\) the position of the <b>first relevant chunk</b> for question \(i\):</p>
@@ -357,7 +357,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Retrieval on the course handbook <span class="sub">61 answerable questions, 65 chunks of 60 words</span></h2>
   <div class="content">
     <table class="dt full compare">
@@ -376,14 +376,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Live demo: four retrievers, one handbook</h2>
   <div class="content top">
     <div class="demo" data-c12="search" data-q="q01"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>Chunk size and the heading prefix</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -398,7 +398,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Pitfall: a vector database is not the model</h2>
   <div class="content">
     <div class="block alert">
@@ -416,7 +416,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Going further: diversity and a trained retriever</h2>
   <div class="content">
     <div class="cols stretch">
@@ -436,7 +436,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>Learning check 1</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -451,7 +451,7 @@
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n029">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -461,11 +461,11 @@
 </section>
 
 <!-- ===================================================== PART 3 (~12 min) -->
-<section class="slide divider" data-title="Generation with citations">
+<section class="slide divider" data-title="Generation with citations" data-note="n030">
   <p class="tagline">The prompt, two things to measure, the middle of a long context, and what a question costs.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>The prompt <span class="sub">Chapter 10's five parts: role, task, context, constraints, format</span></h2>
   <div class="content">
     <div class="prompt" style="font-family:var(--mono);font-size:17px;line-height:1.7">
@@ -483,7 +483,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n032">
   <h2>Two places to fail, two things to measure</h2>
   <div class="content">
     <div class="flow" style="gap:16px">
@@ -498,7 +498,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n033">
   <h2>Lost in the middle <span class="sub">Liu et al. 2024: one relevant document moved through 20 retrieved ones (GPT-3.5-Turbo)</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -525,7 +525,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>What a question costs</h2>
   <div class="content">
     <p>Every token in the prompt is processed for <b>every</b> question. Prompt \(C\) tokens, answer \(A\) tokens:</p>
@@ -539,7 +539,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>Going further: GraphRAG</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -568,11 +568,11 @@
 </section>
 
 <!-- ===================================================== PART 4 (~30 min) -->
-<section class="slide divider" data-title="From pipeline to agent">
+<section class="slide divider" data-title="From pipeline to agent" data-note="n036">
   <p class="tagline">An LLM, a set of tools, a loop and a memory. Every call is a sample, so validate before you execute.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>Workflows and agents</h2>
   <div class="content">
     <p>RAG is a fixed recipe: retrieve, then generate, always, once. Now: “What final-exam score do I need for a B?”</p>
@@ -590,7 +590,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Quick poll</h2>
   <div class="content">
     <div class="poll">
@@ -605,7 +605,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>An agent is a policy in a partially observed MDP</h2>
   <div class="content">
     <p>Ch 11: one prompt = a one-step episode. An agent takes many steps, and never sees the world (database, files, web), only what its tools return:</p>
@@ -626,7 +626,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>The agent loop</h2>
   <div class="content">
     <svg viewBox="0 0 1100 400" width="1080" aria-label="The agent loop: history to LLM, which samples an action; the runtime validates and checks permission, executes the tool, and appends the observation to the history; the loop ends with an answer or at the step limit">
@@ -665,7 +665,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>Tools are described by JSON schemas</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -688,7 +688,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Never trust, always validate</h2>
   <div class="content">
     <p style="margin:0 0 4px">A tool call is a <b>sample</b> from \(\pi_\theta\): it can break any format, even at temperature 0. Check, cheapest first:</p>
@@ -703,7 +703,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>The whole runtime, without a framework</h2>
   <div class="content">
 <pre class="code" style="font-size:14px;line-height:1.4"><span class="k">def</span> <span class="f">run_agent</span>(policy, question, tools, max_steps=<span class="n">8</span>):
@@ -730,7 +730,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>Choosing a tool is classification</h2>
   <div class="content">
     <div class="cols stretch">
@@ -741,14 +741,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Live demo: mask the logits</h2>
   <div class="content top">
     <div class="demo" data-c12="mask"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>Our agent: sixteen tasks with checkable answers</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -768,7 +768,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n047">
   <h2>A real trace: what went wrong? <span class="sub">Qwen3-4B-Instruct, greedy, from the chapter's agent run</span></h2>
   <div class="content">
     <div class="chat" style="font-size:15px;gap:5px">
@@ -783,7 +783,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>Pitfall: an escape clause is an action</h2>
   <div class="content">
     <div class="block alert">
@@ -798,7 +798,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Going further: how the agent decides <span class="sub">Each pattern adds one idea to the last</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -814,7 +814,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>Going further: memory, MCP and many agents</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -844,11 +844,11 @@ server.<span class="f">run</span>()</pre>
 </section>
 
 <!-- ===================================================== PART 5 (~25 min) -->
-<section class="slide divider" data-title="Reliability, evaluation and safety">
+<section class="slide divider" data-title="Reliability, evaluation and safety" data-note="n051">
   <p class="tagline">Errors compound, runs are samples, and anything the agent reads can carry instructions.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>Errors compound</h2>
   <div class="content">
     <p>Every step succeeds with probability \(p\), independently, and the task needs all \(n\) steps:</p>
@@ -865,14 +865,14 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>Live demo: steps, retries and detection</h2>
   <div class="content top">
     <div class="demo" data-c12="compound" data-p="0.9" data-n="5" data-r="2" data-det="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Our agent: success falls with the number of steps</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -885,7 +885,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>Evaluating agents: pass@k and pass<sup>k</sup></h2>
   <div class="content">
     <p>A run is a sample: run each task \(n\) times, count \(c\) successes. Two questions, opposite answers:</p>
@@ -901,14 +901,14 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>Live demo: pass@k and pass<sup>k</sup></h2>
   <div class="content top">
     <div class="demo" data-c12="passk" data-n="10" data-c="3" data-k="5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Who checks, and what</h2>
   <div class="content">
     <div class="cols stretch">
@@ -922,7 +922,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>Prompt injection</h2>
   <div class="content">
     <p>The model reads instructions and data in <b>the same stream of tokens</b>, and nothing in the architecture marks which is which.</p>
@@ -937,7 +937,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Defences: don't rely on the component that can be fooled</h2>
   <div class="content">
     <ol class="steps" style="font-size:21px">
@@ -951,7 +951,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Learning check 2</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -966,7 +966,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Responsible AI: an assistant that reads grades</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -978,7 +978,7 @@ server.<span class="f">run</span>()</pre>
 </section>
 
 <!-- ===================================================== CLOSE (~10 min) -->
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Case study: ReAct <span class="sub">Yao et al., ICLR 2023</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -993,7 +993,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:20px">
@@ -1007,7 +1007,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:15px">
@@ -1024,7 +1024,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1036,7 +1036,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Exercises (1/3) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist" style="font-size:19px;counter-reset:ex 0">
@@ -1048,7 +1048,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Exercises (2/3)</h2>
   <div class="content top">
     <ol class="exlist" style="font-size:19px;counter-reset:ex 4">
@@ -1060,7 +1060,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Exercises (3/3)</h2>
   <div class="content top">
     <ol class="exlist" style="font-size:19px;counter-reset:ex 8">
@@ -1072,7 +1072,7 @@ server.<span class="f">run</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

@@ -25,7 +25,7 @@
 </svg>
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 8</div>
@@ -38,7 +38,7 @@
   <div class="credit">Companion to Chapter 8 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -53,7 +53,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:21px">
@@ -67,7 +67,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up <span class="sub">Every one turns its input into tokens and lets every token attend to the others</span></h2>
   <div class="content">
     <div class="cols c4 small">
@@ -83,7 +83,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today M stops reading in order and lets every token read every token</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -122,7 +122,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">Today the model box changes again: from order and recurrence to content-based interaction</span></h2>
   <div class="content">
     <div class="design-card">
@@ -135,11 +135,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~20 min) -->
-<section class="slide divider" data-title="From the bottleneck to attention">
+<section class="slide divider" data-title="From the bottleneck to attention" data-note="n007">
   <p class="tagline">Keep every encoder state, and let each output step choose which ones to read.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>Recall: the encoder–decoder, and its bottleneck</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.25fr 1fr;align-items:center">
@@ -165,7 +165,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>Attention: let every output step look back</h2>
   <div class="content">
     <div class="eq" style="margin:0 0 6px"><div class="eq-label">Bahdanau, Cho &amp; Bengio (2015), Eq. 8.1</div>\[e_{tj}=\mathrm{score}(\vs_{t-1},\vh_j),\qquad \alpha_{tj}=\frac{\exp(e_{tj})}{\sum_{k=1}^{n}\exp(e_{tk})},\qquad \vc_t=\sum_{j=1}^{n}\alpha_{tj}\,\vh_j\]</div>
@@ -195,7 +195,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>Score functions, and one step by hand</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Two families (Eq. 8.2)</div>\[\underbrace{\vv\T\tanh(\mW_s\vs+\mW_h\vh)}_{\text{additive (Bahdanau)}},\qquad\underbrace{\vs\T\vh}_{\text{dot}},\qquad\underbrace{\vs\T\mW\vh}_{\text{general (Luong)}}\]</div>
@@ -215,7 +215,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Attention is a soft dictionary lookup</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -238,14 +238,14 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>Live demo: attention as a soft lookup</h2>
   <div class="content top">
     <div class="demo" data-demo="attn-lookup" data-beta="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Seeing the bottleneck <span class="sub">A task that is pure memory: copy a random string of \(T\) symbols (alphabet of 20)</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.2fr 1fr;align-items:center">
@@ -259,7 +259,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Paper spotlight <span class="sub">Neural Machine Translation by Jointly Learning to Align and Translate</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -274,7 +274,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -290,11 +290,11 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
 </section>
 
 <!-- ===================================================== PART 2 (~32 min) -->
-<section class="slide divider" data-title="Scaled dot-product attention">
+<section class="slide divider" data-title="Scaled dot-product attention" data-note="n016">
   <p class="tagline">Drop the recurrence: every token attends to every token, in two matrix products.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>Self-attention: every word looks at every word</h2>
   <div class="content">
     <svg viewBox="0 0 1120 210" width="1100" class="chart" aria-label="Illustration of one row of self-attention weights: the word it sends most weight to robot, some to orders, little to the other words">
@@ -322,7 +322,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>Queries, keys and values <span class="sub">Stack the \(n\) token vectors as the rows of \(\mX\in\R^{n\times d}\) (embeddings plus positions)</span></h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Three learned projections of the same input (Eq. 8.3)</div>\[\shaped{\mQ}{n\times d_k}=\shaped{\mX}{n\times d}\,\shaped{\mW^Q}{d\times d_k},\qquad \shaped{\mK}{n\times d_k}=\mX\mW^K,\qquad \shaped{\mV}{n\times d_v}=\mX\mW^V\]</div>
@@ -335,7 +335,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>Why this design: three projections instead of one</h2>
   <div class="content">
     <p>Why not use \(\mX\) itself as queries, keys and values?</p>
@@ -348,7 +348,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>Attention in four steps <span class="sub">\(n=3\) tokens, one cell per number; follow the pink row</span></h2>
   <div class="content">
     <svg viewBox="0 0 1180 330" width="1150" class="chart" aria-label="Four steps of scaled dot-product attention: project X into Q, K and V; multiply Q by K transpose to get the n by n score matrix S; scale, mask and softmax each row to get A; multiply A by V to get Z">
@@ -384,7 +384,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>Deriving attention, with every shape <span class="sub">We know: matrix products and the softmax (Ch 1–2); a dot product is a similarity</span></h2>
   <div class="content">
     <div class="derive">
@@ -398,7 +398,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>Worked example: self-attention by hand <span class="sub">“not very good”, \(d_k=4\), \(d_v=2\)</span></h2>
   <div class="content">
     <div class="eq" style="margin:0;padding:4px 18px">\[\mQ=\left(\begin{smallmatrix}1&amp;0&amp;1&amp;0\\0&amp;2&amp;0&amp;0\\1&amp;1&amp;1&amp;1\end{smallmatrix}\right),\qquad \mK=\left(\begin{smallmatrix}1&amp;0&amp;1&amp;0\\0&amp;1&amp;0&amp;1\\1&amp;1&amp;0&amp;0\end{smallmatrix}\right),\qquad \mV=\left(\begin{smallmatrix}1&amp;0\\0&amp;1\\1&amp;1\end{smallmatrix}\right)\]</div>
@@ -429,14 +429,14 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Live demo: the attention matrix</h2>
   <div class="content top">
     <div class="demo" data-demo="attn-matrix" data-preset="book"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Why divide by \(\sqrt{d_k}\)? <span class="sub">Suppose the entries of \(\vq,\vk\) are independent, mean 0, variance 1 (roughly what a good initialisation gives, Ch 3)</span></h2>
   <div class="content">
     <p class="small" style="margin:0 0 6px"><b>We know:</b> \(\E\) is linear; \(\E[XY]=\E[X]\E[Y]\) for independent \(X,Y\); variances of independent terms add.</p>
@@ -451,7 +451,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>Why the size of the scores matters: the softmax saturates</h2>
   <div class="content">
     <p style="margin:0">Softmax gradient \(\partial A_i/\partial S_j=A_i(\delta_{ij}-A_j)\) (Ch 2). Scores spread over \(\pm3\sqrt{d_k}\): one wins by a wide margin, the softmax is <b>almost one-hot</b>, every gradient \(\approx0\): attention is stuck where it started.</p>
@@ -472,14 +472,14 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Live demo: \(\sqrt{d_k}\) and the saturated softmax</h2>
   <div class="content top">
     <div class="demo" data-demo="sqrtdk" data-m="6" data-scale="0"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Why this design: the scale is the <em>head</em> size</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -497,7 +497,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>Masks: making some keys invisible</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Add a mask to the scaled scores <b>before</b> the softmax (Eq. 8.6)</div>\[\mA=\softmax\!\Big(\frac{\mQ\mK\T}{\sqrt{d_k}}+\mM\Big),\qquad M_{ij}=\begin{cases}0&amp;\text{if query }i\text{ may see key }j\\-\infty&amp;\text{otherwise}\end{cases}\]</div>
@@ -529,7 +529,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>Pitfall: which value means “masked”?</h2>
   <div class="content">
     <div class="block alert">
@@ -549,7 +549,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>Attention in code, and what it costs</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.1fr 1fr;align-items:start">
@@ -581,7 +581,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>Learning check 1</h2>
   <div class="content">
     <div class="cols stretch">
@@ -600,7 +600,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n032">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -610,11 +610,11 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
 </section>
 
 <!-- ===================================================== PART 3 (~32 min) -->
-<section class="slide divider" data-title="Multi-head attention, positions and the Transformer block">
+<section class="slide divider" data-title="Multi-head attention, positions and the Transformer block" data-note="n033">
   <p class="tagline">Several attentions at once, a sense of word order, and a block we can stack.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>Multi-head attention <span class="sub">One softmax can't put most of its weight in three places at once</span></h2>
   <div class="content">
     <p class="small" style="margin:0">“it” needs “robot” for its meaning, “must” for its grammar, its neighbours for its phrase. Same fix as many filters in a CNN layer (Ch 4): run \(h\) attentions in parallel, each with its own projections.</p>
@@ -639,7 +639,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>Nothing grows, and heads don't add parameters</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -657,7 +657,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n036">
   <h2>Attention doesn't know word order</h2>
   <div class="content">
     <p style="margin:0">Shuffle the rows of \(\mX\) with a permutation matrix \(\symbf{P}\). Then \(\mQ\), \(\mK\), \(\mV\) get the same shuffle, and (scale dropped, it changes nothing):</p>
@@ -673,7 +673,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>Sinusoidal positional encoding <span class="sub">Add a fixed \(\mathrm{PE}\in\R^{n\times d}\) to the embeddings (Vaswani et al., 2017)</span></h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Eq. 8.8, position \(p=0,1,2,\dots\) and \(i=0,\dots,d/2-1\)</div>\[\mathrm{PE}_{p,\,2i}=\sin\big(p\,\omega_i\big),\qquad \mathrm{PE}_{p,\,2i+1}=\cos\big(p\,\omega_i\big),\qquad \omega_i=10000^{-2i/d}\]</div>
@@ -688,14 +688,14 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Live demo: positional encoding</h2>
   <div class="content top">
     <div class="demo" data-demo="pe" data-d="64" data-p="20" data-k="3"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>Why this design: sines and cosines, not the position number</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -717,7 +717,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>The Transformer block <span class="sub">Attention: tokens exchange information. FFN: each token processes what it gathered</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1.1fr;align-items:center">
@@ -752,7 +752,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>The FFN and LayerNorm</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -767,7 +767,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Residuals, the third time; and Pre-LN trains without warmup</h2>
   <div class="content">
     <p style="margin:0">Motif 3 again, after ResNet (Ch 5) and the LSTM cell (Ch 7): the Jacobian of \(\vx+F(\vx)\) is \(\mI+\partial F/\partial\vx\), so the gradient always has a path that isn't a product of weight matrices. In Pre-LN that path runs <b>untouched</b> from the last layer to the first: each block reads from the stream and adds its result back.</p>
@@ -782,7 +782,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>Counting parameters</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">One encoder block, \(d_{ff}=4d\)</div>\[\underbrace{4d^2+4d}_{\text{attention}}+\underbrace{2d\,d_{ff}+d_{ff}+d}_{\text{FFN }=\,8d^2+5d}+\underbrace{4d}_{\text{2 LayerNorms}}=12d^2+13d\]</div>
@@ -798,7 +798,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>A Transformer classifier for reviews</h2>
   <div class="content">
 <pre class="code" style="font-size:17px"><span class="k">class</span> <span class="f">EncoderLayer</span>(nn.Module):
@@ -822,7 +822,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Results on IMDb <span class="sub">Test accuracy, 24,893 reviews after removing duplicates; model and epoch chosen on validation; one run each</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:start">
@@ -845,7 +845,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>Pitfall: a padding mask forgotten</h2>
   <div class="content">
     <div class="block alert">
@@ -866,7 +866,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n047">
   <h2>Practice notes: training Transformers</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -881,11 +881,11 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
 </section>
 
 <!-- ===================================================== PART 4 (~24 min) -->
-<section class="slide divider" data-title="The encoder–decoder: parallel training and decoding">
+<section class="slide divider" data-title="The encoder–decoder: parallel training and decoding" data-note="n048">
   <p class="tagline">Train on every output position at once; generate one token at a time.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>The encoder–decoder Transformer</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.05fr 1fr;align-items:center">
@@ -918,7 +918,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>The task, and the loss</h2>
   <div class="content">
     <p style="margin:0">Translation reduces to a task we know: <b>classification of the next token</b>, conditioned on the source \(\vx\) and the output so far. By the chain rule of probability (Eq. 7.14), exactly:</p>
@@ -931,7 +931,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>Training all positions at once <span class="sub">The point the source notes get wrong: the decoder is <em>not</em> sequential during training</span></h2>
   <div class="content">
     <svg viewBox="0 0 1130 270" width="1110" class="chart" aria-label="(a) In training, the decoder with a causal mask reads bos 1 9 8 5 and predicts every position in one pass, each with its own cross-entropy. (b) In generation, the decoder runs once per output token, feeding each prediction back in">
@@ -964,7 +964,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>Our translator: dates to ISO format <span class="sub">Characters are the tokens</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1.2fr;align-items:start">
@@ -980,7 +980,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>Pitfall: a missing causal mask</h2>
   <div class="content">
     <div class="block alert">
@@ -1005,7 +1005,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -1020,7 +1020,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>Loss design: label smoothing, “don't be 100% sure”</h2>
   <div class="content">
     <p style="margin:0">The data term is the CE of Eq. 8.12 (move 1). The original Transformer <b>reshaped</b> it (Szegedy et al., 2016): the target for a \(K\)-way prediction is no longer one-hot.</p>
@@ -1033,7 +1033,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>Decoding: greedy and beam search <span class="sub">Turning next-token distributions into an output is a separate design step (motif 8)</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.15fr 1fr;align-items:center">
@@ -1063,14 +1063,14 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Live demo: greedy vs beam search</h2>
   <div class="content top">
     <div class="demo" data-demo="beam" data-k="2" data-alpha="0.6"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>How much do beams and parallel training buy?</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -1089,7 +1089,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Paper spotlight <span class="sub">Attention Is All You Need</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1104,7 +1104,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Learning check 2</h2>
   <div class="content">
     <div class="cols stretch">
@@ -1124,7 +1124,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
 </section>
 
 <!-- ===================================================== CLOSE (~14 min) -->
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Book only: three families, and the modern block</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1142,7 +1142,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Book only: cheaper attention, more experts, and images</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1157,7 +1157,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Case study: is attention an explanation?</h2>
   <div class="content">
     <p class="small" style="margin:0">Our IMDb Transformer, 500 test reviews of 50–200 tokens. Rank each review's words two ways: <b>attention</b> (received in the last layer, mean over heads and positions) and <b>erasure</b> (drop in the predicted class's probability when that word becomes <code>&lt;unk&gt;</code>, which measures dependence directly).</p>
@@ -1173,7 +1173,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Going further: scoring translations with BLEU and chrF</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">BLEU (Papineni et al., 2002): modified \(n\)-gram precisions \(p_n\), brevity penalty BP, summed over the whole test set</div>\[\mathrm{BLEU}=\mathrm{BP}\cdot\exp\Big(\frac14\sum_{n=1}^{4}\log p_n\Big),\qquad \mathrm{BP}=\min\big(1,\ e^{\,1-r/c}\big)\]</div>
@@ -1189,7 +1189,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:16px">
@@ -1205,7 +1205,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:14.5px">
@@ -1224,7 +1224,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1236,7 +1236,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist" style="font-size:16px">
@@ -1249,7 +1249,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>Exercises (2/2)</h2>
   <div class="content top">
     <ol class="exlist" style="counter-reset:ex 5;gap:8px">
@@ -1262,7 +1262,7 @@ d[<span class="s">"suis"</span>]   <span class="c"># → "am": exact match, one 
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n070">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

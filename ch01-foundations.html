@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~7 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 1</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 1 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -43,7 +43,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -57,7 +57,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up <span class="sub">Supervised models on tables of features: the setting of today</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -71,7 +71,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>Design Card <span class="sub">Every chapter fills in the same four boxes. Today: the base case.</span></h2>
   <div class="content">
     <div class="design-card">
@@ -85,11 +85,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~20 min) -->
-<section class="slide divider" data-title="Learning from data">
+<section class="slide divider" data-title="Learning from data" data-note="n006">
   <p class="tagline">You don't write the rule: you give examples and answers, and an algorithm finds the rule.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n007">
   <h2>Classical programming vs machine learning</h2>
   <div class="content">
     <div class="flow" style="justify-content:flex-start;gap:20px">
@@ -112,7 +112,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>Features, targets and a dataset</h2>
   <div class="content">
     <div class="cols wide-right">
@@ -145,7 +145,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>The ML Heartbeat <span class="sub">Supervised learning in one picture</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -195,7 +195,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>The kind of answer decides the task</h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -208,7 +208,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -223,7 +223,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>The linear model</h2>
   <div class="content">
     <div class="eq">
@@ -238,7 +238,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Worked example: one prediction</h2>
   <div class="content">
     <div class="cols">
@@ -259,7 +259,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>All N examples at once: the matrix form</h2>
   <div class="content">
     <div class="eq">
@@ -273,7 +273,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Parameters vs hyperparameters</h2>
   <div class="content">
     <div class="cols stretch">
@@ -293,11 +293,11 @@
 </section>
 
 <!-- ===================================================== PART 2 (~25 min) -->
-<section class="slide divider" data-title="Losses from likelihood">
+<section class="slide divider" data-title="Losses from likelihood" data-note="n016">
   <p class="tagline">A loss is not a matter of taste: it comes from an assumption about the noise.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>Training = minimising a loss</h2>
   <div class="content">
     <p class="lead">"Predictions close to targets" has to be <b>one number</b> we can minimise. For regression the default is the mean squared error:</p>
@@ -309,7 +309,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>Assume Gaussian noise</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -327,7 +327,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>Deriving MSE, one step at a time <span class="sub">We know the Gaussian above, and we assume the \(N\) examples are independent.</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -341,7 +341,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>The derivation with numbers</h2>
   <div class="content">
     <table class="dt">
@@ -358,7 +358,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>What the equation says</h2>
   <div class="content">
     <div class="cols stretch">
@@ -375,7 +375,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>Your turn</h2>
   <div class="content">
     <div class="think">
@@ -391,7 +391,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Classification: squash the score into a probability</h2>
   <div class="content">
     <div class="cols">
@@ -419,7 +419,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Cross-entropy is Bernoulli noise</h2>
   <div class="content">
     <p style="margin:0 0 8px">A yes/no outcome with probability \(p\): \(\;p(y\mid\vx)=p^{\,y}(1-p)^{1-y}\;\) gives \(p\) when \(y=1\) and \(1-p\) when \(y=0\).</p>
@@ -435,7 +435,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>Why −log is a good penalty</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -454,7 +454,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Many classes: softmax and categorical cross-entropy</h2>
   <div class="content">
     <div class="cols">
@@ -475,7 +475,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Live demo: softmax and cross-entropy</h2>
   <div class="content top">
     <div class="demo" data-demo="softmax" data-logits="2,1,0.1" data-labels="paper,plastic,glass" data-true="1"></div>
@@ -483,7 +483,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>Multiclass vs multilabel: different outputs, different loss</h2>
   <div class="content">
     <div class="cols stretch">
@@ -493,7 +493,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>The template for every loss in this course</h2>
   <div class="content">
     <div class="eq">\[\mathcal{L}(\vtheta)=\underbrace{\dataterm{\mathcal{L}_{\text{data}}(\vtheta)}}_{\text{fit the data}}+\sum_i \lambda_i\,\underbrace{\regterm{R_i(\vtheta)}}_{\text{prior or fix}}\]</div>
@@ -505,7 +505,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>Pitfall: the loss is not the metric</h2>
   <div class="content">
     <div class="block alert">
@@ -526,11 +526,11 @@
 </section>
 
 <!-- ===================================================== PART 3 (~28 min) -->
-<section class="slide divider" data-title="Overfitting and generalization">
+<section class="slide divider" data-title="Overfitting and generalization" data-note="n031">
   <p class="tagline">A low training loss isn't the goal. A low loss on <b>new</b> data is.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n032">
   <h2>Model complexity: polynomials of degree D</h2>
   <div class="content">
     <p style="margin:0 0 10px">Predict price from area alone: \(\hat y = w_0 + w_1x + w_2x^2 + \dots + w_Dx^D\). The degree \(D\) is a hyperparameter.</p>
@@ -538,14 +538,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n033">
   <h2>Live demo: fit the condos yourself</h2>
   <div class="content top">
     <div class="demo" data-demo="poly-fit" data-degree="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>Underfitting and overfitting</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -559,7 +559,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>Bias and variance</h2>
   <div class="content">
     <div class="cols">
@@ -629,7 +629,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n036">
   <h2>What the decomposition says</h2>
   <div class="content">
     <div class="cols stretch">
@@ -640,7 +640,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>Diagnosing with learning curves</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch01/ch01-learning-curves.svg" alt="Learning curves for degree 1 and degree 9" style="width:900px"></figure>
@@ -651,7 +651,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Regularisation: keep the flexible model, penalise large weights</h2>
   <div class="content">
     <div class="eq">
@@ -668,14 +668,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>Live demo: why L1 gives exact zeros</h2>
   <div class="content top">
     <div class="demo" data-demo="l1l2" data-lambda="1.2"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>The pull towards zero</h2>
   <div class="content">
     <p>Look at the gradient of each penalty for a weight that is already small, \(w=0.01\), with \(\lambda=1\):</p>
@@ -686,7 +686,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>L1 also does feature selection</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch01/ch01-reg-paths.svg" alt="Ridge and lasso coefficient paths" style="width:1000px"><figcaption>Condo data plus four features with <b>nothing</b> to do with price (dotted). At λ = 0.1 ridge has 0 of 8 coefficients exactly zero; the lasso has 4, exactly the irrelevant ones.</figcaption></figure>
@@ -694,14 +694,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Live demo: tame degree 11 with an L2 penalty</h2>
   <div class="content top">
     <div class="demo" data-demo="poly-fit" data-degree="11" data-ridge="1" data-lambda="0" data-showval="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>Regularisation is a prior</h2>
   <div class="content">
     <p>Bayes: \(p(\vw\mid\data)\propto p(\data\mid\vw)\,p(\vw)\). The most probable weights (<b>MAP</b>) minimise</p>
@@ -714,7 +714,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>Early stopping, and four places to put a prior</h2>
   <div class="content">
     <p><b>Early stopping</b>: when training iteratively, keep the parameters from the epoch with the lowest <em>validation</em> error. The weights start small and only move a limited distance, so it acts much like L2.</p>
@@ -728,7 +728,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Learning check 1 <span class="sub">On the condo data: degree 11 gets training MSE 0.00 and validation MSE above 1000; degree 2 gets 0.05 and 0.27.</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -743,7 +743,7 @@
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n046">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -753,11 +753,11 @@
 </section>
 
 <!-- ===================================================== PART 4 (~25 min) -->
-<section class="slide divider" data-title="Evaluating a model">
+<section class="slide divider" data-title="Evaluating a model" data-note="n047">
   <p class="tagline">Train fits, validation chooses, test reports once.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>Three roles for data</h2>
   <div class="content">
     <div class="flow">
@@ -773,7 +773,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Split the way the data was generated</h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:start">
@@ -801,7 +801,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>Cross-validation</h2>
   <div class="content">
     <ul class="clean">
@@ -819,7 +819,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>The confusion matrix</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:470px 1fr;gap:36px">
@@ -838,7 +838,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>Worked example: a battery detector</h2>
   <div class="content">
     <p>1000 items, 20 of them batteries. The detector flags 10 items, 8 of them really batteries.</p>
@@ -857,7 +857,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>Thresholds: 0.5 is not special</h2>
   <div class="content">
     <p>We flag an item when its probability exceeds a <b>threshold</b>. Six items sorted by score, with true labels:</p>
@@ -874,7 +874,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>ROC and PR curves: sweep every threshold</h2>
   <div class="content">
     <div class="cols stretch">
@@ -885,14 +885,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>Live demo: move the threshold</h2>
   <div class="content top">
     <div class="demo" data-demo="threshold" data-prevalence="0.5" data-t="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>Metrics for regression</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -903,7 +903,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Learning check 2 <span class="sub">A waste-sorting camera checks 1000 items for batteries: TP = 30, FP = 10, FN = 20, TN = 940.</span></h2>
   <div class="content">
     <div class="cols stretch">
@@ -917,11 +917,11 @@
 </section>
 
 <!-- ===================================================== PART 5 (~18 min) -->
-<section class="slide divider" data-title="From a linear model to a neuron">
+<section class="slide divider" data-title="From a linear model to a neuron" data-note="n058">
   <p class="tagline">Gradient descent, one neuron, and why depth needs nonlinearity.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Gradient descent, in one slide</h2>
   <div class="content">
     <p>Picture the loss as a terrain over the parameters. The gradient points <b>uphill</b>, so take a small step the other way:</p>
@@ -933,7 +933,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>One step by hand</h2>
   <div class="content">
     <p>Data \(x=(1,2,3)\), \(y=(2,4,7)\), model \(\hat y=wx\), start at \(w=0\), \(\eta=0.05\).</p>
@@ -946,14 +946,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Live demo: choose the learning rate</h2>
   <div class="content top">
     <div class="demo" data-demo="gd" data-eta="0.05"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Logistic regression is one neuron</h2>
   <div class="content">
     <svg viewBox="0 0 1000 300" width="1000" class="chart" aria-label="Logistic regression drawn as a neuron">
@@ -982,7 +982,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Check it in code</h2>
   <div class="content">
 <pre class="code"><span class="n">clf</span> = <span class="f">LogisticRegression</span>(C=<span class="n">1.0</span>).fit(X, y)
@@ -1003,7 +1003,7 @@ p_sklearn = clf.<span class="f">predict_proba</span>(X)[:, <span class="n">1</sp
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Why stacking linear layers isn't enough</h2>
   <div class="content">
     <p>Stack two linear layers: \(\vh=\mW_1\vx+\vb_1\), then \(\hat y=\vw_2\T\vh+b_2\). Substitute:</p>
@@ -1016,7 +1016,7 @@ p_sklearn = clf.<span class="f">predict_proba</span>(X)[:, <span class="n">1</sp
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Preparing data: fit on train, transform everything</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -1048,7 +1048,7 @@ y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Case study: complex models that won only by leakage</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1061,7 +1061,7 @@ y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
 </section>
 
 <!-- ===================================================== CLOSE (~7 min) -->
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:21px">
@@ -1076,7 +1076,7 @@ y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:16.5px">
@@ -1093,7 +1093,7 @@ y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1105,7 +1105,7 @@ y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n070">
   <h2>Exercises (1/2) <span class="sub">Answers are in the book's Appendix F. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist">
@@ -1117,7 +1117,7 @@ y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n071">
   <h2>Exercises (2/2)</h2>
   <div class="content top">
     <ol class="exlist start5">
@@ -1129,7 +1129,7 @@ y_pred = search.predict(X_test)  <span class="c"># test, used ONCE</span>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n072">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

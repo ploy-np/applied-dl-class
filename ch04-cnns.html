@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 4</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 4 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -43,7 +43,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -57,7 +57,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up <span class="sub">An image, or anything laid out on a grid like one, goes into a CNN</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -73,7 +73,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today only the model M changes</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -112,7 +112,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">Today we change the model box</span></h2>
   <div class="content">
     <div class="design-card">
@@ -125,11 +125,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~25 min) -->
-<section class="slide divider" data-title="Why convolution">
+<section class="slide divider" data-title="Why convolution" data-note="n007">
   <p class="tagline">Two facts about images, built into the layer: look locally, and use the same detector everywhere.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>The MLP-on-pixels problem</h2>
   <div class="content">
     <p>Put a dense layer with 1000 units on one photo from the waste-sorting camera, \(1000\times1000\) RGB:</p>
@@ -149,7 +149,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>Two assumptions about images</h2>
   <div class="content">
     <div class="cols stretch">
@@ -186,7 +186,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>An old idea <span class="sub">From the cat's visual cortex to reading ZIP codes</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -197,7 +197,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>The convolution operation</h2>
   <div class="content">
     <p>Image \(\mX\in\R^{H\times W}\), kernel \(\mathbf{K}\in\R^{f\times f}\). Place the kernel on a window, multiply element by element, add up, add a bias. Slide and repeat:</p>
@@ -210,7 +210,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>Worked example: a vertical-edge kernel</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:auto auto auto;justify-content:center;gap:34px;align-items:center">
@@ -235,14 +235,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Live demo: slide the kernel</h2>
   <div class="content top">
     <div class="demo" data-demo="conv" data-image="book" data-kernel="vertical"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Why it's called an edge detector</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch04/ch04-edges.svg" style="width:800px" alt="An ankle boot and its vertical- and horizontal-edge maps"><figcaption>The vertical-edge kernel and its transpose on a FashionMNIST ankle boot. Green: positive response; navy: negative. Each kernel responds only where the brightness changes along its own direction.</figcaption></figure>
@@ -253,7 +253,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Stop designing kernels: learn them</h2>
   <div class="content">
     <div class="cols stretch">
@@ -267,7 +267,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>Loss design: weight sharing is a hard prior</h2>
   <div class="content">
     <p>In Chapter 1 the prior "weights are small" went into the <b>loss</b>. We could put "use the same weights everywhere" in the loss too. Give the output at position \(i\) its own weights \(\vw_i\) on a window around \(i\), and add:</p>
@@ -281,7 +281,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -297,11 +297,11 @@
 </section>
 
 <!-- ===================================================== PART 2 (~30 min) -->
-<section class="slide divider" data-title="Padding, stride, channels, pooling">
+<section class="slide divider" data-title="Padding, stride, channels, pooling" data-note="n018">
   <p class="tagline">The arithmetic of a CNN: output sizes, parameter counts, and what one unit can see.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>Two knobs: padding and stride</h2>
   <div class="content">
     <div class="cols stretch">
@@ -315,7 +315,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>Deriving the output size <span class="sub">We know: the padded input has \(n+2p\) positions, \(0,\dots,n+2p-1\); window \(k=0,1,2,\dots\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -330,7 +330,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>The formula with numbers</h2>
   <div class="content">
     <table class="dt compare" style="margin:0 auto">
@@ -351,14 +351,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>Live demo: one convolutional layer, by the numbers</h2>
   <div class="content top">
     <div class="demo" data-demo="conv-size" data-n="7" data-f="3" data-p="0" data-s="2" data-cin="3" data-cout="10"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Pitfall: the floor hides a mismatch</h2>
   <div class="content">
     <div class="block alert">
@@ -372,7 +372,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Convolution over volumes</h2>
   <div class="content">
     <div class="cols wide-right" style="align-items:center">
@@ -409,7 +409,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>Note: tensor layouts \((N,C,H,W)\) versus \((H,W,C)\)</h2>
   <div class="content">
     <div class="cols" style="align-items:start;grid-template-columns:1fr 1.45fr">
@@ -431,7 +431,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Counting parameters and cost</h2>
   <div class="content">
     <div class="cols">
@@ -446,7 +446,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>A LeNet-style network, layer by layer <span class="sub">Input \(3\times32\times32\); checked against PyTorch by ch04_param_counts.py</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:start">
@@ -473,7 +473,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>The same network as a picture</h2>
   <div class="content">
     <svg viewBox="0 0 1120 300" width="1120" class="chart" aria-label="LeNet-style network: volumes shrink in height and width and grow in channels, then a flatten hands 400 numbers to three dense layers">
@@ -507,7 +507,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>Pooling</h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -534,7 +534,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>Receptive fields</h2>
   <div class="content">
     <p>The <b>receptive field</b> of a unit is the set of input pixels that can change its value. One 3×3 layer sees 3×3 pixels; stack a second and each unit sees 5×5.</p>
@@ -548,14 +548,14 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>Live demo: grow a receptive field</h2>
   <div class="content top">
     <div class="demo" data-demo="receptive" data-preset="three"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n032">
   <h2>Equivariance and invariance <span class="sub">Two different things, both casually called "shift-invariance"</span></h2>
   <div class="content">
     <p>Let \(T\) shift an image by some number of pixels.</p>
@@ -568,14 +568,14 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n033">
   <h2>Live demo: shift the shirt</h2>
   <div class="content top">
     <div class="demo" data-demo="shift" data-t="0"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>Going further: convolution is a sparse, weight-shared matrix</h2>
   <div class="content">
     <p>A convolution is linear, so it is a matrix product. For \(\vx\in\R^5\) and a 3-tap kernel \((w_1,w_2,w_3)\), no padding:</p>
@@ -588,7 +588,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>Learning check 1</h2>
   <div class="content">
     <div class="cols stretch">
@@ -607,7 +607,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n036">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -617,11 +617,11 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
 </section>
 
 <!-- ===================================================== PART 3 (~20 min) -->
-<section class="slide divider" data-title="Classic architectures">
+<section class="slide divider" data-title="Classic architectures" data-note="n037">
   <p class="tagline">LeNet → AlexNet → VGG → global average pooling. What each added, and what survived.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>LeNet-5 (1998) <span class="sub">The first CNN to work at scale: it read bank cheques</span></h2>
   <div class="content">
     <p>A 32×32 grey image, two convolution–subsampling stages, fully connected layers, about <b>60,000</b> trainable parameters. Our table was a LeNet-<em>style</em> network. The original differs, and each difference was later replaced:</p>
@@ -637,7 +637,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>ImageNet and the top-5 error</h2>
   <div class="content">
     <ul class="clean small">
@@ -653,7 +653,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>Pitfall: top-5 is not a deployment metric</h2>
   <div class="content">
     <div class="block alert">
@@ -667,7 +667,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>AlexNet (2012) <span class="sub">Drawn as one network; the paper splits the channels over two GPUs</span></h2>
   <div class="content">
     <table class="dt full" style="font-size:16px">
@@ -687,7 +687,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>What was new in AlexNet, and what survived</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -701,7 +701,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>Paper spotlight <span class="sub">ImageNet Classification with Deep Convolutional Neural Networks</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -716,7 +716,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>VGG (2014): depth from small kernels</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -738,7 +738,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Global average pooling (GAP)</h2>
   <div class="content">
     <p>Lin, Chen &amp; Yan (2014): drop the flatten and the big dense layers. Average each of the last \(K\) maps over all its positions, one number per channel:</p>
@@ -752,7 +752,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>Going further: the ImageNet years <span class="sub">ILSVRC winning top-5 error</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -778,11 +778,11 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
 </section>
 
 <!-- ===================================================== PART 4 (~15 min) -->
-<section class="slide divider" data-title="A CNN in PyTorch">
+<section class="slide divider" data-title="A CNN in PyTorch" data-note="n047">
   <p class="tagline">A small modern CNN on FashionMNIST, against the MLP of Chapter 3.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>The model</h2>
   <div class="content">
 <pre class="code"><span class="k">def</span> <span class="f">block</span>(c_in, c_out):  <span class="c"># 3x3 'same' conv keeps H, W</span>
@@ -807,7 +807,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Count it, and don't compute the flatten size by hand</h2>
   <div class="content">
     <div class="eq">\[\underbrace{320+9{,}248+18{,}496+36{,}928}_{\text{convolutions, Eq. 4.4}}+\underbrace{2\cdot(32+32+64+64)}_{\text{batch norm}=384}+\underbrace{64\cdot10+10}_{\text{head}=650}=\mathbf{66{,}026}\]</div>
@@ -825,7 +825,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>CNN versus MLP on FashionMNIST</h2>
   <div class="content">
     <p class="small">Same recipe for both: the training loop of Ch 2, Adam with warm-up + cosine decay (peak lr \(3\times10^{-3}\), <code>OneCycleLR</code>), batch 128, 5 epochs, inputs standardised with the training mean and std, 5,000 images held out for validation.</p>
@@ -841,7 +841,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>Shift the test images further</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch04/ch04-shift.svg" style="width:920px" alt="Test accuracy against shift: the MLP collapses, the CNN degrades slowly"><figcaption>Every test image shifted right by a few pixels. The MLP has never seen a pixel pattern at the new positions; the CNN is built from shifted copies of the same detectors.</figcaption></figure>
@@ -853,7 +853,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>What the network learned</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch04/ch04-filters.svg" style="width:1000px" alt="16 learned 3x3 kernels and 8 first-layer feature maps of an ankle boot"><figcaption>Top: 16 of the 32 learned 3×3 first-layer kernels (green positive, navy negative). Bottom: the eight maps that respond most strongly to an ankle boot; most trace its outline in one direction.</figcaption></figure>
@@ -861,7 +861,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>Pitfall: forgetting to normalise the inputs</h2>
   <div class="content">
     <div class="block alert">
@@ -877,11 +877,11 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
 </section>
 
 <!-- ===================================================== PART 5 (~22 min) -->
-<section class="slide divider" data-title="What is the CNN looking at?">
+<section class="slide divider" data-title="What is the CNN looking at?" data-note="n054">
   <p class="tagline">A classifier can be right for the wrong reason. CAM and Grad-CAM show where the evidence comes from.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>Right for the wrong reason</h2>
   <div class="content">
     <p>Our sorter says "glass". Because of the bottle, or because glass items in the training photos all lay on the same dark corner of the belt?</p>
@@ -893,7 +893,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>Class activation maps (CAM)</h2>
   <div class="content">
     <div class="cols wide-right" style="align-items:center">
@@ -926,7 +926,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Grad-CAM: the weights from gradients <span class="sub">We know: the GAP head \(y^c=\sum_k w^c_k\bar A^k+b^c\), \(\bar A^k=\frac1Z\sum_{ij}A^k_{ij}\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -939,7 +939,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>Grad-CAM, for any network</h2>
   <div class="content">
     <p class="small">Take the maps \(A^k\) of a conv layer (usually the last) and the score \(y^c\) <b>before</b> softmax:</p>
@@ -956,7 +956,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Your turn: a head whose gradients vary</h2>
   <div class="content">
     <div class="cols" style="align-items:center">
@@ -979,14 +979,14 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Live demo: Grad-CAM in six steps</h2>
   <div class="content top">
     <div class="demo" data-demo="gradcam" data-head="deep" data-step="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Grad-CAM in code: two hooks</h2>
   <div class="content">
 <pre class="code"><span class="k">def</span> <span class="f">grad_cam</span>(model, layer, x):
@@ -1008,7 +1008,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Grad-CAM on our FashionMNIST CNN</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch04/ch04-gradcam.svg" style="width:1000px" alt="Six test images and their Grad-CAM maps: the evidence lies on the garments"><figcaption>Grad-CAM for the predicted class (yellow: evidence for the class; navy line: half the maximum), at the 7×7 maps after the last pool, upsampled to 28×28.</figcaption></figure>
@@ -1020,7 +1020,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Paper spotlight <span class="sub">Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1035,7 +1035,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>A heatmap is evidence, not an explanation</h2>
   <div class="content">
     <div class="block alert">
@@ -1053,7 +1053,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Learning check 2</h2>
   <div class="content">
     <div class="cols stretch">
@@ -1073,7 +1073,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
 </section>
 
 <!-- ===================================================== CLOSE (~10 min) -->
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Case study: retinal screening in Thai clinics</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1088,7 +1088,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:21px">
@@ -1102,7 +1102,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:16px">
@@ -1119,7 +1119,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1131,7 +1131,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n070">
   <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist">
@@ -1143,7 +1143,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n071">
   <h2>Exercises (2/2)</h2>
   <div class="content top">
     <ol class="exlist start5">
@@ -1155,7 +1155,7 @@ show = x[<span class="n">0</span>].<span class="f">permute</span>(<span class="n
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n072">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

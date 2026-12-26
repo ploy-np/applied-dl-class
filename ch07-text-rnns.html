@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 7</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 7 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -43,7 +43,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -57,7 +57,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up <span class="sub">Every one of these reads a sequence one element at a time, or turns text into vectors first</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -73,7 +73,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1: today the input becomes a sequence, and M reads it in order</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -112,7 +112,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">Today the input is a sequence, so the model box changes again</span></h2>
   <div class="content">
     <div class="design-card">
@@ -125,11 +125,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~25 min) -->
-<section class="slide divider" data-title="From text to tokens and counts">
+<section class="slide divider" data-title="From text to tokens and counts" data-note="n007">
   <p class="tagline">Cut text into units, give each one a number, and count: still a strong baseline.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>The running example: IMDb movie reviews</h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:start">
@@ -152,7 +152,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>From a review to a prediction</h2>
   <div class="content">
     <svg viewBox="0 0 1130 300" width="1130" class="chart" aria-label="A review is cut into tokens, each token is looked up in the vocabulary to get an index, each index selects an embedding vector, and only then does a model see numbers">
@@ -191,7 +191,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>What is a token? <span class="sub">The unit the model reads. Three common choices, measured on our training reviews</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -207,7 +207,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Pitfall: splitting on spaces</h2>
   <div class="content">
     <div class="block alert">
@@ -232,7 +232,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>Byte-pair encoding (BPE) <span class="sub">Learn a subword vocabulary from data with a greedy rule (Sennrich et al., 2016)</span></h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -262,14 +262,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Live demo: byte-pair encoding</h2>
   <div class="content top">
     <div class="demo" data-demo="bpe" data-corpus="book" data-word="lowest"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Subword variants, and the vocabulary</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -288,7 +288,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Bag of words and TF-IDF</h2>
   <div class="content">
     <p>The simplest fixed-length vector: <b>count</b>. A <b>bag-of-words</b> (BoW) vector has \(\abs{\mathcal V}\) entries; entry \(j\) counts word \(j\) in the review. Short or long, every review gets the same length. Order is thrown away, hence “bag”.</p>
@@ -301,7 +301,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>Worked example: BoW and TF-IDF by hand</h2>
   <div class="content">
     <p>\(d_1=\) “film was brilliant”, \(d_2=\) “film was boring”, \(d_3=\) “brilliant film brilliant acting”, \(N=3\).</p>
@@ -321,14 +321,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>Live demo: TF-IDF</h2>
   <div class="content top">
     <div class="demo" data-demo="tfidf"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>The TF-IDF baseline</h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:start">
@@ -357,7 +357,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -373,11 +373,11 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
 </section>
 
 <!-- ===================================================== PART 2 (~28 min) -->
-<section class="slide divider" data-title="Word embeddings and word2vec">
+<section class="slide divider" data-title="Word embeddings and word2vec" data-note="n020">
   <p class="tagline">Give every word a short, learned vector, and learn it from unlabelled text.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>One-hot vectors carry no meaning</h2>
   <div class="content">
     <p>To a BoW model, “great” and “excellent” are as unrelated as “great” and “car”. Feed a token as a <b>one-hot vector</b> \(\symbf{e}_j\in\R^{\abs{\mathcal V}}\), a 1 at its index and 0 elsewhere, and any two different words have</p>
@@ -402,7 +402,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>An embedding layer is a lookup table</h2>
   <div class="content">
     <p>Give every token a short, dense, <b>learned</b> vector \(\ve\in\R^d\), \(d\) typically 50 to 300, stored as the rows of \(\mE\in\R^{\abs{\mathcal V}\times d}\):</p>
@@ -416,7 +416,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>“You shall know a word by the company it keeps”</h2>
   <div class="content">
     <p class="small" style="margin:0">Firth (1957); the <b>distributional hypothesis</b> (Harris, 1954): words in similar contexts have similar meanings. “great” and “excellent” both follow “really” and precede “film”, “performance”, “job”. <b>word2vec</b> (Mikolov et al., 2013): <b>CBOW</b> predicts the centre word from its context; <b>skip-gram</b> predicts each context word from the centre word.</p>
@@ -442,7 +442,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Skip-gram with negative sampling (SGNS)</h2>
   <div class="content">
     <p class="small" style="margin:0">Every word \(w\) has two vectors: \(\vv_w\) as a centre word, \(\vu_w\) as a context word. The original skip-gram is a \(\abs{\mathcal V}\)-way softmax, \(p(c\mid w)=e^{\vu_c\T\vv_w}/\sum_{c'}e^{\vu_{c'}\T\vv_w}\): with \(\abs{\mathcal V}=10^5\) and \(d=300\), <b>\(3\times10^7\)</b> multiply–adds per pair for the denominator alone.</p>
@@ -457,7 +457,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>Deriving the SGNS gradient <span class="sub">We know: \(\sigmoid'=\sigmoid(1-\sigmoid)\) (Ch 1); scores \(s_c=\vu_c\T\vv_w\), \(s_i=\vu_{n_i}\T\vv_w\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -471,14 +471,14 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Live demo: one SGNS step in two dimensions</h2>
   <div class="content top">
     <div class="demo" data-demo="sgns" data-eta="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Why this design: two vectors per word, and negatives from \(U^{3/4}\)</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -489,7 +489,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>Loss design: what if we removed the negatives?</h2>
   <div class="content">
     <p>SGNS is <b>move 1, choose</b> the data term: we wanted \(p(c\mid w)\), a \(\abs{\mathcal V}\)-way classification, and chose a cheaper binary task whose solution still puts similar words close together.</p>
@@ -502,7 +502,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>Paper spotlight <span class="sub">Distributed Representations of Words and Phrases and their Compositionality</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -517,7 +517,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>What our vectors learned <span class="sub">SGNS on 19.4 M tokens of reviews, no labels; \(d=100\), \(k=5\)</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:start">
@@ -544,7 +544,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>Using pretrained vectors, and their limits</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -566,7 +566,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n032">
   <h2>Responsible AI: embeddings learn the biases in their text</h2>
   <div class="content">
     <div class="cols stretch">
@@ -580,7 +580,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n033">
   <h2>Learning check 1</h2>
   <div class="content">
     <div class="cols stretch">
@@ -599,7 +599,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n034">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -609,11 +609,11 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
 </section>
 
 <!-- ===================================================== PART 3 (~25 min) -->
-<section class="slide divider" data-title="Recurrent networks and backpropagation through time">
+<section class="slide divider" data-title="Recurrent networks and backpropagation through time" data-note="n035">
   <p class="tagline">One cell, shared across time, carries a summary forward. Its gradient is a product of Jacobians.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n036">
   <h2>Everything so far has been a bag</h2>
   <div class="content">
     <div class="cols stretch">
@@ -627,7 +627,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>The recurrence <span class="sub">Elman (1990): combine the new input with the previous state, with the same weights at every step</span></h2>
   <div class="content">
     <div class="eq"><div class="eq-label">RNN (Eq. 7.6), from \(\vh_0=\vzero\)</div>\[\va_t=\shaped{\mW_{xh}}{d_h\times d_x}\,\shaped{\vx_t}{d_x}+\shaped{\mW_{hh}}{d_h\times d_h}\,\shaped{\vh_{t-1}}{d_h}+\shaped{\vb}{d_h},\qquad \vh_t=\tanh(\va_t),\qquad \vy_t=g\big(\mW_{hy}\vh_t+\symbf{c}\big)\]</div>
@@ -640,7 +640,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Folded and unrolled</h2>
   <div class="content">
     <svg viewBox="0 0 1250 300" width="1120" class="chart" aria-label="An RNN cell with a recurrent loop is the same as one copy of the cell per time step with shared weights; reading the food was great takes four steps">
@@ -676,7 +676,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>Why share the weights?</h2>
   <div class="content">
     <p>Not “to prevent overfitting”, as the source notes suggest. Two reasons:</p>
@@ -689,7 +689,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>Four ways to wire an RNN <span class="sub">Chosen by the task</span></h2>
   <div class="content">
     <svg viewBox="0 0 1130 300" width="1130" class="chart" aria-label="Four RNN wirings: an output at every step for tagging; one output after the last step for sentiment; one input that starts a generated sequence; an encoder whose final state starts a decoder for translation">
@@ -729,7 +729,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -744,7 +744,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Backpropagation through time (BPTT)</h2>
   <div class="content">
     <p>Unroll, then apply ordinary backprop (Werbos, 1990). The weights are shared, so the gradient for \(\mW_{hh}\) is the <b>sum</b> of its gradients at every step. The interesting part is how the error travels <b>back</b> through the states:</p>
@@ -765,7 +765,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>Deriving the vanishing-gradient bound <span class="sub">We know: the chain rule (Ch 2); \(\tanh'(a)=1-\tanh^2(a)\in(0,1]\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -780,7 +780,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>The scalar case <span class="sub">\(d_h=1\): \(\partial h_T/\partial h_k=\prod_t w\,\tanh'(a_t)\); most favourable case \(\tanh'\approx1\)</span></h2>
   <div class="content">
     <table class="dt compare" style="margin:0 auto">
@@ -802,14 +802,14 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Live demo: how fast does the gradient fade?</h2>
   <div class="content top">
     <div class="demo" data-demo="rnn-grad" data-w="0.5" data-gamma="1" data-f="0.953"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>We can watch it happen <span class="sub">A randomly initialised RNN, \(d_h=64\); and a task that needs memory</span></h2>
   <div class="content">
     <div class="cols stretch">
@@ -821,7 +821,7 @@ clf.<span class="f">fit</span>(X_tr, y_tr)
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n047">
   <h2>Exploding gradients and clipping</h2>
   <div class="content">
     <p>Vanishing makes an RNN forgetful; <b>exploding</b> makes training crash: one batch gives a gradient thousands of times larger than usual, one step throws the weights far away, the loss jumps to a huge value or NaN.</p>
@@ -840,14 +840,14 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>Live demo: clip the norm, not the entries</h2>
   <div class="content top">
     <div class="demo" data-demo="clip" data-g="3,4" data-tau="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Pitfall: training an RNN without clipping</h2>
   <div class="content">
     <div class="block alert">
@@ -863,11 +863,11 @@ optimizer.<span class="f">step</span>()</pre>
 </section>
 
 <!-- ===================================================== PART 4 (~30 min) -->
-<section class="slide divider" data-title="LSTM, GRU and a classifier in PyTorch">
+<section class="slide divider" data-title="LSTM, GRU and a classifier in PyTorch" data-note="n050">
   <p class="tagline">Make “multiply by about 1” the easy default: an additive memory with learned gates.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>The LSTM cell <span class="sub">Hochreiter &amp; Schmidhuber (1997); forget gate: Gers et al. (2000)</span></h2>
   <div class="content">
     <p class="small" style="margin:0">Two vectors: the hidden state \(\vh_t\) (the output) and a <b>cell state</b> \(\vc_t\) (long-term memory). Three gates with values in \((0,1)\), each a sigmoid layer on \([\vh_{t-1},\vx_t]\), every \(\mW_\bullet\in\R^{d_h\times(d_h+d_x)}\):</p>
@@ -887,14 +887,14 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>Live demo: one LSTM unit, one step</h2>
   <div class="content top">
     <div class="demo" data-demo="lstm-cell" data-preset="book"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>Why this design: the additive path, again</h2>
   <div class="content">
     <p>Differentiate \(\vc_t=\vf_t\odot\vc_{t-1}+\vi_t\odot\vg_t\) along the cell path, treating the gates as given:</p>
@@ -908,7 +908,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Paper spotlight <span class="sub">Long Short-Term Memory</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -923,7 +923,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>A practical detail with a large effect: the forget-gate bias</h2>
   <div class="content">
     <p>PyTorch initialises all LSTM biases near 0, so at the start \(\vf\approx\sigmoid(0)=0.5\): the cell <b>halves</b> its memory every step, and the cell-path gradient decays like \(0.5^{T-k}\), no better than the RNN.</p>
@@ -939,7 +939,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>The GRU <span class="sub">Cho et al. (2014): merge cell and hidden state, two gates instead of three</span></h2>
   <div class="content">
     <div class="cols" style="align-items:start;grid-template-columns:1.25fr 1fr">
@@ -964,7 +964,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Counting parameters; LSTM or GRU?</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Four blocks (three gates + candidate) vs three, each an RNN-sized layer</div>\[\text{LSTM: }4\big[d_h(d_x+d_h)+d_h\big],\qquad \text{GRU: }3\big[d_h(d_x+d_h)+d_h\big]\]</div>
@@ -985,7 +985,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>From reviews to batches: padding, masking and packing</h2>
   <div class="content">
     <p class="small" style="margin:0">Cut every review at <b>400 tokens</b> (about the 80th percentile), pad on the right with index 0, <code>&lt;pad&gt;</code>, to the longest review in the batch:</p>
@@ -1008,7 +1008,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>The classifier</h2>
   <div class="content">
 <pre class="code"><span class="k">from</span> torch.nn.utils.rnn <span class="k">import</span> pack_padded_sequence
@@ -1031,7 +1031,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Two silent bugs</h2>
   <div class="content">
     <div class="block alert">
@@ -1052,7 +1052,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Results on IMDb <span class="sub">Test accuracy, 24,893 reviews after removing duplicates; model and epoch chosen on validation; one run each</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:start">
@@ -1076,7 +1076,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>When one class is rare: class weights</h2>
   <div class="content">
     <p class="small" style="margin:0">Most real text tasks aren't balanced: fraud complaints, toxic comments. Our imbalanced variant: every negative review, and positives making up <b>10%</b> of each split (1,250 of 12,500 training reviews). “Always negative” scores <b>90%</b> accuracy and finds nothing: report the <b>F1 of the rare class</b>.</p>
@@ -1091,7 +1091,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Loss design: class weights reshape the data term</h2>
   <div class="content">
     <p>Move 2, <b>reshape</b>: still cross-entropy, but each example weighted by the inverse frequency of its class. <span class="pill red">fix</span> the 90% majority dominating the gradient.</p>
@@ -1104,7 +1104,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Practice notes: training recurrent models</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1118,7 +1118,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Learning check 2</h2>
   <div class="content">
     <div class="cols stretch">
@@ -1138,7 +1138,7 @@ optimizer.<span class="f">step</span>()</pre>
 </section>
 
 <!-- ===================================================== CLOSE (~14 min) -->
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Book only: a character-level language model</h2>
   <div class="content">
     <p class="small" style="margin:0">Pattern (a) with labels from the text itself: predict the <b>next character</b>. By the chain rule of probability, exactly:</p>
@@ -1157,7 +1157,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Live demo: sampling temperature</h2>
   <div class="content top">
     <p class="small" style="margin:0 0 8px">\(p_i=\exp(z_i/\tau)\big/\sum_j\exp(z_j/\tau)\) (Eq. 7.16): \(\tau&lt;1\) sharpens, \(\tau&gt;1\) flattens. Logits \(\vz=(2,1,0)\): \(\tau=1\) gives \((0.665,\,0.245,\,0.090)\), \(\tau=0.5\) gives \((0.867,\,0.117,\,0.016)\).</p>
@@ -1165,7 +1165,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Case study: what the tokenizer does to a classifier</h2>
   <div class="content">
     <p class="small" style="margin:0">Same IMDb split; three tokenizations: regex words (\(\abs{\mathcal V}=47{,}863\)), BPE subwords (8,000 learned, 7,899 in use), characters (128). Reviews cut at about the same amount of text: 400 words, 460 subwords, 1,800 characters.</p>
@@ -1183,7 +1183,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>Going further: recurrence returns, at scale</h2>
   <div class="content">
     <p>Transformers (Ch 8) replaced RNNs because they train in parallel over the sequence; but their cost grows with the <b>square</b> of the length, and each new token needs the whole past. Since 2021, a fixed-size recurrent state is back, with parallel training:</p>
@@ -1197,7 +1197,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n070">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:17px">
@@ -1212,7 +1212,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n071">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:15px">
@@ -1230,7 +1230,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n072">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1242,7 +1242,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n073">
   <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist">
@@ -1254,7 +1254,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n074">
   <h2>Exercises (2/2)</h2>
   <div class="content top">
     <ol class="exlist start5" style="font-size:15.5px">
@@ -1267,7 +1267,7 @@ optimizer.<span class="f">step</span>()</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n075">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

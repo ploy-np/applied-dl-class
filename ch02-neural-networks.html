@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 2</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 2 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -43,7 +43,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>The ML Heartbeat, with a network inside <span class="sub">Same picture as Chapter 1; today we change the model M and answer "how do we update θ?"</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -92,7 +92,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -106,7 +106,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>Where this chapter shows up <span class="sub">Fully connected networks trained by backpropagation, or models that grew out of them</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -120,7 +120,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">Same four boxes as Chapter 1. Today the <b>model</b> box changes.</span></h2>
   <div class="content">
     <div class="design-card">
@@ -133,11 +133,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~28 min) -->
-<section class="slide divider" data-title="From one neuron to a network">
+<section class="slide divider" data-title="From one neuron to a network" data-note="n007">
   <p class="tagline">Put neurons side by side to get a layer, stack layers with a nonlinearity between them, and the hidden layers learn features.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>Recall: one neuron</h2>
   <div class="content">
     <div class="eq">
@@ -152,7 +152,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>A layer: n neurons side by side</h2>
   <div class="content">
     <p>Each neuron reads the same input and has its own weight vector. Store neuron \(j\)'s weights as <b>row \(j\)</b> of a matrix \(\mW\): all \(n\) weighted sums come out of one matrix–vector product.</p>
@@ -168,7 +168,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>A 784-16-16-10 network</h2>
   <div class="content">
     <div class="center">
@@ -342,7 +342,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Why hidden layers? They learn features</h2>
   <div class="content">
     <div class="flow">
@@ -359,7 +359,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>Worked example: one forward pass</h2>
   <div class="content">
     <p>Two inputs \(\vx=(1,2)\), two ReLU hidden units (\(\text{ReLU}(z)=\max(0,z)\)), one sigmoid output.</p>
@@ -384,7 +384,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>XOR: what one neuron can't do</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -398,14 +398,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Live demo: a network playground</h2>
   <div class="content top">
     <div class="demo" data-demo="mlp-play" data-data="xor" data-act="linear" data-units="4" data-eta="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Activation functions</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -426,7 +426,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>Why ReLU in the hidden layers</h2>
   <div class="content">
     <div class="cols stretch">
@@ -440,7 +440,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>How much can one hidden layer represent?</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -478,7 +478,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>Shapes in a batch, and parameter counts</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.05fr 1fr;align-items:start">
@@ -500,7 +500,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>Quick check</h2>
   <div class="content">
     <div class="poll">
@@ -516,11 +516,11 @@
 </section>
 
 <!-- ===================================================== PART 2 (~25 min) -->
-<section class="slide divider" data-title="Learning as optimisation">
+<section class="slide divider" data-title="Learning as optimisation" data-note="n020">
   <p class="tagline">One number to minimise, a step against its gradient, and a cheap noisy estimate of that gradient.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>One number to minimise</h2>
   <div class="content">
     <div class="eq">\[\vtheta^\star=\argmin_{\vtheta}\ \loss(\vtheta),\qquad \loss(\vtheta)=\frac1N\sum_{i=1}^{N}\ell\big(f_{\vtheta}(\vx_i),\,y_i\big)\]</div>
@@ -536,7 +536,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>Loss design: the classifier's loss</h2>
   <div class="content">
     <div class="eq">\[\loss=\dataterm{\frac1N\sum_i-\log p_{i,y_i}}+\regterm{\text{(nothing yet)}}\]</div>
@@ -553,7 +553,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Regression with outliers: the Huber loss</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -580,7 +580,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Why step against the gradient?</h2>
   <div class="content">
     <p>Stand at \(\vtheta\) and take a tiny step of length \(\epsilon\) in a direction \(\vu\), \(\norm{\vu}=1\).</p>
@@ -596,7 +596,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>The learning rate decides everything</h2>
   <div class="content">
     <p>\(\loss(w)=w^2\) has gradient \(2w\), so one step gives \(w\leftarrow w-\lr\cdot2w=(1-2\lr)\,w\). Start at \(w=1.5\):</p>
@@ -613,14 +613,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Live demo: the learning rate on \(w^2\)</h2>
   <div class="content top">
     <div class="demo" data-demo="lr1d" data-eta="0.05"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Mini-batches</h2>
   <div class="content">
     <p>The exact gradient needs a forward and backward pass over all \(N\) examples, for <b>one</b> step. With 54,000 images that's slow, and the step needn't be that precise. Estimate it on a random <b>mini-batch</b> \(\mathcal B\) of \(B\) examples:</p>
@@ -639,7 +639,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>Why mini-batches</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -662,14 +662,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>Live demo: batch size</h2>
   <div class="content top">
     <div class="demo" data-demo="minibatch" data-b="256" data-eta="0.15"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>Learning check 1 <span class="sub">Shapes and bookkeeping</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -686,7 +686,7 @@
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n031">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -696,11 +696,11 @@
 </section>
 
 <!-- ===================================================== PART 3 (~35 min) -->
-<section class="slide divider" data-title="Backpropagation">
+<section class="slide divider" data-title="Backpropagation" data-note="n032">
   <p class="tagline">The chain rule, applied from the loss backwards, reusing every value the forward pass computed.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n033">
   <h2>Why we need a better way</h2>
   <div class="content">
     <p>Every iteration needs \(\nabla_{\vtheta}\loss\): one partial derivative for each of the 669,706 parameters. The obvious method, <b>finite differences</b>: nudge one weight and rerun the network.</p>
@@ -713,7 +713,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>A computational graph <span class="sub">One input, one sigmoid hidden unit, one linear output, squared error</span></h2>
   <div class="content">
 <svg viewBox="0 0 1100 330" width="1100" class="chart" aria-label="Computational graph with forward values and gradients">
@@ -754,7 +754,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>The chain rule, one factor at a time <span class="sub">\(L\) depends on \(w_1\) only through \(z_1\to h\to\hat y\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -771,7 +771,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n036">
   <h2>The derivation with numbers</h2>
   <div class="content">
     <p class="small" style="margin-top:0"><b>Forward:</b> \(z_1=0.5\cdot2-0.5=0.5\); \(h=\sigma(0.5)\approx0.622\); \(\hat y=2\cdot0.622-1\approx0.245\); \(L=(0.245-1)^2\approx0.570\).</p>
@@ -789,14 +789,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>Live demo: backprop, one node at a time</h2>
   <div class="content top">
     <div class="demo" data-demo="backprop" data-eta="0.1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Your turn</h2>
   <div class="content">
     <div class="think">
@@ -812,7 +812,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>Reverse-mode automatic differentiation</h2>
   <div class="content">
     <p>Backpropagation is a special case of <b>reverse-mode autodiff</b>. Exactly two passes:</p>
@@ -827,7 +827,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>Gradients add where a value is used twice</h2>
   <div class="content">
     <p class="small" style="margin-top:0">\(h=2\) feeds \(u=3h\) and \(v=h^2\), and \(L=u+v\). A change to \(h\) reaches the loss along <b>both</b> paths.</p>
@@ -843,7 +843,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>Pitfall: backprop doesn't update anything</h2>
   <div class="content">
     <div class="block alert">
@@ -861,7 +861,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>The softmax and cross-entropy gradient <span class="sub">We know \(p_k=e^{z_k}/\sum_je^{z_j}\), \(L=-\sum_ky_k\log p_k\), and \(\vy\) is one-hot, so \(\sum_ky_k=1\).</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -876,7 +876,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>What the equation says</h2>
   <div class="content">
     <div class="block info">
@@ -892,14 +892,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>Live demo: a gradient step on the logits</h2>
   <div class="content top">
     <div class="demo" data-demo="softmax" data-logits="2,1,0.1" data-labels="paper,plastic,glass" data-true="1" data-gdstep="1" data-eta="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Output logits; let the loss apply the softmax</h2>
   <div class="content">
     <p class="small" style="margin-top:0">A positive example (\(y=1\)) that a sigmoid output gets confidently wrong: \(z=-5\), \(p=\sigma(-5)\approx0.0067\).</p>
@@ -917,7 +917,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>The whole backward pass in four lines <span class="sub">Collect the gradients w.r.t. a layer's pre-activations: \(\vdelta^{(l)}=\pd{L}{\vz^{(l)}}\)</span></h2>
   <div class="content">
     <div class="eq">\[\vdelta^{(L)}=\vp-\vy,\qquad \pd{L}{\mW^{(l)}}=\shaped{\vdelta^{(l)}}{n_l\times1}\shaped{\vh^{(l-1)\top}}{1\times n_{l-1}},\qquad \pd{L}{\vb^{(l)}}=\vdelta^{(l)}\]
@@ -934,7 +934,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n047">
   <h2>Learning check 2 <span class="sub">Gradients</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -952,11 +952,11 @@
 </section>
 
 <!-- ===================================================== PART 4 (~22 min) -->
-<section class="slide divider" data-title="Training a network in PyTorch">
+<section class="slide divider" data-title="Training a network in PyTorch" data-note="n048">
   <p class="tagline">Everything so far, done for us: autograd records the graph as your code runs, and <code>backward()</code> runs reverse mode through it.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Six steps of a deep-learning project</h2>
   <div class="content">
     <div class="flow">
@@ -975,7 +975,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>Tensors and autograd <span class="sub">The computational graph of Part 3, in code</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.25fr 1fr;align-items:start">
@@ -1007,7 +1007,7 @@ L.<span class="f">backward</span>()                    <span class="c"># reverse
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>The data: FashionMNIST</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1.1fr;align-items:start">
@@ -1036,7 +1036,7 @@ X, y = <span class="f">next</span>(<span class="f">iter</span>(train_loader))
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>The model</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.25fr 1fr;align-items:start">
@@ -1069,7 +1069,7 @@ model = <span class="f">MLP</span>()
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>The training loop <span class="sub">The ML Heartbeat, in code: predict, compare, update</span></h2>
   <div class="content">
     <div class="flow" style="gap:8px">
@@ -1107,7 +1107,7 @@ optimizer = torch.optim.<span class="f">SGD</span>(model.<span class="f">paramet
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Evaluation is a different mode</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.15fr 1fr;align-items:start">
@@ -1132,7 +1132,7 @@ optimizer = torch.optim.<span class="f">SGD</span>(model.<span class="f">paramet
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>The result: about 30 seconds on a laptop CPU</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.15fr 1fr;gap:28px">
@@ -1151,7 +1151,7 @@ test loss 0.339 | test acc <span class="n">87.9%</span></pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>Using the trained model</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.1fr 1fr;align-items:start">
@@ -1177,7 +1177,7 @@ model.<span class="f">eval</span>()
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Case study: learning features instead of engineering them</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1.1fr;align-items:start">
@@ -1201,7 +1201,7 @@ model.<span class="f">eval</span>()
 </section>
 
 <!-- ===================================================== CLOSE (~10 min) -->
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:20px">
@@ -1216,7 +1216,7 @@ model.<span class="f">eval</span>()
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:15.5px">
@@ -1233,7 +1233,7 @@ model.<span class="f">eval</span>()
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1245,7 +1245,7 @@ model.<span class="f">eval</span>()
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist" style="gap:9px">
@@ -1258,7 +1258,7 @@ model.<span class="f">eval</span>()
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Exercises (2/2)</h2>
   <div class="content top">
     <ol class="exlist" style="gap:8px;counter-reset:ex 5">
@@ -1276,7 +1276,7 @@ pred = <span class="f">model</span>(test_set[<span class="n">0</span>][<span cla
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

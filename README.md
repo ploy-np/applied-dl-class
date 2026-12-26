@@ -40,6 +40,7 @@ tools/export_ch10_figs.py   re-exports the Chapter 10 book figures as SVG
 tools/export_ch11_figs.py   re-exports the Chapter 11 book figures as SVG
 tools/export_ch12_figs.py   re-exports the Chapter 12 book figures as SVG
 tools/export_ch12_demo_data.py  rebuilds assets/js/ch12-data.js from the book's ch12_common.py (about 1 min)
+tools/split_notes.py             moves speaker notes into the private speaker-notes/ folder
 make-pdf.sh                 rebuilds the PDFs with headless Chrome
 ```
 
@@ -53,7 +54,7 @@ Open a chapter, press **F** for fullscreen, then use these keys:
 | → or Space | next step |
 | ← | previous step |
 | O | overview of all slides |
-| N | speaker notes (timing per part, demo scripts, exercise answers) |
+| N | speaker notes (only in the teacher's local copy, see below) |
 | P | print or save as PDF |
 | H | back to the course homepage |
 
@@ -71,6 +72,14 @@ To link straight to a slide, add `#12` to the end of the URL. Arrow keys inside 
 3. Commit. Old semesters stay online at `schedule.html?s=2026-2nd`.
 
 The current week is highlighted automatically. To preview another date, add `?today=2027-01-13` to the URL. To view the page locally, run `python3 -m http.server` in this folder and open `http://localhost:8000/schedule.html`: opened as a file, the browser blocks loading the `.txt`. Keep student names, scores and private recording links out of the `.txt`: the site is public.
+
+## Speaker notes are private
+The notes are not in the public slides. They live in `speaker-notes/<deck>.js`, which git ignores, so they never reach GitHub or the class site. **N** works only when you open a deck from the folder on the teacher's computer; on the public site there are no notes and no notes button.
+
+- **Change a note:** edit `speaker-notes/<deck>.js`. The key (`n012`) matches `data-note="n012"` on the slide.
+- **Add notes to a new slide:** write `<aside class="notes">…</aside>` in the slide, then run `python3 tools/split_notes.py` before committing. It moves the note to the private file.
+- **Never** use `git add -f` on `speaker-notes/`. A pre-commit hook on the teacher's computer blocks notes from being committed. A new clone does not have the hook or the notes.
+- Git does not back the notes up. The only copies are on the teacher's computer and wherever odrive syncs them.
 
 ## Add a chapter
 1. Copy `chapter-template.html` to `chNN-short-name.html`. Change the `<title>`, `data-footer` and `data-pdf`.

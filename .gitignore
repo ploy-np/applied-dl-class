@@ -2,3 +2,6 @@
 code/*/data/
 code/*/_cache/
 /teacher-only/
+
+# Private speaker notes: never publish them
+/speaker-notes/

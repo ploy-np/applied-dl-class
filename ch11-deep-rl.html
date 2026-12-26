@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 11</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 11 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -47,7 +47,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -61,7 +61,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up</h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -77,7 +77,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>The ML Heartbeat, today <span class="sub">Same heart as Chapter 1, but the label y is gone</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -114,7 +114,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">Today we change the task box: from labels to scores</span></h2>
   <div class="content">
     <div class="design-card">
@@ -127,11 +127,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~22 min) -->
-<section class="slide divider" data-title="From labels to rewards">
+<section class="slide divider" data-title="From labels to rewards" data-note="n007">
   <p class="tagline">Bandits, MDPs, returns, values and advantage. And the table that says an LLM answering a prompt <em>is</em> an MDP.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>Supervised learning versus reinforcement learning</h2>
   <div class="content">
     <p class="small muted" style="margin:0 0 6px">(a) Supervised: the correct answer is part of the data</p>
@@ -156,7 +156,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>The smallest case: a three-armed bandit</h2>
   <div class="content">
     <p>The assistant answers in one of three styles; the student clicks <b>helpful</b> (reward 1) or not (0). Unknown helpful-rates \(\mu=(0.3,\ \hero{0.7},\ 0.5)\).</p>
@@ -173,7 +173,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>Markov decision processes and the return</h2>
   <div class="content">
     <p>Most problems take many steps: a robot takes hundreds of actions, an LLM writes hundreds of tokens before anyone scores the answer.</p>
@@ -197,7 +197,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Our second running example: a grid world</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:auto auto 1fr;gap:36px;align-items:start">
@@ -247,7 +247,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>One vocabulary for three problems <span class="sub">The most important table of the chapter</span></h2>
   <div class="content">
     <table class="dt full" style="font-size:19px">
@@ -266,7 +266,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Quick poll</h2>
   <div class="content">
     <div class="poll">
@@ -281,7 +281,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Values and advantage</h2>
   <div class="content">
     <p>A single reward can mislead: a good move can be followed by bad luck. So RL <b>averages</b> over what happens next.</p>
@@ -292,7 +292,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Worked example: one Bellman backup</h2>
   <div class="content">
     <div class="cols wide-right">
@@ -312,14 +312,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>Live demo: Bellman backups on the grid</h2>
   <div class="content top">
     <div class="demo" data-c11="grid" data-policy="best" data-gamma="0.9"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>Going further: value-based RL in one slide <span class="sub">Q-learning and DQN</span></h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Bellman optimality: replace the average over the policy by the best action</div>\[Q^*(s,a)=r+\gamma\max_{a'}Q^*(s',a'),\qquad \pi^*(s)=\arg\max_aQ^*(s,a)\]</div>
@@ -332,11 +332,11 @@
 </section>
 
 <!-- ===================================================== PART 2 (~30 min) -->
-<section class="slide divider" data-title="Policy gradients: REINFORCE and the baseline">
+<section class="slide divider" data-title="Policy gradients: REINFORCE and the baseline" data-note="n018">
   <p class="tagline">Differentiate the log-probability of what we did, weight it by how well it went. SFT turns out to be a special case.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>The objective, and why we can't just backpropagate</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Maximise the expected return over episodes (Eq. 11.5)</div>\[J(\vtheta)=\E_{\tau\sim\pi_\theta}\big[G(\tau)\big]\]</div>
@@ -349,7 +349,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>The log-derivative trick <span class="sub">Core derivation 1 · the bandit: an episode is one action</span></h2>
   <div class="content">
     <p><b>We know:</b> \(\nabla\log f=\nabla f/f\), so \(\nabla_\theta\pi_\theta(a)=\pi_\theta(a)\,\nabla_\theta\log\pi_\theta(a)\).</p>
@@ -363,7 +363,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>REINFORCE: the policy gradient for whole episodes</h2>
   <div class="content">
     <ul class="clean small">
@@ -378,7 +378,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n022">
   <h2>The bridge: SFT is REINFORCE with reward 1</h2>
   <div class="content">
     <p>Chapter 2: for \(\vp=\softmax(\vz)\) and one-hot \(\vy\), \(\nabla_{\vz}\mathrm{CE}=\vp-\vy\). And \(\log\pi(a)=\log p_a=-\mathrm{CE}\) with \(\vy\) the one-hot of the sampled \(a\). So:</p>
@@ -391,7 +391,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Worked example: one REINFORCE step on the bandit</h2>
   <div class="content">
     <p>Start \(\vz=(0,0,0)\), so \(\vp=(\tfrac13,\tfrac13,\tfrac13)\); \(\lr=1\). We sample <b>arm 2</b>; the student clicks helpful: \(G=1\).</p>
@@ -409,7 +409,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Paper spotlight <span class="sub">Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -424,7 +424,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>A baseline: same direction, less noise</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Subtract a baseline that doesn't depend on the action (Eq. 11.8). Why the same gradient? Because probabilities always sum to 1</div>\[\nabla_\theta J=\E\big[(G-b)\,\nabla_\theta\log\pi_\theta(a)\big]\]</div>
@@ -438,7 +438,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Worked example: the baseline on the bandit</h2>
   <div class="content">
     <p>Same start \(\vz=(0,0,0)\), \(\lr=1\), now with \(b=0.5\), the average reward so far.</p>
@@ -453,14 +453,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Live demo: REINFORCE on the bandit</h2>
   <div class="content top">
     <div class="demo" data-c11="bandit" data-baseline="none" data-shift="0" data-eta="0.1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>How much does the baseline help?</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -473,7 +473,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>From baseline to critic</h2>
   <div class="content">
     <p>The best simple baseline: the expected return from the current state, \(b=V^\pi(s_t)\). Then \(G_t-V^\pi(s_t)\) is a one-sample estimate of the <b>advantage</b> \(A^\pi(s_t,a_t)\).</p>
@@ -492,7 +492,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>Loss design: REINFORCE with a baseline</h2>
   <div class="content">
     <div class="eq">\[\loss(\vtheta)=\dataterm{-\frac1N\sum_{i}\big(G_i-b\big)\log\pi_\theta(a_i\mid s_i)}\;+\;c\,\regterm{\big(V_\psi(s_i)-G_i\big)^2}\]</div>
@@ -511,7 +511,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>Learning check 1</h2>
   <div class="content">
     <div class="cols stretch">
@@ -530,7 +530,7 @@
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n032">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -540,11 +540,11 @@
 </section>
 
 <!-- ===================================================== PART 3 (~20 min) -->
-<section class="slide divider" data-title="Proximal Policy Optimization">
+<section class="slide divider" data-title="Proximal Policy Optimization" data-note="n033">
   <p class="tagline">Reuse every batch several times, but never let one update move the policy far: a clipped ratio, and a leash to the reference model.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>Two problems with REINFORCE</h2>
   <div class="content">
     <div class="cols stretch">
@@ -554,7 +554,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>Reusing samples with a ratio, safely</h2>
   <div class="content">
     <p>\(\pi_{\text{old}}\) collected the batch. For a sample \((s,a)\) from it, the <b>probability ratio</b> (Eq. 11.9):</p>
@@ -567,7 +567,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n036">
   <h2>What the clip says</h2>
   <div class="content">
     <div class="cols wide-right">
@@ -582,7 +582,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>Worked example: the clip at work</h2>
   <div class="content">
     <p>\(\epsilon=0.2\), a sample with advantage \(\hat A=+2\).</p>
@@ -597,14 +597,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Live demo: the PPO clip</h2>
   <div class="content top">
     <div class="demo" data-c11="clip" data-rho="1.5" data-adv="2" data-eps="0.2"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>One PPO update in plain PyTorch</h2>
   <div class="content">
 <pre class="code"><span class="k">with</span> torch.<span class="f">no_grad</span>():
@@ -626,7 +626,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>Our experiment: PPO on the grid world</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -641,7 +641,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>A second leash: the KL penalty to a reference model</h2>
   <div class="content">
     <p>The clip keeps each <b>step</b> small. For LLMs we also want the <b>final</b> policy to stay close to where it started: the SFT model, frozen as \(\pi_{\text{ref}}\).</p>
@@ -655,7 +655,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Pitfall: the ratio against the wrong policy</h2>
   <div class="content">
     <div class="block alert">
@@ -671,11 +671,11 @@
 </section>
 
 <!-- ===================================================== PART 4 (~30 min) -->
-<section class="slide divider" data-title="Learning from comparisons: reward models, RLHF and DPO">
+<section class="slide divider" data-title="Learning from comparisons: reward models, RLHF and DPO" data-note="n043">
   <p class="tagline">Nobody hands us a reward for "Can I use an AI chatbot for my report?". We learn one from people's comparisons, then optimise it on a leash, or skip it altogether.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>Preference data</h2>
   <div class="content">
     <p>Asking for a <b>number</b> ("rate 1 to 10") is noisy: one person's 7 is another's 5. Asking for a <b>comparison</b> is easier and more consistent.</p>
@@ -692,7 +692,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>A reward model: logistic regression on a score gap</h2>
   <div class="content">
     <p>We want \(r_\phi(x,y)\) that gives preferred answers higher scores. Bradley &amp; Terry (1952): the probability that \(y_w\) wins is a sigmoid of the <b>difference</b> in scores.</p>
@@ -704,7 +704,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>Worked example: two comparisons</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -719,14 +719,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n047">
   <h2>Live demo: the Bradley–Terry loss</h2>
   <div class="content top">
     <div class="demo" data-c11="pref" data-mode="rm" data-rw="2" data-rl="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>RLHF: maximise the reward, on a leash</h2>
   <div class="content">
     <div class="eq"><div class="eq-label">Reinforcement learning from human feedback (Christiano 2017; Stiennon 2020; Ouyang 2022) (Eq. 11.12)</div>\[\max_{\theta}\ \E_{x\sim\data,\ y\sim\pi_\theta(\cdot\mid x)}\big[\dataterm{r_\phi(x,y)}\big]\;-\;\beta\,\regterm{\KL\big(\pi_\theta(\cdot\mid x)\,\|\,\pi_{\text{ref}}(\cdot\mid x)\big)}\]</div>
@@ -739,7 +739,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Why the leash? Reward hacking</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -753,14 +753,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>Live demo: tighten and loosen the leash</h2>
   <div class="content top">
     <div class="demo" data-c11="leash" data-beta="1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>The price, and the prior</h2>
   <div class="content">
     <div class="cols stretch">
@@ -770,7 +770,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>Responsible AI: whose preferences?</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -781,7 +781,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>DPO: the same objective, without RL</h2>
   <div class="content">
     <p>The KL-regularised objective (Eq. 11.12) has a <b>closed-form optimum</b>. For one prompt:</p>
@@ -795,7 +795,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Going further: deriving the optimum</h2>
   <div class="content">
     <p class="small">Show \(\pi^*\) maximises \(J(\pi)=\E_{y\sim\pi}[r(y)]-\beta\,\KL(\pi\,\|\,\pi_{\text{ref}})\) for one prompt. <b>We know</b>: a KL divergence is \(\ge0\), and \(=0\) only when the two distributions are equal.</p>
@@ -809,7 +809,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>What DPO says</h2>
   <div class="content">
     <div class="block info">
@@ -824,14 +824,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>Live demo: the DPO loss</h2>
   <div class="content top">
     <div class="demo" data-c11="pref" data-mode="dpo" data-beta="0.1" data-dw="0" data-dl="0"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Paper spotlight <span class="sub">Direct Preference Optimization: Your Language Model Is Secretly a Reward Model</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -846,7 +846,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>Pitfall: both log-probabilities fall</h2>
   <div class="content">
     <div class="block alert">
@@ -861,7 +861,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Learning check 2</h2>
   <div class="content">
     <div class="cols stretch">
@@ -881,11 +881,11 @@
 </section>
 
 <!-- ===================================================== PART 5 (~17 min) -->
-<section class="slide divider" data-title="Verifiable rewards, GRPO and reasoning models">
+<section class="slide divider" data-title="Verifiable rewards, GRPO and reasoning models" data-note="n060">
   <p class="tagline">When a program can check the answer, we need no people and no critic: the other answers to the same prompt are the baseline.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>RLVR and GRPO: the other answers are the baseline</h2>
   <div class="content">
     <p class="small" style="margin-top:0">A checker computes the right number: <b>RL with verifiable rewards</b> (RLVR; maths vs the solution, code vs unit tests). Can't be flattered, doesn't drift, free per answer. <span class="pink">Still gameable.</span></p>
@@ -905,7 +905,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Worked example: group advantages</h2>
   <div class="content">
     <div class="cols stretch">
@@ -916,14 +916,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Live demo: GRPO's group baseline</h2>
   <div class="content top">
     <div class="demo" data-c11="grpo" data-g="4" data-rewards="1,0,0,1" data-q="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Loss design: GRPO, a baseline from the group</h2>
   <div class="content">
     <div class="eq">\[\loss(\vtheta)=\dataterm{-\frac1G\sum_{i=1}^{G}\frac{1}{\abs{y_i}}\sum_t\min\big(\rho_{i,t}\hat A_i,\ \mathrm{clip}(\rho_{i,t},1{-}\epsilon,1{+}\epsilon)\hat A_i\big)}\;+\;\beta\,\regterm{\KL\big(\pi_\theta\,\|\,\pi_{\text{ref}}\big)}\]</div>
@@ -935,7 +935,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Our experiment: post-training a tiny model with a checker</h2>
   <div class="content">
     <p class="small">Two-digit addition as text: "07+45=" → "52" + end token. A 2-layer decoder-only Transformer (Ch 8), <b>270,863</b> parameters. 5% of the 700 demonstrations hedge: "52,53".</p>
@@ -953,7 +953,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Now break the checker</h2>
   <div class="content">
     <div class="cols wide-left">
@@ -972,7 +972,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Reasoning models</h2>
   <div class="content">
     <p>GRPO with a verifiable reward, at scale: a large pretrained model and competition-level maths (DeepSeek-AI, 2025).</p>
@@ -985,7 +985,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Four ways to post-train an LLM</h2>
   <div class="content">
     <table class="dt full" style="font-size:18px">
@@ -1004,7 +1004,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>Learning check 3</h2>
   <div class="content">
     <div class="cols stretch">
@@ -1024,7 +1024,7 @@
 </section>
 
 <!-- ===================================================== CLOSE (~8 min) -->
-<section class="slide">
+<section class="slide" data-note="n070">
   <h2>Case study: InstructGPT</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1039,7 +1039,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n071">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:20px">
@@ -1053,7 +1053,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n072">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:15px">
@@ -1070,7 +1070,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n073">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1082,7 +1082,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n074">
   <h2>Exercises (1/3) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist">
@@ -1094,7 +1094,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n075">
   <h2>Exercises (2/3)</h2>
   <div class="content top">
     <ol class="exlist start5">
@@ -1106,7 +1106,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n076">
   <h2>Exercises (3/3)</h2>
   <div class="content top">
     <ol class="exlist" style="counter-reset: ex 8">
@@ -1118,7 +1118,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n077">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

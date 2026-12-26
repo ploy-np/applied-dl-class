@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 5</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 5 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with you</h2>
   <div class="content">
     <div class="think">
@@ -43,7 +43,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -57,7 +57,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up <span class="sub">Start from a pretrained network, or compare embeddings instead of predicting a fixed class</span></h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -73,7 +73,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>The ML Heartbeat, today <span class="sub">Same heart again: the model gets deeper, θ starts somewhere better, and ℓ gets a new job</span></h2>
   <div class="content">
     <div class="cols wide-left">
@@ -112,7 +112,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">Two tasks today: classification with little data, and verification</span></h2>
   <div class="content">
     <div class="design-card">
@@ -125,11 +125,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~28 min) -->
-<section class="slide divider" data-title="Going deeper: residual networks">
+<section class="slide divider" data-title="Going deeper: residual networks" data-note="n007">
   <p class="tagline">Deeper plain networks train worse. One identity shortcut per block fixes it.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>An experiment that shouldn't happen <span class="sub">He, Zhang, Ren &amp; Sun, Microsoft Research, 2015</span></h2>
   <div class="content">
     <p>Two plain CNNs on CIFAR-10, 20 and 56 layers, both with He initialisation and batch normalisation. The 56-layer network has <b>higher training error</b>, not just higher test error.</p>
@@ -149,7 +149,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>We can reproduce it on FashionMNIST</h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -163,7 +163,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>The residual block</h2>
   <div class="content">
     <div class="cols wide-right" style="align-items:center">
@@ -181,7 +181,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Why it helps: what a block does by default</h2>
   <div class="content">
     <p>At initialisation, or when weight decay pushes them down, the weights are small, so \(F(\vx)\approx\vzero\).</p>
@@ -193,7 +193,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>Why the shortcut helps the gradient <span class="sub">We know: the Jacobian of a sum is the sum of the Jacobians; the chain rule multiplies them (Ch 2). Drop the final ReLU: \(\vx_{l+1}=\vx_l+F_l(\vx_l)\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -207,7 +207,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>The +1 in numbers</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -230,14 +230,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Live demo: the gradient on its way down</h2>
   <div class="content top">
     <div class="demo" data-demo="resgrad" data-fprime="0.1" data-depth="10"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Why this design: an identity shortcut, not a learned one</h2>
   <div class="content">
     <p>The maths says the gradient benefits from a path whose Jacobian is <b>exactly</b> \(\mI\). So the shortcut has no weights, no ReLU and no scaling.</p>
@@ -249,7 +249,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>When the shapes change: the projection shortcut</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1.25fr;align-items:start">
@@ -285,7 +285,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>The bottleneck block <span class="sub">ResNet-50, -101 and -152</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:auto 1fr;align-items:center;gap:30px">
@@ -300,7 +300,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>Paper spotlight <span class="sub">Deep Residual Learning for Image Recognition</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -315,7 +315,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>Going further: GoogLeNet and the Inception module (2014)</h2>
   <div class="content">
     <figure class="fig"><svg viewBox="0 0 1000 285" width="900" class="chart" aria-label="Inception module 3a: four parallel branches concatenated" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="in-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker></defs><rect x="330" y="10" width="340" height="40" rx="8" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="500" y="36" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">previous layer: 28×28×192</text><path d="M500,50 L140,126" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="45" y="130" width="190" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="140" y="155" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 64</text><path d="M140,168 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><path d="M500,50 L380,92" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="285" y="96" width="190" height="38" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="380" y="121" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 96</text><line x1="380" y1="134" x2="380" y2="160" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="285" y="164" width="190" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="380" y="189" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">3×3 conv, 128</text><path d="M380,202 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><path d="M500,50 L620,92" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="525" y="96" width="190" height="38" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="620" y="121" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 16</text><line x1="620" y1="134" x2="620" y2="160" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="525" y="164" width="190" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="620" y="189" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">5×5 conv, 32</text><path d="M620,202 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><path d="M500,50 L860,92" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="765" y="96" width="190" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="860" y="121" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">3×3 max pool</text><line x1="860" y1="134" x2="860" y2="160" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="765" y="164" width="190" height="38" rx="8" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="860" y="189" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">1×1 conv, 32</text><path d="M860,202 L500,232" fill="none" stroke="#5F6368" stroke-width="1.8" marker-end="url(#in-a)"/><rect x="250" y="236" width="500" height="40" rx="8" fill="#FFE8A3" stroke="none" stroke-width="1.5"/><text x="500" y="262" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">concatenate channels: 64 + 128 + 32 + 32 = 256</text><rect x="780" y="236" width="16" height="16" rx="3" fill="#DDF5E4" stroke="none" stroke-width="1.5"/><text x="802" y="249" text-anchor="start" style="font-size:13px;font-weight:400;fill:#5F6368">1×1 conv that cuts channels</text></svg></figure>
@@ -332,7 +332,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>Going further: auxiliary classifiers, as a loss design</h2>
   <div class="content">
     <p>GoogLeNet predates batch norm, and 22 layers were already hard to train. So it attaches two small classifiers to intermediate layers (after modules 4a and 4d), each with its own softmax:</p>
@@ -345,7 +345,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>Going further: changing the block, not the depth</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -358,11 +358,11 @@
 </section>
 
 <!-- ===================================================== PART 2 (~17 min) -->
-<section class="slide divider" data-title="Cheaper convolutions">
+<section class="slide divider" data-title="Cheaper convolutions" data-note="n022">
   <p class="tagline">Separate the two jobs of a convolution: looking at a neighbourhood, and mixing channels.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>The 1×1 convolution</h2>
   <div class="content">
     <p>On one channel a 1×1 kernel just multiplies every pixel by a constant. On \(C_{\text{in}}\) channels it's \(1\times1\times C_{\text{in}}\): a weighted sum of all channels <b>at one position</b>.</p>
@@ -375,7 +375,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Depthwise-separable convolution <span class="sub">MobileNet (Howard et al., 2017) splits a standard convolution into two steps</span></h2>
   <div class="content">
     <figure class="fig"><svg viewBox="0 0 1120 430" width="1080" class="chart" aria-label="Standard 3x3 convolution with 5 filters versus a depthwise convolution followed by a pointwise 1x1 convolution" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><polygon points="30,78 126,78 134,72 38,72" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="126,78 134,72 134,168 126,174" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="38,72 134,72 142,66 46,66" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="134,72 142,66 142,162 134,168" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="46,66 142,66 150,60 54,60" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="142,66 150,60 150,156 142,162" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="30" y="78" width="96" height="96" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="78" y="200" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">input 6×6×3</text><text x="172" y="136" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">⊛</text><polygon points="200,102 248,102 256,96 208,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="248,102 256,96 256,144 248,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="208,96 256,96 264,90 216,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="256,96 264,90 264,138 256,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="216,90 264,90 272,84 224,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="264,90 272,84 272,132 264,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="200" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="266,102 314,102 322,96 274,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="314,102 322,96 322,144 314,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="274,96 322,96 330,90 282,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="322,96 330,90 330,138 322,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="282,90 330,90 338,84 290,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="330,90 338,84 338,132 330,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="266" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="332,102 380,102 388,96 340,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="380,102 388,96 388,144 380,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="340,96 388,96 396,90 348,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="388,96 396,90 396,138 388,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="348,90 396,90 404,84 356,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="396,90 404,84 404,132 396,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="332" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="398,102 446,102 454,96 406,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="446,102 454,96 454,144 446,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="406,96 454,96 462,90 414,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="454,96 462,90 462,138 454,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="414,90 462,90 470,84 422,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="462,90 470,84 470,132 462,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="398" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="464,102 512,102 520,96 472,96" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="512,102 520,96 520,144 512,150" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="472,96 520,96 528,90 480,90" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="520,96 528,90 528,138 520,144" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="480,90 528,90 536,84 488,84" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="528,90 536,84 536,132 528,138" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="464" y="102" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="345" y="200" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">5 filters, each 3×3×3</text><text x="560" y="136" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">=</text><polygon points="590,94 654,94 662,88 598,88" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="654,94 662,88 662,152 654,158" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="598,88 662,88 670,82 606,82" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="662,88 670,82 670,146 662,152" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="606,82 670,82 678,76 614,76" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="670,82 678,76 678,140 670,146" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="614,76 678,76 686,70 622,70" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="678,76 686,70 686,134 678,140" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="622,70 686,70 694,64 630,64" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="686,70 694,64 694,128 686,134" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="590" y="94" width="64" height="64" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><text x="640" y="200" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">output 4×4×5</text><text x="760" y="108" text-anchor="start" style="font-size:18px;font-weight:700;fill:#1A2B4C">① standard convolution</text><text x="760" y="134" text-anchor="start" style="font-size:15px;font-weight:400;fill:#5F6368">every filter looks at all 3 channels</text><text x="760" y="160" text-anchor="start" style="font-size:16px;font-weight:700;fill:#202124">16 · 5 · 27 = 2,160 multiply–adds</text><line x1="20" y1="222" x2="1100" y2="222" stroke="#E3E6EA" stroke-width="1.2"/><polygon points="30,290 126,290 134,284 38,284" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="126,290 134,284 134,380 126,386" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="38,284 134,284 142,278 46,278" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="134,284 142,278 142,374 134,380" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="46,278 142,278 150,272 54,272" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="142,278 150,272 150,368 142,374" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="30" y="290" width="96" height="96" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="78" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">input 6×6×3</text><text x="172" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">⊛</text><polygon points="200,314 248,314 256,308 208,308" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="248,314 256,308 256,356 248,362" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="200" y="314" width="48" height="48" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="262,314 310,314 318,308 270,308" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="310,314 318,308 318,356 310,362" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="262" y="314" width="48" height="48" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="324,314 372,314 380,308 332,308" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="372,314 380,308 380,356 372,362" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="324" y="314" width="48" height="48" fill="#AECBFA" stroke="#fff" stroke-width="1"/><text x="270" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">3 kernels 3×3×1, one per channel</text><text x="410" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">=</text><polygon points="438,306 502,306 510,300 446,300" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="502,306 510,300 510,364 502,370" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="446,300 510,300 518,294 454,294" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="510,300 518,294 518,358 510,364" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="454,294 518,294 526,288 462,288" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="518,294 526,288 526,352 518,358" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="438" y="306" width="64" height="64" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><text x="488" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">4×4×3</text><text x="560" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">⊛</text><polygon points="590,330 606,330 614,324 598,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="606,330 614,324 614,340 606,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="598,324 614,324 622,318 606,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="614,324 622,318 622,334 614,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="606,318 622,318 630,312 614,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="622,318 630,312 630,328 622,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="590" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="632,330 648,330 656,324 640,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="648,330 656,324 656,340 648,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="640,324 656,324 664,318 648,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="656,324 664,318 664,334 656,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="648,318 664,318 672,312 656,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="664,318 672,312 672,328 664,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="632" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="674,330 690,330 698,324 682,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="690,330 698,324 698,340 690,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="682,324 698,324 706,318 690,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="698,324 706,318 706,334 698,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="690,318 706,318 714,312 698,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="706,318 714,312 714,328 706,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="674" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="716,330 732,330 740,324 724,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="732,330 740,324 740,340 732,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="724,324 740,324 748,318 732,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="740,324 748,318 748,334 740,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="732,318 748,318 756,312 740,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="748,318 756,312 756,328 748,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="716" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="758,330 774,330 782,324 766,324" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><polygon points="774,330 782,324 782,340 774,346" fill="#F4B6B6" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="766,324 782,324 790,318 774,318" fill="#B9E4C9" stroke="#fff" stroke-width="1"/><polygon points="782,324 790,318 790,334 782,340" fill="#B9E4C9" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="774,318 790,318 798,312 782,312" fill="#AECBFA" stroke="#fff" stroke-width="1"/><polygon points="790,318 798,312 798,328 790,334" fill="#AECBFA" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="758" y="330" width="16" height="16" fill="#F4B6B6" stroke="#fff" stroke-width="1"/><text x="680" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">5 filters 1×1×3</text><text x="820" y="348" text-anchor="middle" style="font-size:30px;font-weight:700;fill:#5F6368">=</text><polygon points="850,306 914,306 922,300 858,300" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="914,306 922,300 922,364 914,370" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="858,300 922,300 930,294 866,294" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="922,300 930,294 930,358 922,364" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="866,294 930,294 938,288 874,288" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="930,294 938,288 938,352 930,358" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="874,288 938,288 946,282 882,282" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="938,288 946,282 946,346 938,352" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><polygon points="882,282 946,282 954,276 890,276" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><polygon points="946,282 954,276 954,340 946,346" fill="#C6F6D5" opacity=".75" stroke="#fff" stroke-width="1"/><rect x="850" y="306" width="64" height="64" fill="#C6F6D5" stroke="#fff" stroke-width="1"/><text x="900" y="412" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">output 4×4×5</text><text x="200" y="250" text-anchor="start" style="font-size:16px;font-weight:700;fill:#1A2B4C">② depthwise: filter each channel on its own, 16 · 3 · 9 = 432</text><text x="590" y="272" text-anchor="start" style="font-size:16px;font-weight:700;fill:#1A2B4C">③ pointwise 1×1: mix the channels, 16 · 5 · 3 = 240</text><rect x="965" y="296" width="140" height="84" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="1035" y="328" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#E0006C">672 MACs</text><text x="1035" y="356" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">31% of 2,160</text></svg></figure>
@@ -386,7 +386,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>Deriving the saving <span class="sub">We know: MACs \(=H_{\text{out}}W_{\text{out}}\cdot C_{\text{out}}\cdot f^2C_{\text{in}}\) (Eq. 4.5)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -400,7 +400,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>The ratio with numbers</h2>
   <div class="content">
     <div class="block example">
@@ -420,14 +420,14 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Live demo: what does separating save?</h2>
   <div class="content top">
     <div class="demo" data-demo="dwsep" data-preset="fig"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>MobileNetV2: inverted residuals <span class="sub">Sandler et al., CVPR 2018</span></h2>
   <div class="content">
     <figure class="fig"><svg viewBox="0 0 990 270" width="930" class="chart" aria-label="MobileNetV2 block: 1x1 expand from 24 to 144 channels, 3x3 depthwise, 1x1 linear projection to 24, shortcut between thin ends" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="ir-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="ir-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs><rect x="40" y="80" width="16" height="150" rx="3" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="48" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">24 ch</text><rect x="270" y="80" width="90" height="150" rx="3" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="315" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">144 ch</text><rect x="520" y="80" width="90" height="150" rx="3" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="565" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">144 ch</text><rect x="770" y="80" width="16" height="150" rx="3" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="778" y="254" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">24 ch</text><line x1="64" y1="155" x2="262" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="163" y="141" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">1×1 conv: expand ×6</text><text x="163" y="181" text-anchor="middle" style="font-size:14px;font-weight:400;fill:#5F6368">BN · ReLU</text><line x1="368" y1="155" x2="512" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="440" y="141" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">3×3 depthwise</text><text x="440" y="181" text-anchor="middle" style="font-size:14px;font-weight:400;fill:#5F6368">BN · ReLU</text><line x1="618" y1="155" x2="762" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="690" y="141" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#202124">1×1 conv: project</text><text x="690" y="181" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#E0006C">BN, no ReLU (linear)</text><line x1="786" y1="155" x2="838" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><circle cx="854" cy="155" r="14" fill="#fff" stroke="#E0006C" stroke-width="2.5"/><text x="854" y="162" text-anchor="middle" style="font-size:22px;font-weight:700;fill:#E0006C">+</text><path d="M48,80 V36 H854 V139" fill="none" stroke="#E0006C" stroke-width="3" marker-end="url(#ir-p)"/><text x="450" y="28" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">shortcut joins the two thin ends</text><line x1="868" y1="155" x2="920" y2="155" stroke="#5F6368" stroke-width="2" marker-end="url(#ir-a)"/><text x="950" y="161" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124">out</text></svg></figure>
@@ -439,7 +439,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>Going further: EfficientNet, scaling three knobs together</h2>
   <div class="content">
     <p>Make a good small network bigger: deeper, wider, or larger images? Tan &amp; Le (2019) scale all three with one knob \(\phi\):</p>
@@ -455,7 +455,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>Parameters, compute, accuracy</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1.1fr 1fr;align-items:start">
@@ -481,7 +481,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>Learning check 1</h2>
   <div class="content">
     <div class="cols stretch">
@@ -500,7 +500,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n032">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -510,11 +510,11 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
 </section>
 
 <!-- ===================================================== PART 3 (~32 min) -->
-<section class="slide divider" data-title="Too little data: augmentation and transfer learning">
+<section class="slide divider" data-title="Too little data: augmentation and transfer learning" data-note="n033">
   <p class="tagline">Make more examples from the ones we have, and start from a network that has already learned to see.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>25.6 million parameters, 300 photos</h2>
   <div class="content">
     <div class="cols stretch">
@@ -529,7 +529,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>Data augmentation</h2>
   <div class="content">
     <p>A mirrored photo of a plastic bottle is still a plastic bottle; so is a slightly different crop, or a slightly darker one. Apply random, <b>label-preserving</b> transforms every time an image is loaded:</p>
@@ -542,7 +542,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n036">
   <h2>Which transforms are allowed is a statement about the task</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -558,14 +558,14 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n037">
   <h2>Live demo: six free training examples, or six wrong ones?</h2>
   <div class="content top">
     <div class="demo" data-demo="augment" data-subject="bottle" data-rot="15" data-jitter="0.2" data-hue="0"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Pitfall: augmenting the validation or test set</h2>
   <div class="content">
     <div class="block alert">
@@ -581,7 +581,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>Going further: Mixup, CutMix, RandAugment</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -593,7 +593,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>Transfer learning: why it should work</h2>
   <div class="content">
     <p>A network trained on ImageNet has learned, in its conv layers, features useful for almost any photograph. Reuse those; train only what is specific to the new task.</p>
@@ -607,7 +607,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>Three ways to reuse a pretrained network</h2>
   <div class="content">
     <figure class="fig"><svg viewBox="0 0 1020 360" width="1000" class="chart" aria-label="Three ways to reuse a pretrained network: freeze all, fine-tune the last stage, or fine-tune everything; the new head always trains" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><text x="170" y="26" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C">(A) feature extraction</text><rect x="50" y="44" width="240" height="46" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="170" y="64" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">new head 512 → 10</text><text x="170" y="82" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#E0006C">random init · lr 10⁻³</text><rect x="50" y="104" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="129" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 4</text><rect x="262" y="120" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,121 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="50" y="152" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="177" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 3</text><rect x="262" y="168" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,169 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="50" y="200" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="225" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 2</text><rect x="262" y="216" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,217 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="50" y="248" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="160" y="273" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stem + stage 1</text><rect x="262" y="264" width="14" height="11" rx="2" fill="#5F6368"/><path d="M265,265 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><text x="170" y="318" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">trained: 5,130 parameters</text><text x="510" y="26" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C">(B) partial fine-tuning</text><rect x="390" y="44" width="240" height="46" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="510" y="64" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">new head 512 → 10</text><text x="510" y="82" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#E0006C">random init · lr 10⁻³</text><rect x="390" y="104" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="500" y="129" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 4</text><text x="622" y="129" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="390" y="152" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="500" y="177" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 3</text><rect x="602" y="168" width="14" height="11" rx="2" fill="#5F6368"/><path d="M605,169 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="390" y="200" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="500" y="225" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stage 2</text><rect x="602" y="216" width="14" height="11" rx="2" fill="#5F6368"/><path d="M605,217 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><rect x="390" y="248" width="240" height="38" rx="8" fill="#E8EAED" stroke="none" stroke-width="1.5"/><text x="500" y="273" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#5F6368">stem + stage 1</text><rect x="602" y="264" width="14" height="11" rx="2" fill="#5F6368"/><path d="M605,265 v-3 a4,4 0 0 1 8,0 v3" fill="none" stroke="#5F6368" stroke-width="2"/><text x="510" y="318" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">trained: stage 4 + head, ≈ 8.4 M</text><text x="850" y="26" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1A2B4C">(C) full fine-tuning</text><rect x="730" y="44" width="240" height="46" rx="8" fill="#FCE4EC" stroke="#E0006C" stroke-width="2"/><text x="850" y="64" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">new head 512 → 10</text><text x="850" y="82" text-anchor="middle" style="font-size:13px;font-weight:400;fill:#E0006C">random init · lr 10⁻³</text><rect x="730" y="104" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="129" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 4</text><text x="962" y="129" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="730" y="152" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="177" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 3</text><text x="962" y="177" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="730" y="200" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="225" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stage 2</text><text x="962" y="225" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><rect x="730" y="248" width="240" height="38" rx="8" fill="#C6F6D5" stroke="none" stroke-width="1.5"/><text x="840" y="273" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">stem + stage 1</text><text x="962" y="273" text-anchor="end" style="font-size:13px;font-weight:700;fill:#1E7B3C">lr 10⁻⁴</text><text x="850" y="318" text-anchor="middle" style="font-size:15px;font-weight:600;fill:#202124">trained: all 11.2 M</text><text x="510" y="350" text-anchor="middle" style="font-size:14px;font-weight:400;fill:#5F6368">pretrained ResNet-18 body (ImageNet) · grey with a lock = frozen · green = fine-tuned with a small learning rate</text></svg></figure>
@@ -619,7 +619,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Two settings that matter more than anything else</h2>
   <div class="content">
     <div class="cols stretch">
@@ -633,7 +633,7 @@ y = <span class="f">pw</span>(<span class="f">dw</span>(x))           <span clas
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>Transfer learning in torchvision</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1fr;gap:20px;align-items:start">
@@ -671,7 +671,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>An experiment with genuinely little data</h2>
   <div class="content">
     <p class="small">Oxford-IIIT Pets: 10 breeds (5 cats, 5 dogs), <b>30 training photos per breed</b> (300 in all), 10 per breed for validation, all 985 official test photos of those breeds. ResNet-18, three ways.</p>
@@ -689,7 +689,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Reading the result</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -701,7 +701,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>Two pitfalls that crash nothing</h2>
   <div class="content">
     <div class="cols stretch">
@@ -724,7 +724,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n047">
   <h2>Loss design: stay close to the pretrained weights (L2-SP)</h2>
   <div class="content">
     <p>Plain weight decay \(\reg\norm{\vw}_2^2\) pulls every weight towards <b>zero</b>: for a pretrained network, <b>away</b> from what it learned. Li et al. (2018) move the centre of the penalty to \(\vw^0\):</p>
@@ -737,7 +737,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>Practice notes: fine-tuning</h2>
   <div class="content">
     <ol class="steps" style="font-size:21px">
@@ -753,7 +753,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Going further: knowledge distillation</h2>
   <div class="content">
     <p>Transfer from a big network to a small one. Train a large <b>teacher</b>, then a small <b>student</b> (a MobileNet for a phone) to match the teacher's <b>softened</b> outputs as well as the labels (Hinton et al., 2015):</p>
@@ -767,11 +767,11 @@ eval_tf = v2.<span class="f">Compose</span>([
 </section>
 
 <!-- ===================================================== PART 4 (~30 min) -->
-<section class="slide divider" data-title="Learning a distance: Siamese networks">
+<section class="slide divider" data-title="Learning a distance: Siamese networks" data-note="n050">
   <p class="tagline">When the classes keep changing, stop predicting classes. Learn a distance, and recognise a new item from one photo.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>When classes keep changing</h2>
   <div class="content">
     <div class="cols stretch">
@@ -784,7 +784,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>The Siamese network</h2>
   <div class="content">
     <figure class="fig"><svg viewBox="0 0 1000 300" width="960" class="chart" aria-label="Siamese network: two images through the same CNN, distance between embeddings, threshold for the decision, loss during training" style="font-family:Sarabun,'Helvetica Neue',Arial,sans-serif;max-width:100%;height:auto"><defs><marker id="sm-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5F6368"/></marker><marker id="sm-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#E0006C"/></marker></defs><rect x="20" y="30" width="86" height="86" rx="6" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="63" y="82" text-anchor="middle" style="font-size:24px;font-weight:600;fill:#202124;font-style:italic">x<tspan baseline-shift="sub" style="font-size:15px">a</tspan></text><line x1="108" y1="73" x2="160" y2="73" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><polygon points="164,35 290,55 290,91 164,111" fill="#C6F6D5"/><text x="222" y="80" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124">CNN f</text><line x1="292" y1="73" x2="336" y2="73" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="340" y="37" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="55" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="73" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="91" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><text x="400" y="78" text-anchor="start" style="font-size:16px;font-weight:400;fill:#202124;font-style:italic">f(x<tspan baseline-shift="sub" style="font-size:13px">a</tspan>)</text><rect x="20" y="180" width="86" height="86" rx="6" fill="#AECBFA" stroke="none" stroke-width="1.5"/><text x="63" y="232" text-anchor="middle" style="font-size:24px;font-weight:600;fill:#202124;font-style:italic">x<tspan baseline-shift="sub" style="font-size:15px">b</tspan></text><line x1="108" y1="223" x2="160" y2="223" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><polygon points="164,185 290,205 290,241 164,261" fill="#C6F6D5"/><text x="222" y="230" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124">CNN f</text><line x1="292" y1="223" x2="336" y2="223" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="340" y="187" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="205" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="223" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><rect x="340" y="241" width="18" height="18" rx="2" fill="#FFE8A3" stroke="#C9A227" stroke-width="1"/><text x="400" y="228" text-anchor="start" style="font-size:16px;font-weight:400;fill:#202124;font-style:italic">f(x<tspan baseline-shift="sub" style="font-size:13px">b</tspan>)</text><text x="222" y="152" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">one set of weights</text><path d="M222,118 V136 M222,160 V176" stroke="#E0006C" stroke-width="2" stroke-dasharray="4 3"/><path d="M455,73 C500,73 500,150 545,150" fill="none" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><path d="M455,223 C500,223 500,150 545,150" fill="none" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="550" y="122" width="200" height="56" rx="10" fill="#fff" stroke="#1A2B4C" stroke-width="2"/><text x="650" y="156" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#202124;font-style:italic">d = ‖f(x<tspan baseline-shift="sub" style="font-size:13px">a</tspan>) − f(x<tspan baseline-shift="sub" style="font-size:13px">b</tspan>)‖</text><line x1="752" y1="150" x2="800" y2="150" stroke="#5F6368" stroke-width="2" marker-end="url(#sm-a)"/><rect x="805" y="122" width="180" height="56" rx="10" fill="#FFE8A3" stroke="none" stroke-width="1.5"/><text x="895" y="145" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#202124;font-style:italic">d &lt; τ ?</text><text x="895" y="167" text-anchor="middle" style="font-size:15px;font-weight:400;fill:#202124">same : different</text><line x1="650" y1="180" x2="650" y2="236" stroke="#E0006C" stroke-width="2" marker-end="url(#sm-p)" stroke-dasharray="5 4"/><rect x="560" y="240" width="180" height="44" rx="10" fill="#FCE4EC" stroke="#E0006C" stroke-width="1.5"/><text x="650" y="268" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#E0006C">training: loss(d, y)</text><text x="830" y="268" text-anchor="start" style="font-size:14px;font-weight:400;fill:#5F6368">y = 1 same, 0 different</text></svg></figure>
@@ -796,7 +796,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>The contrastive loss <span class="sub">Hadsell, Chopra &amp; LeCun, 2006</span></h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr auto;align-items:center">
@@ -814,7 +814,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Why this design: two terms and a margin</h2>
   <div class="content">
     <div class="think">
@@ -828,7 +828,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n055">
   <h2>The triplet loss <span class="sub">FaceNet: Schroff, Kalenichenko &amp; Philbin, 2015</span></h2>
   <div class="content">
     <p>Contrastive asks for <b>absolute</b> distances. But two photos of one person in different light can never be at distance 0, and they don't need to be: they need to be <b>closer than photos of other people</b>.</p>
@@ -838,7 +838,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>The gradient of the triplet loss <span class="sub">We know: \(\partial\norm{\vu}/\partial\vu=\vu/\norm{\vu}\), a unit vector along \(\vu\). Embeddings \(\symbf{a},\symbf{p},\symbf{n}\)</span></h2>
   <div class="content">
     <div class="derive tight">
@@ -854,7 +854,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>A triplet by hand, and one gradient step</h2>
   <div class="content">
     <div class="block example">
@@ -869,7 +869,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>Your turn: is the triplet still active?</h2>
   <div class="content">
     <div class="think">
@@ -884,14 +884,14 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Live demo: push the negative out of the margin</h2>
   <div class="content top">
     <div class="demo" data-demo="triplet" data-preset="book" data-m="0.5" data-eta="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Which triplets to train on</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:auto 1fr;align-items:center;gap:28px">
@@ -905,7 +905,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Semi-hard negatives, and normalised embeddings</h2>
   <div class="content">
     <div class="cols stretch">
@@ -920,7 +920,7 @@ eval_tf = v2.<span class="f">Compose</span>([
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Training with triplets, and what it bought us</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:1fr 1fr;gap:24px;align-items:start">
@@ -947,7 +947,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Three lessons from the table</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -959,7 +959,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Pitfall: evaluating verification with accuracy</h2>
   <div class="content">
     <div class="block alert">
@@ -976,7 +976,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Loss design: contrastive and triplet losses</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -991,7 +991,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Paper spotlight <span class="sub">FaceNet: A Unified Embedding for Face Recognition and Clustering</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1006,7 +1006,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>From one negative to many: InfoNCE</h2>
   <div class="content">
     <p class="small">Similarity \(s=\cos(f(\vx_a),f(\vx))\), temperature \(\tau\). Treat "which candidate is the positive?" as classification over one positive and \(N-1\) negatives:</p>
@@ -1024,7 +1024,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Learning check 2</h2>
   <div class="content">
     <div class="cols stretch">
@@ -1044,7 +1044,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
 </section>
 
 <!-- ===================================================== CLOSE (~10 min) -->
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>Case study: sharper heatmaps for chest X-rays <span class="sub">PYLON, Chulalongkorn University, 2022</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -1055,7 +1055,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n070">
   <h2>Case study: what PYLON found</h2>
   <div class="content">
     <div class="cols stretch">
@@ -1069,7 +1069,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n071">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:18px">
@@ -1083,7 +1083,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n072">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:14.5px">
@@ -1102,7 +1102,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n073">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -1114,7 +1114,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n074">
   <h2>Exercises (1/2) <span class="sub">Answers are in the book's appendix. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist">
@@ -1126,7 +1126,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n075">
   <h2>Exercises (2/2)</h2>
   <div class="content top">
     <ol class="exlist start5">
@@ -1138,7 +1138,7 @@ loss_fn = nn.<span class="f">TripletMarginLoss</span>(margin=<span class="n">0.2
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n076">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">

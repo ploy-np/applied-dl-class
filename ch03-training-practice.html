@@ -15,7 +15,7 @@
 <div class="stage">
 
 <!-- ===================================================== OPENING (~8 min) -->
-<section class="slide title-slide">
+<section class="slide title-slide" data-note="n001">
   <div class="logos"><img src="assets/img/chula-emblem.png" alt="Chulalongkorn University"><span class="sep"></span><img src="assets/img/mathcom-chula.png" alt="Department of Mathematics and Computer Science"></div>
   <div class="title-block">
     <div class="kicker">2301458 Applied Deep Learning · Chapter 3</div>
@@ -28,7 +28,7 @@
   <div class="credit">Companion to Chapter 3 of <em>Applied Deep Learning: Intuition, Mathematics, and Practice</em>.</div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n002">
   <h2>Let's start with a puzzle</h2>
   <div class="content">
     <p class="lead">Take the Chapter 2 MLP for FashionMNIST, make it <b>20 layers</b> deep, and train it for one epoch with plain SGD. Only the random starting weights change:</p>
@@ -45,7 +45,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n003">
   <h2>By the end of today you can…</h2>
   <div class="content">
     <ol class="steps" style="font-size:22px">
@@ -59,7 +59,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n004">
   <h2>Where this chapter shows up <span class="sub">Every serious training run uses today's tools</span></h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -73,7 +73,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n005">
   <h2>The ML Heartbeat, at depth 20 <span class="sub">Same picture as Chapter 1. Today is about making it beat reliably.</span></h2>
   <div class="content">
     <div class="cols wide-right">
@@ -111,7 +111,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n006">
   <h2>Design Card <span class="sub">No new task today: this chapter changes how we train, not what</span></h2>
   <div class="content">
     <div class="design-card">
@@ -124,11 +124,11 @@
 </section>
 
 <!-- ===================================================== PART 1 (~28 min) -->
-<section class="slide divider" data-title="Initialization and normalization">
+<section class="slide divider" data-title="Initialization and normalization" data-note="n007">
   <p class="tagline">The signal must survive the trip through every layer, at step 0 and at every step after.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n008">
   <h2>The signal must survive the trip</h2>
   <div class="content">
     <p style="margin:0 0 8px">Every layer computes \(\vz^{(l)}=\mW^{(l)}\vh^{(l-1)}+\vb^{(l)}\), then \(\vh^{(l)}=\mathrm{ReLU}(\vz^{(l)})\). Push 1000 real images through 20 layers of width 256 and measure how much \(\vz^{(l)}\) varies from image to image:</p>
@@ -136,14 +136,14 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n009">
   <h2>Live demo: send a signal through 20 layers</h2>
   <div class="content top">
     <div class="demo" data-demo="init-depth" data-scheme="small"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n010">
   <h2>Variance of one unit, one step at a time <span class="sub">\(z=\sum_{i=1}^{n}w_ix_i\); \(w_i\) independent of each other and of the inputs, \(\E[w_i]=0\)</span></h2>
   <div class="content">
     <p class="small" style="margin:0 0 4px"><b>We know:</b> the variance of a sum of independent terms is the sum of the variances, and \(\Var(A)=\E[A^2]-\E[A]^2\).</p>
@@ -158,7 +158,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n011">
   <h2>Worked example: the first layer of our MLP</h2>
   <div class="content">
     <p>A standardised FashionMNIST image: \(n=784\) pixels with \(\E[x^2]=1\).</p>
@@ -170,7 +170,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n012">
   <h2>Xavier and He initialisation</h2>
   <div class="content">
     <div class="cols stretch">
@@ -191,7 +191,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n013">
   <h2>Your turn</h2>
   <div class="content">
     <div class="think">
@@ -207,7 +207,7 @@
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n014">
   <h2>Why this design: scale by fan-in</h2>
   <div class="content">
     <div class="block info">
@@ -223,7 +223,7 @@ nn.init.<span class="f">zeros_</span>(layer.bias)</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n015">
   <h2>Batch normalization <span class="sub">Ioffe &amp; Szegedy (Google), 2015</span></h2>
   <div class="content">
     <p style="margin:0 0 6px">Weights change during training, and with them each layer's input distribution. BatchNorm fixes the scale <b>by force, at every step</b>. For one unit's values \(z_1,\dots,z_m\) in a mini-batch:</p>
@@ -236,7 +236,7 @@ nn.init.<span class="f">zeros_</span>(layer.bias)</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n016">
   <h2>Worked example: BatchNorm on a batch of four</h2>
   <div class="content">
     <p>One unit sees \(z=(1,\,2,\,3,\,6)\); \(\gamma=2\), \(\beta=0.5\).</p>
@@ -249,7 +249,7 @@ nn.init.<span class="f">zeros_</span>(layer.bias)</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n017">
   <h2>Training vs evaluation mode</h2>
   <div class="content">
     <p style="margin:0 0 6px">At test time we may predict <b>one image</b>: no batch to average over. So BN keeps <b>running</b> estimates during training:</p>
@@ -263,14 +263,14 @@ nn.init.<span class="f">zeros_</span>(layer.bias)</pre>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n018">
   <h2>Live demo: BatchNorm, one unit</h2>
   <div class="content top">
     <div class="demo" data-demo="batchnorm" data-m="4" data-gamma="2" data-beta="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n019">
   <h2>Pitfall: <code>model.eval()</code> switches BatchNorm and dropout</h2>
   <div class="content">
     <div class="block alert">
@@ -288,7 +288,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n020">
   <h2>BatchNorm vs LayerNorm</h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -327,7 +327,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n021">
   <h2>Paper spotlight: BatchNorm, and why it really works</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -340,11 +340,11 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
 </section>
 
 <!-- ===================================================== PART 2 (~28 min) -->
-<section class="slide divider" data-title="Optimizers and learning-rate schedules">
+<section class="slide divider" data-title="Optimizers and learning-rate schedules" data-note="n022">
   <p class="tagline">Same gradient descent as Chapter 1, with an average for the direction and a per-weight scale for the step.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n023">
   <h2>Two things make plain SGD slow</h2>
   <div class="content">
     <p>Chapter 2's update: \(\vtheta\leftarrow\vtheta-\eta\,\vg_t\), where \(\vg_t\) is the mini-batch gradient at step \(t\) (Robbins &amp; Monro, 1951).</p>
@@ -356,7 +356,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n024">
   <h2>Momentum is a moving average <span class="sub">Polyak's "heavy ball", 1964</span></h2>
   <div class="content">
     <div class="eq">\[\vv_t=\beta\,\vv_{t-1}+(1-\beta)\,\vg_t,\qquad \vv_0=\vzero,\qquad \vtheta_t=\vtheta_{t-1}-\eta\,\vv_t\]</div>
@@ -371,7 +371,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n025">
   <h2>What the unrolled sum says</h2>
   <div class="content">
     <ul class="clean">
@@ -387,7 +387,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n026">
   <h2>Your turn: a zigzag gradient</h2>
   <div class="content">
     <div class="think">
@@ -402,14 +402,14 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n027">
   <h2>Live demo: the moving average</h2>
   <div class="content top">
     <div class="demo" data-demo="ema" data-beta="0.9" data-pattern="steady"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n028">
   <h2>Momentum in the narrow valley</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch03/ch03-momentum.svg" alt="Gradient descent zigzags; momentum swings but reaches the minimum; EMA weights" style="width:760px"><figcaption>Left: curvature 100× larger across than along, same η = 0.018. After 40 steps momentum (β = 0.9) is 0.03 from the minimum; gradient descent is still 1.93 away. Right: the weight \((1-\beta)\beta^k\) of each past gradient.</figcaption></figure>
@@ -420,7 +420,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n029">
   <h2>Adam: a step size per parameter <span class="sub">Kingma &amp; Ba, 2015</span></h2>
   <div class="content">
     <p style="margin:0 0 6px">Some weights get large gradients, others tiny ones; one \(\eta\) can't suit both. AdaGrad and RMSProp divide each step by a running size of that weight's gradients. Adam adds momentum (operations elementwise):</p>
@@ -434,7 +434,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n030">
   <h2>Worked example: Adam's first step</h2>
   <div class="content">
     <p>One weight with \(g_1=0.5\):</p>
@@ -451,14 +451,14 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n031">
   <h2>Live demo: GD vs momentum vs Adam</h2>
   <div class="content top">
     <div class="demo" data-demo="optim" data-eta="0.018" data-beta="0.9" data-adam="0.1"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n032">
   <h2>Learning-rate schedules: warm up, then decay</h2>
   <div class="content">
     <div class="eq">\[\eta_t=\begin{cases}\eta_{\max}\,\dfrac{t}{T_w}, & t&lt;T_w\ \ \text{(linear warmup)}\\[8pt] \eta_{\min}+\tfrac12(\eta_{\max}-\eta_{\min})\Big(1+\cos\Big(\pi\,\dfrac{t-T_w}{T-T_w}\Big)\Big), & t\ge T_w\ \ \text{(cosine decay)}\end{cases}\]</div>
@@ -473,7 +473,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n033">
   <h2>The common shapes</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch03/ch03-schedules.svg" alt="Step decay, cosine, warmup plus cosine, and SGDR restarts" style="width:1040px"><figcaption>Left: step decay, cosine, warmup + cosine (\(T_w=100\)). Right: SGDR restarts the cosine with periods 125, 250, 500.</figcaption></figure>
@@ -485,7 +485,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n034">
   <h2>Putting it together on our MLP</h2>
   <div class="content">
     <figure class="fig"><img src="assets/fig/ch03/ch03-optimizers.svg" alt="Training loss and validation accuracy for four optimisers" style="width:1000px"><figcaption>784-256-256-10 MLP on FashionMNIST, same starting weights, same mini-batches, 10 epochs.</figcaption></figure>
@@ -497,7 +497,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n035">
   <h2>Learning check 1</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -512,7 +512,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide plain" style="background:var(--surface)">
+<section class="slide plain" style="background:var(--surface)" data-note="n036">
   <div class="content" style="align-items:center;text-align:center">
     <div class="icon-lg" style="font-size:72px;color:var(--chula-pink)"><i data-icon="clock"></i></div>
     <h1 style="font-size:60px;margin:10px 0 0;color:var(--chula-pink)">Break</h1>
@@ -522,11 +522,11 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
 </section>
 
 <!-- ===================================================== PART 3 (~22 min) -->
-<section class="slide divider" data-title="Regularizing deep networks">
+<section class="slide divider" data-title="Regularizing deep networks" data-note="n037">
   <p class="tagline">Standard image networks can fit a training set whose labels were assigned <b>at random</b>.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n038">
   <h2>Weight decay is not L2 inside Adam</h2>
   <div class="content">
     <p style="margin:0 0 6px"><b>With SGD</b>, adding \(\frac{\lambda}{2}\norm{\vtheta}^2\) to the loss adds \(\lambda\vtheta\) to the gradient:</p>
@@ -537,7 +537,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n039">
   <h2>Worked example: L2 inside Adam ignores λ</h2>
   <div class="content">
     <p>One weight \(w=1\) whose <b>data gradient is 0</b>, so the regulariser is the only force. 100 steps with \(\eta=0.01\):</p>
@@ -550,7 +550,7 @@ model.<span class="f">train</span>()                 <span class="c"># back to b
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n040">
   <h2>Loss design: weight decay, decoupled</h2>
   <div class="content">
     <div class="eq">\[\mathcal{L}=\dataterm{\text{CE}},\ \text{ and the optimiser applies }\lambda\cdot\regterm{\text{shrink }\vtheta\text{ towards }\vzero}\]</div>
@@ -581,7 +581,7 @@ sched = torch.optim.lr_scheduler.<span class="f">LambdaLR</span>(
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n041">
   <h2>Dropout <span class="sub">Srivastava, Hinton et al., 2014</span></h2>
   <div class="content">
     <p style="margin:0 0 6px">At every training step, switch off each hidden unit independently with probability \(p\). With a mask \(r_j\sim\text{Bernoulli}(1-p)\):</p>
@@ -594,14 +594,14 @@ sched = torch.optim.lr_scheduler.<span class="f">LambdaLR</span>(
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n042">
   <h2>Live demo: dropout masks</h2>
   <div class="content top">
     <div class="demo" data-demo="dropout" data-p="0.5"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n043">
   <h2>Pitfall: which \(p\)?</h2>
   <div class="content">
     <div class="block alert">
@@ -618,7 +618,7 @@ sched = torch.optim.lr_scheduler.<span class="f">LambdaLR</span>(
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n044">
   <h2>Label smoothing <span class="sub">Szegedy et al., 2016</span></h2>
   <div class="content">
     <p style="margin:0 0 6px">With a one-hot target, cross-entropy is minimised only as \(p_{\text{true}}\to1\): the logit gap must grow without bound, even on mislabelled or ambiguous images. Soften the target:</p>
@@ -631,7 +631,7 @@ sched = torch.optim.lr_scheduler.<span class="f">LambdaLR</span>(
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n045">
   <h2>Loss design: label smoothing</h2>
   <div class="content">
     <div class="eq">\[\mathcal{L}_{\text{LS}}=\dataterm{-\textstyle\sum_k y^{\text{LS}}_k\log p_k}=(1-\varepsilon)\,\dataterm{\text{CE}(\vy,\vp)}+\varepsilon\,\regterm{\text{CE}(\mathbf{u},\vp)},\quad \mathbf{u}\text{ uniform}\]</div>
@@ -644,7 +644,7 @@ sched = torch.optim.lr_scheduler.<span class="f">LambdaLR</span>(
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n046">
   <h2>Early stopping, checkpoints, and where the priors live</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -667,11 +667,11 @@ sched = torch.optim.lr_scheduler.<span class="f">LambdaLR</span>(
 </section>
 
 <!-- ===================================================== PART 4 (~22 min) -->
-<section class="slide divider" data-title="A debugging recipe">
+<section class="slide divider" data-title="A debugging recipe" data-note="n047">
   <p class="tagline">A bug in a training pipeline usually doesn't crash. The loss still goes down a bit; the accuracy is just worse.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n048">
   <h2>Two checks before any real training</h2>
   <div class="content">
     <div class="cols" style="align-items:start">
@@ -700,7 +700,7 @@ xb, yb = X[:<span class="n">32</span>], y[:<span class="n">32</span>]           
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n049">
   <h2>Reading learning curves: diagnose each run</h2>
   <div class="content">
     <div class="cols" style="grid-template-columns:560px 1fr;gap:30px;align-items:center">
@@ -720,7 +720,7 @@ xb, yb = X[:<span class="n">32</span>], y[:<span class="n">32</span>]           
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n050">
   <h2>From symptom to first fix</h2>
   <div class="content">
     <table class="dt full" style="font-size:18px">
@@ -737,7 +737,7 @@ xb, yb = X[:<span class="n">32</span>], y[:<span class="n">32</span>]           
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n051">
   <h2>Where <code>nan</code> comes from</h2>
   <div class="content">
     <p style="margin:0 0 8px">One <code>nan</code> in the loss spreads through every gradient and ruins the weights in one step. The usual sources, each reproduced in the script:</p>
@@ -751,7 +751,7 @@ xb, yb = X[:<span class="n">32</span>], y[:<span class="n">32</span>]           
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n052">
   <h2>Shape bugs are semantic, not syntactic</h2>
   <div class="content">
     <p>The dangerous shape bugs don't crash: the code runs and computes something else.</p>
@@ -763,7 +763,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n053">
   <h2>Change one thing at a time</h2>
   <div class="content">
     <div class="flow" style="gap:16px">
@@ -780,7 +780,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n054">
   <h2>Learning check 2</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -796,11 +796,11 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
 </section>
 
 <!-- ===================================================== PART 5 (~15 min) -->
-<section class="slide divider" data-title="Hyperparameter tuning">
+<section class="slide divider" data-title="Hyperparameter tuning" data-note="n055">
   <p class="tagline">Tune on validation, report on test. Sample on a log scale. Trust nothing measured on one seed.</p>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n056">
   <h2>What to tune, and in what order</h2>
   <div class="content">
     <p>Knobs: learning rate, schedule, batch size, weight decay, dropout, width, depth. They don't matter equally.</p>
@@ -818,7 +818,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n057">
   <h2>Grid search vs random search <span class="sub">Bergstra &amp; Bengio, 2012</span></h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -833,7 +833,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n058">
   <h2>Sample on a log scale</h2>
   <div class="content">
     <p>A learning rate in \([10^{-5},10^{-1}]\) spans four orders of magnitude; \(10^{-4}\to10^{-3}\) matters as much as \(10^{-3}\to10^{-2}\).</p>
@@ -851,14 +851,14 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n059">
   <h2>Live demo: grid vs random, linear vs log</h2>
   <div class="content top">
     <div class="demo" data-demo="search" data-n="9"></div>
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n060">
   <h2>Smarter search: the idea behind Optuna</h2>
   <div class="content">
     <div class="cols wide-left" style="align-items:center">
@@ -890,7 +890,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n061">
   <h2>Tune on validation, report on test, and count the seeds</h2>
   <div class="content">
     <ul class="clean">
@@ -904,7 +904,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n062">
   <h2>Case study: a well-tuned baseline beats newer models</h2>
   <div class="content">
     <div class="cols c3 stretch">
@@ -916,7 +916,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n063">
   <h2>Read in the book: training faster and reproducibly (§3.6)</h2>
   <div class="content">
     <div class="cols c4 stretch">
@@ -929,7 +929,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
 </section>
 
 <!-- ===================================================== CLOSE (~7 min) -->
-<section class="slide">
+<section class="slide" data-note="n064">
   <h2>Key takeaways</h2>
   <div class="content">
     <ol class="steps done" style="font-size:21px">
@@ -943,7 +943,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n065">
   <h2>Common pitfalls</h2>
   <div class="content">
     <table class="dt full" style="font-size:15.5px">
@@ -961,7 +961,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n066">
   <h2>Design Card, completed</h2>
   <div class="content">
     <div class="design-card">
@@ -973,7 +973,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n067">
   <h2>Exercises (1/2) <span class="sub">Answers are in the book's Appendix F. Try them before the next class.</span></h2>
   <div class="content top">
     <ol class="exlist">
@@ -985,7 +985,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n068">
   <h2>Exercises (2/2)</h2>
   <div class="content top">
     <ol class="exlist start5">
@@ -997,7 +997,7 @@ loss = ((y_hat - y) ** <span class="n">2</span>).<span class="f">mean</span>()  
   </div>
 </section>
 
-<section class="slide">
+<section class="slide" data-note="n069">
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">
