@@ -11,7 +11,7 @@
    softmax       logits (+ temperature) → softmax → CE loss     logits="2,1,0.1", labels="a,b,c", true="1",
                                                                 gdstep="1" (adds a gradient-step button), eta
    l1l2          L2 ball vs L1 ball: why L1 gives exact zeros   lambda
-   conv          a 3×3 kernel sliding over a 6×6 image (Ch 4)   image (book|edge|flip|hedge), kernel (vertical|horizontal|sobel|blur|identity), pos
+   conv          a 3×3 kernel sliding over a 6×6 image (Ch 4)   image (book|edge|flip|hedge|square), kernel (vertical|horizontal|sobel|blur|identity), pos
    conv-size     output size, parameters, MACs of a conv layer  n, f, p, s, cin, cout
    receptive     receptive field of stacked layers, in 1-D      preset (three|one7|ours|strided)
    shift         equivariance/invariance vs a dense unit        t (shift in pixels)
@@ -1051,7 +1051,8 @@
       book: [[3, 0, 1, 2, 7, 4], [1, 5, 8, 9, 3, 1], [2, 7, 2, 5, 1, 3], [0, 1, 3, 1, 7, 8], [4, 2, 1, 6, 2, 8], [2, 4, 5, 2, 3, 9]],
       edge: [0, 1, 2, 3, 4, 5].map(function () { return [10, 10, 10, 0, 0, 0]; }),
       flip: [0, 1, 2, 3, 4, 5].map(function () { return [0, 0, 0, 10, 10, 10]; }),
-      hedge: [10, 10, 10, 0, 0, 0].map(function (v) { return [v, v, v, v, v, v]; })
+      hedge: [10, 10, 10, 0, 0, 0].map(function (v) { return [v, v, v, v, v, v]; }),
+      square: [0, 1, 2, 3, 4, 5].map(function (i) { return [0, 1, 2, 3, 4, 5].map(function (j) { return (i >= 1 && i <= 4 && j >= 1 && j <= 4) ? 10 : 0; }); })
     };
     var n9 = 1 / 9, KERS = {
       vertical: [[1, 0, -1], [1, 0, -1], [1, 0, -1]],
@@ -1061,7 +1062,7 @@
       identity: [[0, 0, 0], [0, 1, 0], [0, 0, 0]]
     };
     var ctrls = el("div", "ctrls");
-    var imS = select("image", [["book", "book example"], ["edge", "bright | dark"], ["flip", "dark | bright"], ["hedge", "bright above dark"]], attr(d, "image", "book"));
+    var imS = select("image", [["book", "book example"], ["edge", "bright | dark"], ["flip", "dark | bright"], ["hedge", "bright above dark"], ["square", "bright square (both edges)"]], attr(d, "image", "book"));
     var kS = select("kernel", [["vertical", "vertical edge"], ["horizontal", "horizontal edge"], ["sobel", "Sobel (vertical)"], ["blur", "box blur 1/9"], ["identity", "identity"]], attr(d, "kernel", "vertical"));
     var pos = slider("window", 1, 16, 1, +attr(d, "pos", 1), function (v) { return v + " / 16"; });
     var bPrev = button("◀"), bNext = button("▶"), bAll = button("Show all 16");
@@ -1108,6 +1109,8 @@
       else if (name === "vertical" && img === "edge") msg = "Windows inside one half give 0; windows across the edge give 30: every row is (0, 30, 30, 0).";
       else if (name === "vertical" && img === "flip") msg = "Dark on the left: the stripe becomes −30. The sign tells the direction of the change.";
       else if (name === "vertical" && img === "hedge") msg = "A horizontal edge: the vertical-edge kernel sees no left–right change, so the map is all 0.";
+      else if (name === "vertical" && img === "square") msg = "Left side of the square gives −, right side gives +; the top and bottom edges give 0. Switch to the horizontal kernel.";
+      else if (name === "horizontal" && img === "square") msg = "Now the top edge gives − and the bottom edge gives +; the left and right sides give 0. Each kernel finds only its own edges.";
       else if (name === "horizontal") msg = "Top row minus bottom row: responds to horizontal edges (change from top to bottom).";
       else if (name === "blur") msg = "All weights 1/9: each output is the window's mean, a smoothed copy of the image.";
       else if (name === "identity") msg = "Only the centre weight is 1: the output copies the image (without its border).";

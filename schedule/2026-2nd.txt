@@ -124,7 +124,6 @@ kind: guest
 lesson:
 - ch09
 - Example paper presentation: a graph neural network paper (speaker TBC)
-note: A 30-minute example (with Q&A) of how to present a paper, before your own presentations next week.
 materials: Self-study: the Ch 9 slides not covered in class (in the exam, except "Book only" slides)
 due: Paper selection submission
 
@@ -139,9 +138,7 @@ week: 13
 date: 7 Apr
 kind: exam
 lesson: Final Exam
-materials:
-- Chapters 7–10 (Ch 9 without the "Book only" slides)
-- The invited speaker's paper presentation (Week 11)
+materials: Chapters 7–10
 
 ---
 week: 14

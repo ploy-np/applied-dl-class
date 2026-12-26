@@ -50,7 +50,7 @@
 </section>
 
 <section class="slide">
-  <h2>Where Chapter 9 left us <span class="sub">An architecture for every structure, but every one trained on labels</span></h2>
+  <h2>Where Chapter 8 left us <span class="sub">A powerful architecture, but trained from scratch, on labels only</span></h2>
   <div class="content">
     <div class="cols stretch">
       <div class="card"><h3>The IMDb thread so far</h3><p>22,500 labelled reviews. TF-IDF <b>90.9%</b>; LSTM 89.9%; our Transformer from scratch <b>87.3%</b>. The Transformer couldn't beat a bag of words.</p></div>
@@ -1097,7 +1097,7 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
       <tr><td>contrastive pair (Ch 5)</td><td>1</td><td>margin \(m\)</td><td>pushing negatives beyond \(m\)</td></tr>
       <tr><td>triplet (Ch 5)</td><td>1</td><td>margin \(m\)</td><td>mining semi-hard negatives</td></tr>
       <tr><td>SGNS (Ch 7)</td><td>\(k\approx5\)</td><td>none (sigmoid)</td><td>\(k\) random negative words</td></tr>
-      <tr><td>TransE (Ch 9)</td><td>1 corrupted</td><td>margin \(\gamma\)</td><td>corrupted triples</td></tr>
+      <tr><td>TransE (Ch 9, next)</td><td>1 corrupted</td><td>margin \(\gamma\)</td><td>corrupted triples</td></tr>
       <tr class="hit"><td><b>InfoNCE, CLIP</b></td><td>\(N-1\) in the batch</td><td>temperature \(\tau\)</td><td>a softmax over all of them</td></tr>
     </table>
     <div class="block example mt fragment"><div class="block-title">Loss design: InfoNCE</div><div class="block-body small">\(\loss=\dataterm{-\frac1N\sum_i\log\frac{e^{s_{ii}}}{\sum_j e^{s_{ij}}}}\): <b>move 1</b>, the likelihood of the right partner under a softmax over the batch. The negatives in the denominator stop the trivial solution (every embedding the same point): a <b>fix against collapse</b> built into the data term. \(N=1\): no negatives, collapse. <b>Metric:</b> zero-shot accuracy or recall@k on held-out pairs; check for contamination.</div></div>
@@ -1278,8 +1278,8 @@ pred = (u @ t.T).<span class="f">argmax</span>(dim=<span class="n">1</span>)    
   <h2>What's next</h2>
   <div class="content">
     <div class="cols stretch">
-      <div class="card hero"><div class="icon-lg"><i data-icon="gamepad"></i></div><h3>Chapter 11: Deep reinforcement learning</h3><p>SFT copies answers people wrote. But for “Can I use an AI chatbot to write my project report?” it's far easier to say which of two drafts is better; for “What score do I need for a B?” a program can check the number. Both give a <b>score</b>, not an answer to copy. Learning from a score is RL: from a three-armed bandit to the post-training of today's chat and reasoning models, and where <b>sycophancy</b> comes from.</p></div>
-      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 10 scripts from the course site (Code &amp; labs): <code>ch10_lm.py</code> (the running sentence, sizes, temperatures) and <code>ch10_generate.py</code> on a laptop; <code>ch10_imdb_encoder.py lora</code> on a GPU. Try exercises E1–E13.</p></div>
+      <div class="card hero"><div class="icon-lg"><i data-icon="graph"></i></div><h3>Chapter 9: Graph Neural Networks</h3><p>Today we kept the Transformer and changed the task. Next we change the <b>structure of the input</b>. Look at self-attention once more: every token sends a message, its value, to every other token, weighted by a learned score, and each token sums what it receives. Draw tokens as nodes and weights as edges: a Transformer layer is a computation on a <b>complete graph</b>. Molecules, social networks and knowledge bases come with their own graph. Next: pass messages only along the edges that exist.</p></div>
+      <div class="card"><div class="icon-lg"><i data-icon="code"></i></div><h3>Before next class</h3><p>Run the Chapter 10 scripts from the course site (Code &amp; labs): <code>ch10_lm.py</code> (the running sentence, sizes, temperatures) and <code>ch10_generate.py</code> on a laptop; <code>ch10_imdb_encoder.py lora</code> on a GPU. Try exercises E1–E13.</p><p class="small muted">Learning from a <b>score</b> instead of an answer to copy, and where sycophancy comes from: Chapter 11.</p></div>
     </div>
   </div>
 </section>
